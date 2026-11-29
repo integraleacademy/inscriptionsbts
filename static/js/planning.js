@@ -17,7 +17,7 @@
   const fullDate = value => formatDate(value, {day: 'numeric', month: 'long', year: 'numeric'}).replace(/^1 /, '1er ');
   const yearLabel = period => period ? 'Année ' + period.number + ' · Du ' + fullDate(period.start_date) + ' au ' + fullDate(period.end_date) : 'Dates à compléter';
   const minutes = value => { const [h, m] = String(value || '00:00').split(':').map(Number); return h * 60 + m; };
-  const timeString = value => String(Math.floor(value / 60)).padStart(2, '0') + ':' + String(value % 60).padStart(2, '0');
+  const timeString = (value, separator = ':') => String(Math.floor(value / 60)).padStart(2, '0') + separator + String(value % 60).padStart(2, '0');
   const minuteLabel = value => { const total = Math.max(0, Math.round(Number(value) || 0)), h = Math.floor(total / 60), m = total % 60; return h ? h + ' h' + (m ? ' ' + String(m).padStart(2, '0') : '') : m + ' min'; };
   const hours = value => minuteLabel(Number(value) * 60);
   const normal = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('fr');
@@ -371,7 +371,20 @@
         slot.addEventListener('pointerdown', event => beginSlot(date, start, event)); slot.addEventListener('pointerenter', () => extendSlot(date, start)); slot.addEventListener('keydown', event => slotKey(date, start, event)); column.append(slot);
       }
       for (const course of courses.filter(item => item.date === date)) {
-        const warnings = courseWarnings(course); const event = button('', 'planning-event' + (courseDuration(course) <= 45 ? ' is-short' : '') + (warnings.length ? ' is-incomplete' : ''), () => openCourse(course)); event.draggable = course.kind !== 'event'; if (course.kind === 'event') event.classList.add('is-school-event'); event.style.top = (minutes(course.start) - state.gridStart) * 1.1 + 'px'; event.style.height = Math.max(30, courseDuration(course) * 1.1 - 3) + 'px'; event.style.setProperty('--subject-color', safeColor(course.display_color || course.color)); event.append(el('small', 'planning-event-time', course.start + ' – ' + course.end), el('b', '', courseName(course)), el('span', '', course.trainer_name || 'Formateur'), el('small', '', course.room_name || 'Sans salle')); if (warnings.length) { const alert = el('span', 'planning-event-warning', '⚠︎'); alert.setAttribute('aria-hidden', 'true'); event.append(alert); } if (course.is_shared) event.append(el('small', 'planning-shared-badge', 'Commun · ' + (course.groups || []).length + ' promos')); event.title = [courseName(course),course.start + ' – ' + course.end,course.trainer_name,course.room_name, ...(course.groups || []).map(group => group.promotion_name), ...warnings].filter(Boolean).join(' · '); event.setAttribute('aria-label', event.title + (warnings.length ? ' · Cours à compléter.' : ''));
+        const duration = courseDuration(course);
+        const schedule = `${course.start} – ${course.end} (${timeString(duration, 'h')})`;
+        const warnings = courseWarnings(course);
+        const event = button('', 'planning-event' + (duration <= 45 ? ' is-short' : '') + (warnings.length ? ' is-incomplete' : ''), () => openCourse(course));
+        event.draggable = course.kind !== 'event';
+        if (course.kind === 'event') event.classList.add('is-school-event');
+        event.style.top = (minutes(course.start) - state.gridStart) * 1.1 + 'px';
+        event.style.height = Math.max(30, duration * 1.1 - 3) + 'px';
+        event.style.setProperty('--subject-color', safeColor(course.display_color || course.color));
+        event.append(el('small', 'planning-event-time', schedule), el('b', '', courseName(course)), el('span', '', course.trainer_name || 'Formateur'), el('small', '', course.room_name || 'Sans salle'));
+        if (warnings.length) { const alert = el('span', 'planning-event-warning', '⚠︎'); alert.setAttribute('aria-hidden', 'true'); event.append(alert); }
+        if (course.is_shared) event.append(el('small', 'planning-shared-badge', 'Commun · ' + (course.groups || []).length + ' promos'));
+        event.title = [courseName(course), schedule, course.trainer_name, course.room_name, ...(course.groups || []).map(group => group.promotion_name), ...warnings].filter(Boolean).join(' · ');
+        event.setAttribute('aria-label', event.title + (warnings.length ? ' · Cours à compléter.' : ''));
         event.addEventListener('dragstart', drag => { state.dragCourse = course; state.subject = String(course.display_subject_id || course.groups?.find(group => String(group.promotion_id) === promotionId())?.subject_id || course.subject_id); renderSubjects(); loadAvailability(); drag.dataTransfer.setData('text/plain', 'course:' + course.id); drag.dataTransfer.effectAllowed = 'move'; });
         event.addEventListener('dragend', () => { state.dragCourse = null; loadAvailability(); }); column.append(event);
       } grid.append(column);
