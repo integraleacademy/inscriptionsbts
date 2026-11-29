@@ -16,7 +16,7 @@ w.HTMLElement.prototype.scrollIntoView=function(){};
 let calls=[];
 w.fetch=async(url,options)=>{calls.push({url,options});throw Error('Unexpected network call in test');};
 let source=fs.readFileSync('static/js/planning.js','utf8');
-source=source.replace('  loadState({initial: true});', `  window.planningTest={state,openBatch,setBatchMode,renderBatchWeekCalendar,setBatchWeek,batchPreviewPayload,renderBatchPreview,updateBatchCommit,batchReportData,showBatchReport,setPlanningFullscreen,togglePlanningFullscreen,planningSyncSafe,loadState,refreshChangedPlanning};`);
+source=source.replace('  loadState({initial: true});', `  window.planningTest={state,renderCalendar,openBatch,setBatchMode,renderBatchWeekCalendar,setBatchWeek,batchPreviewPayload,renderBatchPreview,updateBatchCommit,batchReportData,showBatchReport,setPlanningFullscreen,togglePlanningFullscreen,planningSyncSafe,loadState,refreshChangedPlanning};`);
 w.eval(source);
 const a=w.planningTest, $=id=>d.getElementById(id), wire=value=>JSON.parse(JSON.stringify(value));
 const promotion={id:'p1',nom:'BTS MOS 1',bts:'MOS',date_debut:'2027-05-01',date_fin:'2027-05-31'};
@@ -31,6 +31,19 @@ a.state.batch={mode:'weeks',sourceWeek:'2027-05-03',promotionId:'p1',course:null
 a.setBatchMode('weeks');a.renderBatchWeekCalendar();
 let checks=0;
 async function run(){
+  a.state.data.courses = [
+    {...course, end: '12:00', duration_minutes: 240},
+    {...course, id: 'c2', start: '13:15', end: '14:45', is_shared: true},
+    {...course, id: 'e1', kind: 'event', start: '15:00', end: '15:30'},
+  ];
+  a.renderCalendar();
+  const cards = [...d.querySelectorAll('#planning-calendar .planning-event')];
+  const labels = cards.map(card => card.querySelector('.planning-event-time').textContent);
+  assert.deepEqual(labels, ['08:00 – 12:00 (04h00)', '13:15 – 14:45 (01h30)', '15:00 – 15:30 (00h30)']);
+  cards.forEach((card, index) => assert.ok(card.getAttribute('aria-label').includes(labels[index])));
+  a.state.data.courses = [course];
+  checks += 4;
+
   // Whole weeks stay clickable even when one or several days cannot receive courses.
   assert.equal($('planning-batch-weeks-fields').hidden,false);
   assert.equal($('planning-batch-dates-fields').hidden,true);
