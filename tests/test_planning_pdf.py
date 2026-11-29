@@ -65,19 +65,19 @@ def test_unconfigured_weekend_does_not_widen_the_week():
     assert 'Dimanche' in content(pdf(days=days,show_weekends=True))
 
 
-def test_long_course_names_are_complete_on_detail_pages_without_ellipsis():
+def test_short_slot_keeps_its_complete_subject_and_location_in_the_grid():
     subject='Préparation et mise en œuvre d’une prestation de sécurité dans un environnement professionnel complexe'
     trainer='Alexandra Exemple - Intervenante en stratégie et prévention des risques professionnels'
     room='Salle de simulation opérationnelle - bâtiment pédagogique - deuxième étage'
     reader=pdf([course(start='09:00',end='09:30',subject_name=subject,trainer_name=trainer,room_name=room,
                        title='Étude de cas : coordination des équipes et adaptation aux exigences du client')])
-    assert len(reader.pages)==2
+    assert len(reader.pages)==1
     text=content(reader)
-    assert 'Détail 01' in text and '2 / 2' in text
+    assert 'Détail' not in text and 'Cours 01' not in text and 'Heures' in text
     flattened=' '.join(text.split())
     assert subject in flattened and trainer in flattened and room in flattened
     assert '…' not in text and '...' not in text
-    assert '09:00 - 09:30' in text
+    assert '09:00 - 09:30 (00h30)' in text
 
 
 def test_trainer_calendar_keeps_long_subject_room_and_shared_promotions_together():
@@ -96,13 +96,14 @@ def test_trainer_calendar_keeps_long_subject_room_and_shared_promotions_together
     assert 'BTS PI 1ère année 2026-2028' in text and '4 h de cours' in text
 
 
-def test_trainer_short_slots_use_complete_weekly_agenda_without_numbered_appendices():
+def test_trainer_short_slots_share_one_time_grid_with_their_details():
     events = [course(start='09:00', end='09:15', subject_name='Matière courte', room_name='Salle Acacia'),
               course(start='10:00', end='10:05', id='second', room_name=None)]
     reader = pdf(events, trainer_view=True)
     text = ' '.join(content(reader).split())
     assert len(reader.pages) == 1 and 'PLANNING HEBDOMADAIRE' in text
-    assert 'Détail' not in text and 'détaillés' not in text
+    assert 'Heures' in text and 'Lundi' in text and 'Vendredi' in text
+    assert '09:00 - 09:15 (00h15)' in text and '10:00 - 10:05 (00h05)' in text
     assert text.count('Matière courte') == 1 and text.count('Salle : Salle Acacia') == 1
     assert 'Salle non affectée' in text and '0 h 20 de cours' in text
 
@@ -113,18 +114,23 @@ def test_empty_trainer_export_on_sunday_keeps_the_requested_date_visible():
     assert 'Dimanche' in text and 'Du 25 octobre 2026 au 25 octobre 2026' in text
 
 
-def test_overlap_never_loses_either_course_and_dense_details_paginate():
+def test_overlapping_courses_continue_in_weekday_columns_when_a_day_fills():
     events=[]
     for index in range(18):
-        day=date(2026,10,19)+timedelta(days=index%5)
+        day=date(2026,10,19)+timedelta(days=index%2)
         events.append(course(day.isoformat(),start='09:00',end='09:30',id=str(index),
                              subject_name=f'Sujet distinct {index:02d} - Communication et organisation détaillée des prestations professionnelles',
                              trainer_name=f'Formateur numéro {index:02d}'))
     reader=pdf(events)
-    assert len(reader.pages)>=3
+    assert len(reader.pages)>=2
+    for page in reader.pages:
+        grid=page.extract_text()
+        assert 'Lundi' in grid and 'Mardi' in grid and 'Vendredi' in grid
+        assert 'Détail' not in grid
     text=' '.join(content(reader).split())
     for index in range(18):
-        assert f'Sujet distinct {index:02d}' in text and f'Formateur numéro {index:02d}' in text
+        assert text.count(f'Sujet distinct {index:02d}') == 1
+        assert text.count(f'Formateur numéro {index:02d}') == 1
     assert '9 h de cours' in text
 
 
@@ -381,7 +387,7 @@ def test_missing_room_course_is_orange_with_vector_warning_and_reason():
     assert '4 h de cours' in text
 
 
-def test_incomplete_shared_course_keeps_all_reasons_in_numbered_detail():
+def test_short_shared_course_keeps_all_warnings_inside_the_weekly_grid():
     warnings = [{'code': 'trainer_inactive', 'message': 'Formateur inactif : réaffectez le cours'},
                 {'code': 'room_inactive', 'message': 'Salle indisponible <à confirmer>'},
                 {'code': 'annual_hours_missing', 'message': 'Volume annuel à définir'}]
@@ -389,10 +395,10 @@ def test_incomplete_shared_course_keeps_all_reasons_in_numbered_detail():
     item.update(start='09:00', end='09:30')
     reader = pdf([item])
     text = ' '.join(content(reader).split())
-    assert len(reader.pages) >= 2
+    assert len(reader.pages) == 1 and 'Heures' in text
     for warning in warnings:
         assert warning['message'] in text
-    assert 'Cours commun - 2 promotions' in text and 'Détail 01' in text
+    assert 'Cours commun - 2 promotions' in text and 'Détail' not in text
     assert 'Anglais - métiers de la sécurité' in text
 
 

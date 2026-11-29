@@ -94,8 +94,8 @@ def _minutes(value):
     return hour * 60 + minute
 
 
-def _clock(minutes):
-    return f'{minutes // 60:02d}:{minutes % 60:02d}'
+def _clock(minutes, separator=':'):
+    return f'{minutes // 60:02d}{separator}{minutes % 60:02d}'
 
 
 def _hours(minutes):
@@ -177,25 +177,24 @@ def _course_warnings(course):
     return list(dict.fromkeys(labels))
 
 
-def _course_text(course, *, full=True, reference=None, trainer_view=False):
-    subject = _clean(course.get('subject_name') or course.get('title') or 'Cours')
+def _course_text(course, *, trainer_view=False):
+    subject = _clean(course.get('subject_name') or course.get('title') or 'Matière à préciser')
     title = _clean(course.get('title'))
-    pieces = [f'<b>{_clock(course["_start"])} - {_clock(course["_end"])}</b>', '<b>' + escape(subject) + '</b>']
+    schedule = f'{_clock(course["_start"])} - {_clock(course["_end"])} ({_clock(course["_duration"], "h")})'
+    pieces = ['<b>' + schedule + '</b>', '<b>' + escape(subject) + '</b>']
     if title and title != subject:
         pieces.append(escape(title))
-    if full:
-        if not trainer_view:
-            pieces.append(escape(_clean(course.get('trainer_name') or 'Formateur à préciser')))
-        room = 'Salle : ' + escape(_clean(course['room_name'])) if course.get('room_name') else 'Salle non affectée'
-        pieces.append('<b>' + room + '</b>' if trainer_view else room)
-        if course.get('_shared_count') and not trainer_view:
-            pieces.append('Cours commun - ' + str(course['_shared_count']) + ' promotions')
-        if course.get('_promotion_labels'):
-            pieces.append('Promotion' + ('s' if len(course['_promotion_labels']) > 1 else '') + ' : ' + escape(' / '.join(course['_promotion_labels'])))
-        if course.get('_warning_labels'):
-            pieces.append('<b>Attention : ' + escape(' ; '.join(course['_warning_labels'])) + '</b>')
-    if reference:
-        pieces.append('<b>Détail ' + str(reference).zfill(2) + '</b>')
+    if not trainer_view:
+        pieces.append(escape(_clean(course.get('trainer_name') or 'Formateur à préciser')))
+    room = 'Salle : ' + escape(_clean(course['room_name'])) if course.get('room_name') else 'Salle non affectée'
+    pieces.append('<b>' + room + '</b>' if trainer_view else room)
+    if course.get('_shared_count') and not trainer_view:
+        pieces.append('Cours commun - ' + str(course['_shared_count']) + ' promotions')
+    if course.get('_promotion_labels'):
+        label = 'Promotions' if len(course['_promotion_labels']) > 1 else 'Promotion'
+        pieces.append(label + ' : ' + escape(' / '.join(course['_promotion_labels'])))
+    if course.get('_warning_labels'):
+        pieces.append('<b>Attention : ' + escape(' ; '.join(course['_warning_labels'])) + '</b>')
     return '<br/>'.join(pieces)
 
 
@@ -235,6 +234,16 @@ def _lanes(records):
     return output
 
 
+def _day_note(info, has_courses, column):
+    kind = info.get('kind', 'unconfigured')
+    if kind == 'unconfigured' or (kind == 'school' and has_courses):
+        return None
+    label = _clean(info.get('label') or KIND_STYLES[kind][0])
+    if kind == 'public_holiday':
+        label += ' - non planifiable'
+    return _paragraph(escape(label), column - 14, size=8.8, bold=True, color=colors.HexColor(KIND_STYLES[kind][2]))
+
+
 def _week_geometry(week, records, day_map, start, end, show_weekends, trainer_view=False):
     weekend_offsets = [item['_day'].weekday() for item in records]
     if trainer_view and week + timedelta(days=4) < start <= week + timedelta(days=6):
@@ -244,72 +253,117 @@ def _week_geometry(week, records, day_map, start, end, show_weekends, trainer_vi
     count = 7 if show_weekends or 6 in weekend_offsets else 6 if 5 in weekend_offsets else 5
     begin = min([480] + [item['_start'] // 60 * 60 for item in records])
     finish = max([1080] + [((item['_end'] + 59) // 60) * 60 for item in records])
-    left, top, bottom = MARGIN + 40, PAGE_H - 151, 79
+    left, header, bottom = MARGIN + 40, PAGE_H - 151, 79
     width = PAGE_W - MARGIN - left
-    return {'left': left, 'top': top, 'bottom': bottom, 'width': width, 'column': width/count,
-            'count': count, 'begin': begin, 'finish': finish, 'scale': (top-bottom)/(finish-begin)}
+    column = width / count
+    course_days = {item['_day'] for item in records}
+    notes = {}
+    clearance = 0
+    for offset in range(count):
+        day = week + timedelta(days=offset)
+        note = _day_note(day_map.get(day, {}), day in course_days, column)
+        if note:
+            notes[day] = note
+            if day in course_days:
+                clearance = max(clearance, note[1] + 21)
+    return {'left': left, 'top': header - clearance, 'header': header, 'bottom': bottom, 'width': width,
+            'column': column, 'count': count, 'begin': begin, 'finish': finish, 'notes': notes}
 
 
-def _week_plan(week, records, day_map, start, end, show_weekends, trainer_view=False):
-    geometry = _week_geometry(week, records, day_map, start, end, show_weekends, trainer_view)
-    by_day = defaultdict(list)
-    for index, item in enumerate(records, 1):
-        item = dict(item, _reference=index)
-        by_day[item['_day']].append(item)
-    blocks, details = [], []
-    for day, items in by_day.items():
-        for item, lane, total in _lanes(items):
-            width = geometry['column'] / total - 4
-            height = (item['_end'] - item['_start']) * geometry['scale'] - 3
-            content_width = max(8, width - (22 if item.get('_warning_labels') else 10))
-            paragraph, text_height = _paragraph(_course_text(item, trainer_view=trainer_view), content_width, size=8)
-            if text_height > height - 8:
-                paragraph, text_height = _paragraph(_course_text(item, trainer_view=trainer_view), content_width, size=7.3, leading=8.6)
-            if text_height > height - 6:
-                # The full text is retained on an explicitly referenced detail page.
-                details.append(item)
-                paragraph, text_height = _paragraph(_course_text(item, full=False, reference=item['_reference']), content_width, size=7.7)
-                if text_height > height - 6:
-                    concise = f'<b>Cours {item["_reference"]:02d}</b><br/>{_clock(item["_start"])} - {_clock(item["_end"])}<br/>Voir détail {item["_reference"]:02d}'
-                    paragraph, text_height = _paragraph(concise, content_width, size=7.4)
-                if text_height > height - 3:
-                    # For tiny blocks the reference is still exact and never truncated.
-                    paragraph, text_height = _paragraph(f'<b>{item["_reference"]:02d}</b>', content_width, size=7.2)
-            blocks.append({'course': item, 'lane': lane, 'lanes': total, 'width': width,
-                           'height': height, 'paragraph': paragraph, 'text_height': text_height})
-    return {'kind': 'week', 'week': week, 'records': records, 'geometry': geometry, 'blocks': blocks, 'details': details}
+def _course_block(item, lane, lanes, column, trainer_view, size, leading):
+    width = column / lanes - 4
+    text_width = max(1, width - (22 if item['_warning_labels'] else 10))
+    paragraph, height = _paragraph(_course_text(item, trainer_view=trainer_view), text_width,
+                                   size=size, leading=leading)
+    return dict(course=item, lane=lane, lanes=lanes, width=width, text_width=text_width,
+                paragraph=paragraph, text_height=height)
 
 
-def _detail_pages(week, details, *, trainer_view=False):
-    if not details:
-        return []
-    width = PAGE_W - MARGIN * 2 - 26
-    limit = PAGE_H - 151 - 75
-    pages, current, used = [], [], 0
-    kind = 'trainer_agenda' if trainer_view else 'details'
-    for item in sorted(details, key=lambda value: (value['_day'], value['_start'], value['_end'])):
-        prefix = '' if trainer_view else f'Détail {item["_reference"]:02d} - '
-        heading = f'<b>{prefix}{WEEKDAYS[item["_day"].weekday()]} {_date_label(item["_day"], True)} - {_hours(item["_duration"])}</b>'
-        paragraph, height = _paragraph(heading + '<br/>' + _course_text(item, trainer_view=trainer_view), width, size=9.1)
-        parts = [paragraph]
-        while parts:
-            part = parts.pop(0)
-            _, part_height = part.wrap(width, 10000)
-            if part_height > limit - 22:
-                split = part.split(width, limit - 22)
-                if len(split) < 2:
-                    raise ValueError('Le contenu de ce cours est trop long pour être exporté.')
-                parts = split + parts
-                continue
-            card_height = part_height + 22
-            if current and used + card_height + 8 > limit:
-                pages.append({'kind': kind, 'week': week, 'cards': current})
-                current, used = [], 0
-            current.append((part, card_height, _course_color(item)))
-            used += card_height + 8
-    if current:
-        pages.append({'kind': kind, 'week': week, 'cards': current})
+def _time_offsets(geometry, blocks):
+    """Share one time axis across the days, expanding intervals that need more text space."""
+    begin, finish = geometry['begin'], geometry['finish']
+    available = geometry['top'] - geometry['bottom']
+    ticks = set(range(begin, finish + 1, 30))
+    for block in blocks:
+        ticks.update((block['course']['_start'], block['course']['_end']))
+    ticks = sorted(ticks)
+    # A twelve-point minimum between hour labels keeps the time axis legible.
+    rates = [0.2] * (len(ticks) - 1)
+    indexes = {minute: i for i, minute in enumerate(ticks)}
+    for block in blocks:
+        item = block['course']
+        rate = (block['text_height'] + 11) / item['_duration']
+        for i in range(indexes[item['_start']], indexes[item['_end']]):
+            rates[i] = max(rates[i], rate)
+    spans = [right - left for left, right in zip(ticks, ticks[1:])]
+    minimum = [span * rate for span, rate in zip(spans, rates)]
+    free = available - sum(minimum)
+    if free < 0:
+        return None
+    # Empty space goes back to underfull intervals in proportion to their natural height.
+    scale = available / (finish - begin)
+    slack = [max(0, span * scale - height) for span, height in zip(spans, minimum)]
+    total_slack = sum(slack)
+    offsets = {begin: 0}
+    for i, minute in enumerate(ticks[1:]):
+        extra = slack[i] * free / total_slack if total_slack else 0
+        offsets[minute] = offsets[ticks[i]] + minimum[i] + extra
+    return offsets
+
+
+def _column_pages(plan, by_day, trainer_view):
+    """Keep a dense week in weekday columns, continuing only columns that fill a page."""
+    geometry = plan['geometry']
+    available = geometry['top'] - geometry['bottom']
+    pages = []
+    for items in by_day.values():
+        page_index, used = 0, 0
+        for item in items:
+            block = _course_block(item, 0, 1, geometry['column'], trainer_view, 8, 10)
+            parts = [block['paragraph']]
+            while parts:
+                part = parts.pop(0)
+                _, text_height = part.wrap(block['text_width'], 10000)
+                if used and used + text_height + 11 > available:
+                    page_index += 1
+                    used = 0
+                if text_height + 11 > available:
+                    pieces = part.split(block['text_width'], available - 11)
+                    if len(pieces) < 2:
+                        raise ValueError('Le contenu de ce cours est trop long pour être exporté.')
+                    parts = pieces + parts
+                    continue
+                if page_index == len(pages):
+                    pages.append(dict(plan, offsets=None, blocks=[]))
+                height = text_height + 8
+                pages[page_index]['blocks'].append(dict(block, paragraph=part, text_height=text_height,
+                                                        offset=used + 1.5, height=height))
+                used += height + 3
     return pages
+
+
+def _week_plans(week, records, day_map, start, end, show_weekends, trainer_view=False):
+    geometry = _week_geometry(week, records, day_map, start, end, show_weekends, trainer_view)
+    plan = dict(kind='week', week=week, records=records, geometry=geometry, trainer_view=trainer_view)
+    by_day = defaultdict(list)
+    for item in records:
+        by_day[item['_day']].append(item)
+    lanes = [entry for items in by_day.values() for entry in _lanes(items)]
+    # Very narrow parallel lanes split even short words. Stack simultaneous courses
+    # in their day column, with the exact times on each card.
+    if any(geometry['column'] / count < 80 for _, _, count in lanes):
+        return _column_pages(plan, by_day, trainer_view)
+    for size, leading in ((8, 10.24), (7.3, 8.6)):
+        blocks = [_course_block(item, lane, count, geometry['column'], trainer_view, size, leading)
+                  for item, lane, count in lanes]
+        offsets = _time_offsets(geometry, blocks)
+        if offsets is not None:
+            for block in blocks:
+                item = block['course']
+                block['offset'] = offsets[item['_start']] + 1.5
+                block['height'] = offsets[item['_end']] - offsets[item['_start']] - 3
+            return [dict(plan, blocks=blocks, offsets=offsets)]
+    return _column_pages(plan, by_day, trainer_view)
 
 
 def _header(pdf, promotion, page_title, subtitle, *, logo_path):
@@ -382,12 +436,14 @@ def _draw_week(pdf, plan, promotion, day_map, start, end, logo_path):
     regular, bold = _fonts()
     last_day = week + timedelta(days=geometry['count']-1)
     subtitle = f'Semaine {week.isocalendar().week:02d}  |  Du {_date_label(max(start, week), True)} au {_date_label(min(end, last_day), True)}'
-    _header(pdf, promotion, 'Planning de formation', subtitle, logo_path=logo_path)
+    title = 'Planning hebdomadaire' if plan['trainer_view'] else 'Planning de formation'
+    _header(pdf, promotion, title, subtitle, logo_path=logo_path)
     total = sum(item['_duration'] for item in plan['records'])
     pdf.setFillColor(INK)
     pdf.setFont(bold, 9)
     pdf.drawRightString(PAGE_W-MARGIN, PAGE_H-98, _hours(total) + ' de cours')
     x0, top, bottom, column = geometry['left'], geometry['top'], geometry['bottom'], geometry['column']
+    header = geometry['header']
     day_labels = []
     for offset in range(geometry['count']):
         day = week+timedelta(days=offset)
@@ -397,28 +453,26 @@ def _draw_week(pdf, plan, promotion, day_map, start, end, logo_path):
         kind = info.get('kind', 'unconfigured')
         fill = colors.HexColor(KIND_STYLES[kind][1]) if in_range else colors.HexColor('#F0F1ED')
         pdf.setFillColor(fill)
-        pdf.rect(x, bottom, column, top-bottom, fill=1, stroke=0)
+        pdf.rect(x, bottom, column, header-bottom, fill=1, stroke=0)
         pdf.setFillColor(INK if in_range else MUTED)
         pdf.setFont(bold, 8.3)
-        pdf.drawCentredString(x+column/2, top+18, WEEKDAYS[offset])
+        pdf.drawCentredString(x+column/2, header+18, WEEKDAYS[offset])
         pdf.setFont(regular, 7.5)
-        pdf.drawCentredString(x+column/2, top+6, _date_label(day))
-        if in_range and kind != 'unconfigured':
-            label = _clean(info.get('label') or KIND_STYLES[kind][0])
-            if kind == 'public_holiday':
-                label += ' - non planifiable'
-            # Day labels are shown above the grid in full in a compact paragraph.
-            if kind != 'school' or not any(item['_day'] == day for item in plan['records']):
-                paragraph, height = _paragraph(escape(label), column-14, size=8.8, bold=True, color=colors.HexColor(KIND_STYLES[kind][2]))
-                day_labels.append((paragraph, height, x, fill))
+        pdf.drawCentredString(x+column/2, header+6, _date_label(day))
+        if day in geometry['notes']:
+            paragraph, height = geometry['notes'][day]
+            day_labels.append((paragraph, height, x, fill))
         pdf.setStrokeColor(LINE)
-        pdf.line(x, bottom, x, top+27)
-    pdf.line(x0+geometry['width'], bottom, x0+geometry['width'], top+27)
+        pdf.line(x, bottom, x, header+27)
+    pdf.line(x0+geometry['width'], bottom, x0+geometry['width'], header+27)
     pdf.setFillColor(MUTED)
     pdf.setFont(regular, 7)
-    pdf.drawString(MARGIN, top+10, 'Heures')
-    for minute in range(geometry['begin'], geometry['finish']+1, 30):
-        y = top-(minute-geometry['begin'])*geometry['scale']
+    if plan['offsets'] is not None:
+        pdf.drawString(MARGIN, header+10, 'Heures')
+    for minute, offset in (plan['offsets'] or {}).items():
+        if minute % 30:
+            continue
+        y = top - offset
         pdf.setStrokeColor(LINE if minute%60 == 0 else colors.HexColor('#E7ECE5'))
         pdf.setLineWidth(.55 if minute%60 == 0 else .3)
         pdf.line(x0, y, x0+geometry['width'], y)
@@ -428,12 +482,12 @@ def _draw_week(pdf, plan, promotion, day_map, start, end, logo_path):
             pdf.drawRightString(x0-8, y-3, _clock(minute))
     for paragraph, height, x, fill in day_labels:
         pdf.setFillColor(fill)
-        pdf.roundRect(x+4, top-18-height, column-8, height+10, 3, fill=1, stroke=0)
-        paragraph.drawOn(pdf, x+7, top-14-height)
+        pdf.roundRect(x+4, header-18-height, column-8, height+10, 3, fill=1, stroke=0)
+        paragraph.drawOn(pdf, x+7, header-14-height)
     for block in plan['blocks']:
         item = block['course']
         x = x0+item['_day'].weekday()*column+block['lane']*(column/block['lanes'])+2
-        y = top-(item['_end']-geometry['begin'])*geometry['scale']+1.5
+        y = top - block['offset'] - block['height']
         color = _course_color(item)
         pdf.setFillColor(_tint(color))
         pdf.setStrokeColor(_tint(color,.5))
@@ -443,43 +497,12 @@ def _draw_week(pdf, plan, promotion, day_map, start, end, logo_path):
         if item.get('_warning_labels'):
             size = min(9, max(5, block['height']-3))
             _warning_triangle(pdf, x+block['width']-size-2, y+block['height']-size-2, size)
-        # An exceptionally short event is represented by a reference in its slot;
-        # its complete subject/trainer/room/time remains on the following page.
-        if block['text_height'] <= block['height']-2:
-            block['paragraph'].drawOn(pdf, x+6, y+block['height']-4-block['text_height'])
-        else:
-            pdf.setFont(bold, 6)
-            pdf.setFillColor(INK)
-            pdf.drawString(x+5, y+1, f'{item["_reference"]:02d}')
+        block['paragraph'].drawOn(pdf, x+6, y+block['height']-4-block['text_height'])
     if not plan['records']:
         pdf.setFont(regular, 8.2)
         pdf.setFillColor(MUTED)
         pdf.drawString(x0, 65, 'Aucun cours programmé pour cette semaine.')
-    elif plan['details']:
-        pdf.setFont(regular, 7.2)
-        pdf.setFillColor(MUTED)
-        pdf.drawString(x0, 65, 'Les cours repérés par un numéro sont détaillés sur les pages suivantes, sans texte tronqué.')
     _legend(pdf)
-
-
-def _draw_details(pdf, plan, promotion, logo_path):
-    week = plan['week']
-    title = 'Planning hebdomadaire' if plan['kind'] == 'trainer_agenda' else 'Détail des cours'
-    _header(pdf, promotion, title, f'Semaine {week.isocalendar().week:02d}  |  À partir du {_date_label(week, True)}', logo_path=logo_path)
-    if 'minutes' in plan:
-        _, bold = _fonts()
-        pdf.setFont(bold, 9); pdf.setFillColor(INK)
-        pdf.drawRightString(PAGE_W-MARGIN, PAGE_H-98, _hours(plan['minutes']) + ' de cours')
-    y = PAGE_H-126
-    for paragraph, height, color in plan['cards']:
-        pdf.setFillColor(_tint(color,.95))
-        pdf.setStrokeColor(LINE)
-        pdf.roundRect(MARGIN, y-height, PAGE_W-2*MARGIN, height, 5, fill=1, stroke=1)
-        pdf.setFillColor(color)
-        pdf.rect(MARGIN, y-height+4, 3, height-8, fill=1, stroke=0)
-        _, text_height = paragraph.wrap(PAGE_W-2*MARGIN-26,10000)
-        paragraph.drawOn(pdf, MARGIN+13, y-11-text_height)
-        y -= height+8
 
 
 def _months_between(start, end):
@@ -695,12 +718,8 @@ def _draw_budget(pdf, plan, promotion, logo_path):
 def build_planning_pdf(promotion, events, days, date_start=None, date_end=None, mode='weekly', *, show_weekends=False, generated_at=None, logo_path=None, subjects=None, trainer_view=False):
     """Return A4-landscape PDF bytes for an inclusive weekly or annual period.
 
-    Short slots never cause ellipses or hidden text: their complete metadata is
-    placed on numbered detail pages. Trainer exports instead use a complete
-    weekly agenda whenever a calendar cell cannot fit all course information.
-    Unconfigured dates stay visibly distinct
-    from company, school, holiday, and closed days. Annual mode can append subject
-    budgets: scheduled_hours must cover the full promotion, not the export range.
+    Weekly grids keep course details in their day columns. Busy weeks may
+    continue onto additional grids. Annual subject budgets cover the full promotion.
     """
     promotion, records, day_map, start, end = _normalise(promotion, events, days, date_start, date_end)
     if mode not in ('weekly','annual','year','alternance'):
@@ -714,17 +733,7 @@ def build_planning_pdf(promotion, events, days, date_start=None, date_end=None, 
         week=start-timedelta(days=start.weekday())
         while week<=end:
             selected=[item for item in records if week<=item['_day']<=week+timedelta(days=6)]
-            plan=_week_plan(week,selected,day_map,start,end,show_weekends,trainer_view)
-            if trainer_view and plan['details']:
-                # Keep every course, room and promotion together. Do not send a
-                # trainer to a numbered appendix to identify where to teach.
-                agenda = _detail_pages(week, selected, trainer_view=True)
-                for page in agenda:
-                    page['minutes'] = sum(item['_duration'] for item in selected)
-                plans.extend(agenda)
-            else:
-                plans.append(plan)
-                plans.extend(_detail_pages(week,plan['details']))
+            plans.extend(_week_plans(week, selected, day_map, start, end, show_weekends, trainer_view))
             week+=timedelta(days=7)
     else:
         months=_months_between(start,end)
@@ -740,8 +749,6 @@ def build_planning_pdf(promotion, events, days, date_start=None, date_end=None, 
     for page,plan in enumerate(plans,1):
         if plan['kind']=='week':
             _draw_week(pdf,plan,promotion,day_map,start,end,logo_path)
-        elif plan['kind'] in ('details', 'trainer_agenda'):
-            _draw_details(pdf,plan,promotion,logo_path)
         elif plan['kind']=='budget':
             _draw_budget(pdf,plan,promotion,logo_path)
         elif plan['kind']=='public_holidays':
