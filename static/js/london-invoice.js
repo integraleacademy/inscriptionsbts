@@ -9,6 +9,7 @@
   let form, invoice, busy = false, initialized = false;
 
   function note(text) { message.textContent = text; }
+  function euros(value) { return Number(String(value).trim().replace(',', '.')); }
   async function result(response) {
     if (response.status === 403 || response.redirected) throw new Error('Reconnectez-vous puis rouvrez la fiche de l’apprenti.');
     const body = await response.json().catch(() => null);
@@ -43,7 +44,7 @@
       contract?.addEventListener('change', prefill);
       prefill();
       function checkAmount() {
-        const value = Number(amount.value.trim().replace(',', '.'));
+        const value = euros(amount.value);
         amount.setCustomValidity(!Number.isFinite(value) || value <= 0 ? 'Saisissez un montant supérieur à zéro.' : '');
         return amount.reportValidity();
       }
@@ -66,7 +67,7 @@
         try {
           const response = await fetch(panel.dataset.invoiceUrl, {method: 'POST', body: new FormData(form), headers: {Accept:'application/json'}});
           const receipt = await result(response);
-          const matches = Number(receipt.amount) === Number(amount.value.trim().replace(',', '.'))
+          const matches = euros(receipt.amount) === euros(amount.value)
             && ['first_name', 'last_name', 'deca', 'dossier'].every(key => receipt[key] === form.elements[key].value.trim());
           await show(receipt, matches);
           if (!matches && receipt.status === 'issued') {
@@ -107,7 +108,7 @@
     throw new Error('La facture ' + invoice.number + ' est créée. Utilisez « Télécharger le PDF » pour récupérer le document.');
   }
   function total(data) {
-    return Number(data.amount).toLocaleString('fr-FR', {style:'currency', currency:'EUR'});
+    return euros(data.amount).toLocaleString('fr-FR', {style:'currency', currency:'EUR'});
   }
   async function show(data, autoDownload) {
     invoice = data; refresh.hidden = true; download.hidden = true;
