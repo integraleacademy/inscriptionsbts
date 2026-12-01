@@ -150,7 +150,8 @@ def dossier(provider, raw, ref):
     state = STATE_CODES.get(cerfa.get('etat'), 'unknown')
     fields.update(source='convergence', environment='production', financer=FINANCER_BY_PROVIDER[provider], state=state,
                   state_label=STATES.get(state, 'État non communiqué'), engagement=nonnegative(raw.get('engagement')),
-                  external_number=text(cerfa.get('numeroExterne')) or ref, checked_at=stamp(),
+                  external_number=text(cerfa.get('numeroExterne')) or ref, opco_file_number=text(cerfa.get('numeroExterne')),
+                  checked_at=stamp(),
                   working_contract_id=provider + '-' + hashlib.sha256(ref.encode()).hexdigest()[:24],
                   contract_type=text(obj(cerfa.get('contrat')).get('typeContratApp')))
     if fields['raw_stale']:

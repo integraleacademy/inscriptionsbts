@@ -1,0 +1,45 @@
+<section id="london-panel-facture" role="tabpanel" aria-labelledby="london-tab-facture" hidden
+         data-invoice-url="{{ url_for('london_invoice', cid=row.id) }}" data-pdf-url="{{ url_for('london_invoice_pdf', cid=row.id) }}">
+  <div class="london-surface london-invoice">
+    <h3>Facture de frais de mobilité internationale</h3>
+    <p data-invoice-message role="status" aria-live="polite"></p>
+    <button type="button" class="btn" data-invoice-refresh hidden>Actualiser la facture</button>
+    <a class="btn primary" data-invoice-download href="{{ url_for('london_invoice_pdf', cid=row.id) }}" download hidden>Télécharger le PDF</a>
+    <template data-invoice-template>
+      <form method="post" action="{{ url_for('london_invoice', cid=row.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ campus_csrf() }}">
+        <label>Montant à facturer (€)
+          <input type="text" name="amount" inputmode="decimal" autocomplete="off" placeholder="0,00" required maxlength="12" pattern="[0-9]{1,9}([,.][0-9]{1,2})?">
+        </label>
+        <button type="button" class="btn" data-invoice-next>Continuer</button>
+        <div data-invoice-details hidden>
+          {% if mobility.contracts %}
+          <label>Contrat d’apprentissage
+            <select name="contract_id">
+              <option value="">Renseigner les références du dossier</option>
+              {% for c in mobility.contracts %}
+              <option value="{{ c.id }}" data-deca="{{ c.deca_number or '' }}" data-dossier="{{ c.opco_file_number or '' }}"
+                data-payer="{{ wedof_financers.get(c.financer, '') }}" {% if c.id == auto['values'].contract_id %}selected{% endif %}>
+                {{ wedof_financers.get(c.financer, 'OPCO') }} · {{ c.opco_file_number or 'N° à compléter' }}{% if c.employer_name %} · {{ c.employer_name }}{% endif %}
+              </option>
+              {% endfor %}
+            </select>
+          </label>
+          {% endif %}
+          <div class="london-invoice-grid">
+            {% for key, label, value in [('first_name','Prénom de l’apprenti',row.prenom),('last_name','Nom de l’apprenti',row.nom),
+              ('deca','Numéro DECA',''),('dossier','Numéro de dossier OPCO',''),('payer','OPCO destinataire','')] %}
+              <label>{{ label }}<input name="{{ key }}" value="{{ value or '' }}" maxlength="160" required {% if value %}readonly{% endif %}></label>
+            {% endfor %}
+            {% for key, label in [('tax','SIREN ou SIRET de l’OPCO'),('street','Adresse de facturation de l’OPCO'),('postcode','Code postal'),('city','Ville')] %}
+              <label hidden>{{ label }}<input name="{{ key }}" maxlength="160" disabled></label>
+            {% endfor %}
+          </div>
+          <p class="london-description">TVA exonérée · Le montant saisi est le total de la facture.</p>
+          <button type="submit" class="btn primary">Générer la facture Qonto</button>
+        </div>
+      </form>
+    </template>
+  </div>
+</section>
+<script defer src="{{ url_for('static', filename='js/london-invoice.js') }}?v=1"></script>

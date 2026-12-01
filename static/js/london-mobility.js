@@ -131,7 +131,7 @@ document.querySelectorAll('[data-signature-poll]').forEach(panel => {
       }
       const result = await response.json();
       if (waiting) show(result.signature);
-      else if (!dialog.open && result.signature?.etag && result.signature.etag !== root.dataset.signatureEtag) {
+      else if (!dialog.open && document.getElementById('london-panel-facture')?.hidden !== false && result.signature?.etag && result.signature.etag !== root.dataset.signatureEtag) {
         if (!document.querySelector('[data-mobility-form][aria-busy="true"]') && !document.querySelector('.london-cancel[open]')) window.location.reload();
       }
     } catch (_) { /* A transient network error never authorizes another send. */ }
