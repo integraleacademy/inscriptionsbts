@@ -76,9 +76,18 @@ def schema(conn):
 
 
 def contracts(conn, row):
-    return [{'id':i['working_contract_id'],**{k:i.get(k) for k in (*EMPLOYER_FIELDS,'training_start','training_end',
-              'contract_start','contract_end','external_number','deca_number','state','state_label')}}
-            for i in records_by_student(conn,[row]).get(row['id'],[]) if i.get('state') not in {'cancelled','broken','refused'}]
+    linked = records_by_student(conn, [row]).get(row['id'], [])
+    result = []
+    for item in linked:
+        if item.get('state') in {'cancelled', 'broken', 'refused'}:
+            continue
+        record = {key: item.get(key) for key in (*EMPLOYER_FIELDS, 'training_start', 'training_end',
+                  'contract_start', 'contract_end', 'external_number', 'deca_number', 'state', 'state_label', 'financer')}
+        # Older Convergence snapshots substituted the internal number when the external one was absent.
+        number = item['opco_file_number'] if 'opco_file_number' in item else (
+            item.get('external_number') if item.get('external_number') != item.get('internal_number') else '')
+        result.append(dict(record, id=item['working_contract_id'], opco_file_number=number or ''))
+    return result
 
 
 def source_values(conn, row, contract_id=''):
@@ -351,6 +360,8 @@ def register_london_mobility(app, connect, directory, require_admin, log_event):
         finally:
             for path in paths: path.unlink(missing_ok=True)
 
+    from london_mobility_invoice import register_invoice
+    register_invoice(app, connect, guard)
     register_signatures(app, connect, directory, guard, answer, store_file, log_event)
     from london_mobility_automation import register_automation
     register_automation(app, connect, guard, store_file, log_event)

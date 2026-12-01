@@ -99,3 +99,16 @@
 @media(prefers-reduced-motion:reduce){.london-dialog-orbit{animation:none}}
 @media(max-width:1050px){.london-overview{grid-template-columns:minmax(0,1.5fr) minmax(230px,1fr)}.london-surface{padding:23px}.london-document{flex-wrap:wrap}.london-document-actions{width:100%}.london-stay-details{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:750px){.london-heading{gap:10px}.london-heading h2{font-size:27px}.london-heading p{font-size:12px}.london-destination{display:none}.london-overview{grid-template-columns:1fr}.london-tabs{width:100%;box-sizing:border-box}.london-tabs button{padding:10px 9px;font-size:11px;gap:5px;flex:1}.london-tabs svg{width:15px;height:15px}.london-surface{padding:20px;border-radius:15px}.london-launch h3{font-size:21px}.london-primary{width:100%}.london-steps li{font-size:10px;gap:5px}.london-steps{gap:4px}.london-steps li:not(:last-child):after{margin:0}.london-trip-summary{padding-top:22px}.london-trip-icon{display:none}.london-trip-summary dl{margin:17px 0}.london-person-grid,.london-checklist{grid-template-columns:1fr}.london-section-title{flex-wrap:wrap}.london-reassurance{font-size:10px}.london-dialog{padding:26px 22px}.london-stay-details{gap:18px}.london-document .london-round-icon{width:35px;height:40px}.london-document-actions{gap:8px}.london-document-actions .btn{padding:9px 10px}}
+
+.london-invoice{max-width:760px}
+.london-invoice h3{margin-top:0}
+.london-invoice form{display:grid;gap:16px}
+.london-invoice label{display:grid;gap:6px;color:var(--ln-ink);font-size:13px;font-weight:600}
+.london-invoice input,.london-invoice select{width:100%;min-width:0;box-sizing:border-box;padding:10px 12px;border:1px solid #bfccdc;border-radius:8px;font:inherit;color:var(--ln-ink);background:white}
+.london-invoice input:read-only{background:#f4f6f9}
+.london-invoice [name="amount"]{max-width:210px}
+.london-invoice form button{justify-self:start}
+.london-invoice-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr));gap:15px;margin:16px 0}
+.london-invoice [role="status"]{font-size:14px;line-height:1.55}
+.london-invoice [role="status"]:empty{display:none}
+@media(max-width:600px){.london-tabs{flex-wrap:wrap;width:auto}.london-tabs button{flex:1 0 42%}}
