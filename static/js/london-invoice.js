@@ -65,7 +65,13 @@
         note('Génération de la facture Qonto en cours…');
         try {
           const response = await fetch(panel.dataset.invoiceUrl, {method: 'POST', body: new FormData(form), headers: {Accept:'application/json'}});
-          await show(await result(response), true);
+          const receipt = await result(response);
+          const matches = Number(receipt.amount) === Number(amount.value.trim().replace(',', '.'))
+            && ['first_name', 'last_name', 'deca', 'dossier'].every(key => receipt[key] === form.elements[key].value.trim());
+          await show(receipt, matches);
+          if (!matches && receipt.status === 'issued') {
+            note('Une facture existe déjà pour ce séjour : ' + receipt.number + ' · ' + total(receipt) + '. Vous pouvez télécharger son PDF.');
+          }
         } catch (error) {
           if (error.fields?.length) {
             for (const key of error.fields) {
