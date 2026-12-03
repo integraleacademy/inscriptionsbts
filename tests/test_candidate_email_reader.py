@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from unittest.mock import Mock
 
 from bs4 import BeautifulSoup
@@ -66,12 +66,31 @@ def test_recover_original_once_and_check_recipient(client, monkeypatch):
         response = client.get(url)
         assert response.status_code == 200 and 'Informations envoyées' in response.text
     first, second = get.call_args_list
-    assert first.kwargs['params']['email'] == 'ancienne@example.test'
+    assert first.kwargs['params'] == {'messageId': '<transaction@brevo>'}
     assert second.args[0].endswith('/correct-copy')
-    assert first.kwargs['params']['startDate'] < first.kwargs['params']['endDate']
     actual['email'] = 'autre@example.test'
     get.side_effect = [Mock(status_code=200, json=lambda: listed), Mock(status_code=200, json=lambda: actual)]
     assert not email_archive.brevo_original('<transaction@brevo>', 'ancienne@example.test', date(2026, 12, 3))
+
+
+def test_lookup_uses_separate_filters_and_matches_historical_delivery(monkeypatch):
+    address = 'archive@example.test'
+    today = datetime.now(timezone.utc).date()
+    monkeypatch.setenv('BREVO_API_KEY', 'local-test')
+    for day in (today, today - timedelta(days=90)):
+        item = dict(email=address, messageId='sent@brevo', uuid='matching')
+        received = Mock(status_code=200, json=lambda: dict(email=address, body='<p>Courrier archivé</p>'))
+        get = Mock(side_effect=[Mock(status_code=200, json=lambda: {'transactionalEmails': []}),
+                                Mock(status_code=200, json=lambda: {'transactionalEmails': [item]}), received])
+        monkeypatch.setattr(email_archive.requests, 'get', get)
+        assert 'Courrier archivé' in email_archive.brevo_original('<sent@brevo>', address, day)
+        primary, by_recipient, detail = get.call_args_list
+        assert 'email' not in primary.kwargs['params']
+        assert ('startDate' in primary.kwargs['params']) == (day != today)
+        lookup = by_recipient.kwargs['params']
+        assert lookup['email'] == address and 'messageId' not in lookup
+        assert lookup['startDate'] <= day.isoformat() <= lookup['endDate'] <= today.isoformat()
+        assert detail.args[0].endswith('/matching')
 
 
 def test_legacy_receipt_reconstruction_requires_matching_archived_text(client, monkeypatch):
