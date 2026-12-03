@@ -14,6 +14,13 @@ SENDERS = {
                     email='aurelie@integraleacademy.com', phone='04 87 83 06 15',
                     phone_link='+33487830615', avatar='messaging/aurelie.png'),
 }
+BTS_ADVISER = {
+    **SENDERS['aurelie'],
+    'name': 'Aurélie BAYARD-CHAUSSEZ',
+    'role': 'Responsable des BTS',
+    'mobile': '07 69 39 04 57',
+    'mobile_link': '+33769390457',
+}
 LAYOUTS = {'crm': 'Signature CRM', 'letter': 'Courrier personnel'}
 DEFAULT_ACCENT = 'On avance avec vous.'
 

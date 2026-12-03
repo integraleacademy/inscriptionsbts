@@ -14,6 +14,7 @@ from candidate_messages import register_candidate_messages
 from candidate_photos import photo_response, register_candidate_photos
 from formation_intake import admission_titles, open_title_promotions, ensure_schema as ensure_formation_schema, register_formation_intake
 from branded_email import brand_existing_email
+from school_email import BTS_ADVISER
 from candidate_email_history import email_preview, history as candidate_email_history
 from email_archive import archived_body, preview_html
 from candidate_csv_import import register_candidate_import
@@ -1130,7 +1131,7 @@ register_company_portal(app, db, lambda *args, **kwargs: send_mail(*args, copy_a
                         upload_dir=lambda: UPLOAD_DIR)
 register_trainer_availability(app, db, lambda *args, **kwargs: send_mail(*args, copy_admin=False, **kwargs))
 register_admin_trainer_planning(app, db, require_admin)
-register_planning_sync(app, db, require_admin)
+capture_planning_revision = register_planning_sync(app, db, require_admin)
 from cyclades import register_cyclades, sheet_status as cyclades_sheet_status
 register_cyclades(app, db, require_admin, DATA_DIR, lambda *args: send_mail(*args, copy_admin=False, private=True))
 from akto_sync import register_akto
@@ -3051,24 +3052,31 @@ def render_candidate_portal(row, slug=None, admissions_preview=False):
 
     explication_statut = explications.get(statut, "Le traitement de votre dossier est en cours.")
 
-    portal_today = dict(role='student', requires_login=True,
-                        planning_url=url_for('candidate_login'), today_label='')
-    identity = None if admissions_preview else get_authenticated_student(app, db)
+    is_student_space = not admissions_preview and (
+        statut in ENROLLED or bool(getattr(g, 'student_preview', None))
+    )
+    identity = get_authenticated_student(app, db) if is_student_space else None
+    portal_today = None
     student_overview = None
     if identity and identity['candidate_id'] == row['id']:
+        capture_planning_revision('student', 'today', row['id'])
         with closing(db()) as planning_conn:
             portal_today = get_portal_today(planning_conn, 'student', identity['candidate_id'])
             student_overview = student_home_summary(planning_conn, identity)
+    elif is_student_space:
+        portal_today = dict(role='student', requires_login=True,
+                            planning_url=url_for('candidate_login'), today_label='')
 
     photo_url = None
     if parse_list(row.get('fichiers_photo')):
         photo_url = (url_for('candidate_photo', slug=slug) if slug is not None
                      else url_for('admin_candidate_photo', cid=row['id']))
-    portal_label = 'candidat' if student_overview is None and statut not in ENROLLED else 'étudiant'
+    portal_label = 'étudiant' if is_student_space else 'candidat'
     response = app.make_response(render_template(
         "espace_candidat.html",
         title=f"Mon espace {portal_label} · Intégrale Academy",
-        portal_label=portal_label, student_session=identity, admissions_preview=admissions_preview,
+        portal_label=portal_label, is_student_space=is_student_space, adviser=BTS_ADVISER,
+        student_session=identity, admissions_preview=admissions_preview,
         row=row,
         portal_today=portal_today,
         student_overview=student_overview,

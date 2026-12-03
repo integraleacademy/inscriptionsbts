@@ -121,10 +121,11 @@ def test_preview_matches_a_login_and_preserves_existing_student_session(school):
     assert student.get('/admin/candidat/unknown/espace', follow_redirects=True).status_code == 404
 
 
-def test_candidate_button_shows_the_admissions_view_even_with_a_student_login(school):
+@pytest.mark.parametrize('status', ['preinscription', 'validee', 'docs_non_conformes'])
+def test_candidate_button_shows_the_admissions_view_even_with_a_student_login(school, status):
     auth(school)
     with application.db() as conn:
-        conn.execute("UPDATE candidats SET statut='preinscription' WHERE id='alice'")
+        conn.execute("UPDATE candidats SET statut=? WHERE id='alice'", (status,))
     sheet = page(school.get('/admin/candidat/alice'))
     button = sheet.select_one('a[data-candidate-portal]:not([hidden])')
     assert button.get_text(strip=True) == 'Espace candidat'
@@ -134,15 +135,28 @@ def test_candidate_button_shows_the_admissions_view_even_with_a_student_login(sc
         ensure_account_schema(conn)
         conn.execute("INSERT INTO student_accounts VALUES('account','hash',0,1,0,0)")
         conn.execute("INSERT INTO student_account_members VALUES('alice','account')")
-        conn.execute("UPDATE candidats SET slug_public=NULL WHERE id='alice'")
     with school.session_transaction() as state:
         identity = dict(account_id='account', candidate_id='alice', version=1, expires_at=4102444800)
         state['_student_auth'] = identity
+    signed_in = page(school.get('/espace/mon-dossier', follow_redirects=True))
+    assert signed_in.select_one('.candidate-portal').get_text(strip=True) == public.get_text(strip=True)
+    with application.db() as conn:
+        conn.execute("UPDATE candidats SET slug_public=NULL WHERE id='alice'")
     actual = page(school.get(url))
     assert actual.select_one('.candidate-portal').get_text(strip=True) == public.get_text(strip=True)
     assert 'TON ESPACE CANDIDAT' in actual.get_text() and not actual.select_one('.student-portal-nav')
+    for view in (public, signed_in, actual):
+        assert not view.select_one('.portal-today, .portal-account, .portal-return, .student-portal-nav, [data-planning-sync-url]')
+        banner = view.select_one('.candidate-adviser')
+        assert banner.h2.get_text(strip=True) == 'Aurélie BAYARD-CHAUSSEZ'
+        assert 'Responsable des BTS' in banner.get_text()
+        assert {link['href'] for link in banner.select('a[href]')} == {
+            'tel:+33487830615', 'tel:+33769390457', 'mailto:aurelie@integraleacademy.com',
+            'https://wa.me/33744304527',
+        }
     assert actual.select_one('a[href="/admin/candidat/alice"]')
-    assert 'Ton planning' in page(open_from_sheet(school, 'alice')).get_text()
+    student_preview = page(open_from_sheet(school, 'alice'))
+    assert student_preview.select_one('.portal-today') and not student_preview.select_one('.candidate-adviser')
     assert page(school.get('/admin/candidat/bob')).select_one('a[data-candidate-portal][hidden]')
     with school.session_transaction() as state:
         assert state['admin_ok'] and state['_student_auth'] == identity
@@ -151,3 +165,13 @@ def test_candidate_button_shows_the_admissions_view_even_with_a_student_login(sc
     assert school.post(url).status_code == 405
     assert school.get(url.replace('/alice', '/unknown')).status_code == 404
     assert application.app.test_client().get(url).status_code == 403
+
+    # Confirmation switches the same account and public link to the student experience.
+    with application.db() as conn:
+        conn.execute("UPDATE candidats SET statut='confirmee',slug_public='alice' WHERE id='alice'")
+    student = page(school.get('/espace/alice'))
+    assert student.select_one('.student-portal-nav') and student.select_one('.portal-today')
+    assert not student.select_one('.candidate-adviser')
+    visitor = page(application.app.test_client().get('/espace/alice'))
+    assert visitor.select_one('.portal-today') and visitor.select_one('.portal-account') and visitor.select_one('.portal-return')
+    assert not visitor.select_one('.candidate-adviser')

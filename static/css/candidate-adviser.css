@@ -1,0 +1,118 @@
+.candidate-adviser {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  align-items: center;
+  gap: clamp(20px, 3vw, 40px);
+  margin: 0 0 24px;
+  padding: clamp(20px, 3vw, 34px);
+  border-radius: 22px;
+  color: #fff;
+  background: linear-gradient(115deg, #142a42, #244c51);
+}
+
+.candidate-adviser-identity {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-width: 0;
+}
+
+.candidate-adviser-identity img {
+  flex: none;
+  width: clamp(64px, 7vw, 88px);
+  height: auto;
+  border: 2px solid #e8c486;
+  border-radius: 50%;
+  background: #faf2dd;
+}
+
+.candidate-adviser .candidate-adviser-role {
+  margin: 0 0 5px;
+  color: #f2d694;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.candidate-adviser h2 {
+  margin: 0;
+  color: #fff;
+  font-size: clamp(1.25rem, 2.2vw, 1.75rem);
+  line-height: 1.18;
+  overflow-wrap: anywhere;
+}
+
+.candidate-adviser .candidate-adviser-hours {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 0;
+  color: #dce8e7;
+  font-size: 0.82rem;
+}
+
+.candidate-adviser-hours svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+}
+
+.candidate-adviser-links {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.candidate-adviser-links a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  min-height: 48px;
+  border: 1px solid #d5e0dc;
+  border-radius: 12px;
+  color: #172f3b;
+  background: #fbfcf8;
+  text-decoration: none;
+}
+
+.candidate-adviser-links a:hover {
+  background: #f7ebd1;
+  border-color: #e8c486;
+}
+
+.candidate-adviser-links a:focus-visible {
+  outline: 3px solid #f2d694;
+  outline-offset: 3px;
+}
+
+.candidate-adviser-links svg {
+  flex: none;
+  width: 19px;
+  height: 19px;
+  color: #32615b;
+}
+
+.candidate-adviser-links small,
+.candidate-adviser-links strong {
+  display: block;
+  line-height: 1.4;
+}
+
+.candidate-adviser-links small {
+  color: #49645e;
+  font-size: 0.75rem;
+}
+
+.candidate-adviser-links strong {
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 850px) {
+  .candidate-adviser { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 520px) {
+  .candidate-adviser-links { grid-template-columns: 1fr; }
+  .candidate-adviser-identity { gap: 12px; }
+}

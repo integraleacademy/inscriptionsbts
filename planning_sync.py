@@ -110,16 +110,13 @@ def register_planning_sync(app, db_connect, require_admin):
             scope, view = ('trainer' if endpoint == 'trainer_planning' else 'student'), 'week'
         elif endpoint == 'trainer_dashboard':
             scope, view = 'trainer', 'today'
-        elif endpoint in ('espace_candidat', 'student_dashboard'):
-            person = get_authenticated_student(app, db_connect)
-            if not person or (endpoint == 'espace_candidat' and person.get('slug_public') != (request.view_args or {}).get('slug')):
-                return None
-            scope, view = 'student', 'today'
         else:
             return None
         who = identity(scope)
-        if not who:
-            return None
+        if who:
+            capture_revision(scope, view, who)
+
+    def capture_revision(scope, view, who):
         args = dict(scope=scope, view=view)
         if view == 'week' and request.args.get('date'):
             args['date'] = request.args['date']
@@ -132,3 +129,6 @@ def register_planning_sync(app, db_connect, require_admin):
     @app.context_processor
     def planning_sync_context():
         return dict(planning_sync_config=getattr(g, 'planning_sync_config', None))
+
+    # The dossier controller can determine which home is displayed only after loading it.
+    return capture_revision
