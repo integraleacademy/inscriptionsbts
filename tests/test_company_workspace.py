@@ -78,13 +78,13 @@ def test_invalid_directory_controls_return_400(env, query):
     assert admin(env).get('/admin/entreprises',query_string=query).status_code == 400
 
 
-@pytest.mark.parametrize('tab',['overview','information','registry','students','access'])
+@pytest.mark.parametrize('tab',['overview','information','contacts','registry','students','access'])
 def test_each_profile_tab_is_addressable_and_only_one_panel_is_visible(env, tab):
     response=admin(env).get('/admin/entreprises/e1',query_string={'tab':tab})
     assert response.status_code==200
     soup=BeautifulSoup(response.text,'html.parser')
     assert [p['data-company-panel'] for p in soup.select('[data-company-panel]:not([hidden])')]==[tab]
-    assert len(soup.select('[role=tab]'))==5
+    assert len(soup.select('[role=tab]'))==6
     assert not soup.select('main details')
     assert len(soup.select('main form[action="/admin/entreprises/e1?tab=information"]'))==1
     assert all(b.get_text(strip=True) for b in soup.select('main button'))

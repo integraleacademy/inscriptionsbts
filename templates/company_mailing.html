@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% from 'ui_icons.html' import icon %}
+{% block body_class %}company-page company-admin-page{% endblock %}
+{% block content %}
+<div class="ca-workspace ca-outreach">
+  <a class="ca-back" href="{{ url_for('admin_company_mailings') }}">{{ icon('arrow-left') }} Historique des envois</a>
+  <header class="ca-page-heading"><div><p>{{ mailing.date_label }}</p><h1>{{ mailing.subject }}</h1></div><span class="ca-mail-state" data-state="{{ mailing.status }}">{{ mailing.status_label }}</span></header>
+  <section class="ca-card">
+    {% if mailing.status == 'unknown' or mailing.status == 'sending' %}<p class="ca-notice warning">L’acceptation du message reste à confirmer. Vérifiez le suivi dans Brevo avant de renouveler cet envoi.</p>{% endif %}
+    {% if mailing.status == 'failed' %}<p class="ca-notice error">L’envoi a échoué. Vérifiez les adresses et la configuration de la messagerie avant de préparer un nouvel envoi.</p>{% endif %}
+    <h2>Message</h2><p class="ca-mail-body">{{ mailing.body }}</p>
+    {% if mailing.filename %}<p>{{ icon('file') }} <strong>CV de {{ mailing.candidate_name }}</strong> · {{ mailing.filename }}</p>{% endif %}
+  </section>
+  <section class="ca-card"><div class="ca-card-heading"><div><h2>Destinataires en CCI</h2><p>{{ mailing.recipient_count }} adresse{{ 's' if mailing.recipient_count > 1 }} distincte{{ 's' if mailing.recipient_count > 1 }}</p></div></div>
+    {% for r in recipients %}<article class="ca-contact-card"><div><strong>{{ r.company_name }}</strong><p>{{ r.contact_name }} · {{ r.role }}</p></div><span>{{ r.email }}</span></article>{% endfor %}
+  </section>
+  <a class="ca-button secondary" href="{{ url_for('admin_companies') }}">Revenir aux entreprises</a>
+</div>
+{% if request.args.get('envoi') and mailing.status == 'sent' %}<span hidden data-completed-selection="{{ csrf_token }}" data-mailing-id="{{ mailing.id }}"></span><script src="{{ url_for('static', filename='js/company-selection.js') }}?v=1" defer></script>{% endif %}
+{% endblock %}

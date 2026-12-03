@@ -2,6 +2,20 @@
 import json
 
 
+DISCOVERY_SOURCES = (
+    "Parcoursup", "Google", "Instagram", "TikTok", "Facebook", "LinkedIn",
+    "Salon ou forum", "Bouche-à-oreille", "Lycée ou conseiller d’orientation",
+    "France Travail", "Autre",
+)
+
+
+def discovery_source(form):
+    source = form.get("discovery_source")
+    if source not in DISCOVERY_SOURCES:
+        raise ValueError("Indique comment tu as connu Intégrale Academy.")
+    return source
+
+
 MOS_PATHS = {
     'bac_ms': 'Bac pro Métiers de la sécurité obtenu',
     'bac_ms_en_cours': 'Bac pro Métiers de la sécurité en préparation',

@@ -26,6 +26,8 @@
   <div class="ca-card-heading"><div><span class="ca-eyebrow">VOTRE INTERLOCUTEUR</span><h3>Le contact dans l’entreprise</h3><p>La personne qui suivra les alternants depuis son espace.</p></div></div>
   <div class="co-form-grid">
     <label>Nom du contact<input name="contact" value="{{ field_value('contact') }}" maxlength="150" autocomplete="name" required></label>
+    <label>Fonction du contact principal<input name="contact_role" value="{{ field_value('contact_role') }}" list="primary-roles" maxlength="100" placeholder="Direction, recrutement…"></label>
+    <datalist id="primary-roles">{% for role in contact_roles %}<option value="{{ role }}">{% endfor %}</datalist>
     <label>E-mail de connexion<input type="email" name="email" value="{{ field_value('email') }}" maxlength="254" autocomplete="email" required></label>
     <label><span>Téléphone <small>(facultatif)</small></span><input type="tel" name="phone" value="{{ field_value('phone') }}" maxlength="40" autocomplete="tel"></label>
   </div>

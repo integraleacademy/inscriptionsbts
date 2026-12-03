@@ -23,7 +23,7 @@
   const blocked = document.getElementById('blocked');
   let index = 0, busy = false, completed = false;
   progress.max = questions.length;
-  const labels = {last_name:'Nom', first_name:'Prénom', birth_date:'Date de naissance', email:'E-mail', phone:'Téléphone', city:'Ville', postcode:'Code postal', situation:'Situation actuelle', vehicle:'Véhicule', motivation:'Ta motivation', contact_slot:'Créneau de contact'};
+  const labels = {last_name:'Nom', first_name:'Prénom', birth_date:'Date de naissance', email:'E-mail', phone:'Téléphone', discovery_source:'Découverte d’Intégrale Academy', city:'Ville', postcode:'Code postal', situation:'Situation actuelle', vehicle:'Véhicule', motivation:'Ta motivation', contact_slot:'Créneau de contact'};
   const messages = {
     age:'Malheureusement, tu ne peux pas candidater au parcours sécurité en alternance : ce parcours est réservé aux personnes de moins de 26 ans au moment de leur candidature.',
     availability:'Malheureusement, tu ne peux pas candidater à ce parcours sans être disponible sur toute l’année 2027, de janvier à décembre, pour les cours, les examens et l’entreprise.',

@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% from 'ui_icons.html' import icon %}
+{% block body_class %}company-page company-admin-page{% endblock %}
+{% block content %}
+<div class="ca-workspace ca-outreach">
+  <a class="ca-back" href="{{ url_for('admin_company_detail', company_id=company.id, tab='contacts') if company else url_for('admin_companies') }}">{{ icon('arrow-left') }} {{ company.name if company else 'Répertoire des entreprises' }}</a>
+  <header class="ca-page-heading"><div><h1>Historique <em>des envois.</em></h1>{% if company %}<p>{{ company.name }}</p>{% endif %}</div></header>
+  <section class="ca-card">{% if not mailings %}<p>Aucun e-mail groupé enregistré{% if company %} pour cette entreprise{% endif %}.</p>{% endif %}
+    {% for m in mailings %}<article class="ca-mail-row">
+      <div><small>{{ m.date_label }}</small><h2><a href="{{ url_for('admin_company_mailing', mailing_id=m.id) }}">{{ m.subject }}</a></h2>
+      <p>{{ m.recipient_count }} adresse{{ 's' if m.recipient_count > 1 }} en CCI{% if m.filename %} · CV de {{ m.candidate_name }}{% endif %}</p></div>
+      <span class="ca-mail-state" data-state="{{ m.status }}">{{ m.status_label }}</span>
+    </article>{% endfor %}
+    {% if pages > 1 %}<nav class="ca-pagination" aria-label="Pages des envois">
+      {% if current_page > 1 %}<a href="{{ url_for('admin_company_mailings', entreprise=company.id if company else '', page=current_page-1) }}">Page précédente</a>{% endif %}
+      <span>{{ current_page }} / {{ pages }}</span>
+      {% if current_page < pages %}<a href="{{ url_for('admin_company_mailings', entreprise=company.id if company else '', page=current_page+1) }}">Page suivante</a>{% endif %}
+    </nav>{% endif %}
+  </section>
+</div>
+{% endblock %}

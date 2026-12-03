@@ -1,0 +1,37 @@
+{% extends 'base.html' %}
+{% from 'ui_icons.html' import icon %}
+{% block body_class %}company-page company-admin-page{% endblock %}
+{% block content %}
+<div class="ca-workspace ca-outreach">
+  <a class="ca-back" href="{{ url_for('admin_companies') }}">{{ icon('arrow-left') }} Répertoire des entreprises</a>
+  <header class="ca-page-heading"><div><h1>Préparer un <em>e-mail groupé.</em></h1><p>Les entreprises recevront le message en copie cachée. Chaque adresse sera utilisée une seule fois.</p></div></header>
+  {% if error %}<p role="alert" class="ca-notice error">{{ error }}</p>{% endif %}
+  <form class="ca-editor-form" method="post" action="{{ url_for('admin_company_send') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="envelope" value="{{ envelope }}">
+    <section class="ca-card">
+      <div class="ca-card-heading"><div><h2>Destinataires en CCI</h2><p>Cochez les interlocuteurs à contacter dans les {{ companies|length }} entreprise{{ 's' if companies|length > 1 }} sélectionnée{{ 's' if companies|length > 1 }}.</p></div></div>
+      <div class="ca-recipient-list">{% for c in companies %}
+        <fieldset><legend>{{ c.name }}</legend>{% for r in c.recipients %}
+          <label class="ca-recipient"><input type="checkbox" name="recipient" value="{{ r.choice }}" data-email="{{ r.email }}" {% if (checked is none and r.primary) or (checked is not none and r.choice in checked) %}checked{% endif %}>
+          <span><strong>{{ r.name }}</strong> · {{ r.role }}<small>{{ r.email }}</small></span></label>
+        {% endfor %}</fieldset>
+      {% endfor %}</div>
+    </section>
+    <section class="ca-card ca-form-section">
+      <div class="ca-card-heading"><h2>Message et CV</h2></div>
+      <div class="co-form-grid">
+        <label class="co-full">CV d’un candidat <small>(facultatif)</small>
+          <select name="cv"><option value="">Envoyer sans CV</option>{% for cv in cvs %}
+            <option value="{{ cv.value }}" {% if request.form.get('cv') == cv.value %}selected{% endif %}>{{ cv.candidate }} · {{ cv.course }}{% if cv.year %} · {{ cv.year }}{% endif %} · {{ cv.filename }}</option>
+          {% endfor %}</select>
+        </label>
+        {% if not cvs %}<p class="ca-muted co-full">Pour joindre un CV, déposez-le dans la rubrique « CV » du dossier candidat.</p>{% endif %}
+        <label class="co-full">Objet<input name="subject" maxlength="180" required value="{{ request.form.get('subject', '') }}"></label>
+        <label class="co-full">Message<textarea name="message" rows="8" maxlength="12000" required>{{ request.form.get('message', '') }}</textarea></label>
+      </div>
+    </section>
+    <div class="ca-savebar"><span data-recipient-count aria-live="polite"></span><button class="ca-button primary" type="submit">{{ icon('mail') }} Envoyer en CCI</button></div>
+  </form>
+</div>
+<script src="{{ url_for('static', filename='js/company-selection.js') }}?v=1" defer></script>
+{% endblock %}

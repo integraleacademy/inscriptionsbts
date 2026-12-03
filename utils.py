@@ -21,10 +21,20 @@ BASE_URL = os.getenv("BASE_URL", "https://inscriptionsbts.onrender.com")
 BREVO_KEY = os.getenv("BREVO_API_KEY")
 
 # =====================================================
+# A Brevo message version accepts 99 recipients, including the visible academy address.
+BLIND_BATCH_SIZE = 98
+MAX_BLIND_RECIPIENTS = 2000 * BLIND_BATCH_SIZE // (BLIND_BATCH_SIZE + 1)
+
+
+class MailOutcomeUnknown(Exception):
+    """The provider may have accepted the request without returning a receipt."""
+
+
 # ✉️ Envoi d’e-mail via Brevo API (avec suivi)
 # =====================================================
 def send_mail(to, subject, html, attachments=None, *, copy_admin=True,
-              sender_email=None, sender_name=None, reply_to=None, private=False, cc=None):
+              sender_email=None, sender_name=None, reply_to=None, private=False, cc=None,
+              bcc=None, attachment_content=None, idempotency_key=None):
     """
     Envoie un e-mail via l’API Brevo
     → + copie automatique à gestion@integraleacademy.com
@@ -70,6 +80,24 @@ def send_mail(to, subject, html, attachments=None, *, copy_admin=True,
         if cc_list:
             data["cc"] = cc_list
 
+    if bcc:
+        blind = [{"email": address} for address in dict.fromkeys(bcc) if address.casefold() != to.casefold()]
+        if len(blind) > MAX_BLIND_RECIPIENTS:
+            raise ValueError("Trop de destinataires en copie cachée.")
+        if len(blind) > BLIND_BATCH_SIZE:
+            visible = data.pop("to")
+            data["messageVersions"] = [
+                {"to": visible, "bcc": blind[start:start+BLIND_BATCH_SIZE]}
+                for start in range(0, len(blind), BLIND_BATCH_SIZE)
+            ]
+        elif blind:
+            data["bcc"] = blind
+    if idempotency_key:
+        data["headers"] = {"IdempotencyKey": idempotency_key}
+    if attachment_content is not None:
+        filename, content = attachment_content
+        data["attachment"] = [{"name": filename, "content": base64.b64encode(content).decode("ascii")}]
+
     # 📎 Pièces jointes
     if attachments:
         files = []
@@ -84,7 +112,7 @@ def send_mail(to, subject, html, attachments=None, *, copy_admin=True,
             except Exception as e:
                 print(f"⚠️ Erreur ajout pièce jointe {path}: {e}")
         if files:
-            data["attachment"] = files
+            data.setdefault("attachment", []).extend(files)
 
     try:
         r = requests.post(url, headers=headers, json=data, timeout=15)
@@ -92,16 +120,24 @@ def send_mail(to, subject, html, attachments=None, *, copy_admin=True,
             print("📦 Réponse Brevo mail:", r.text)
 
         if not r.ok:
+            if idempotency_key and (r.status_code >= 500 or r.status_code == 408):
+                raise MailOutcomeUnknown()
             print(f"⚠️ Erreur envoi mail ({r.status_code})" if private else f"⚠️ Erreur envoi mail ({r.status_code}): {r.text}")
             return False
 
         resp = r.json()
         message_id = resp.get("messageId") or (resp.get("messageIds") or [None])[0]
+        if idempotency_key and not message_id:
+            raise MailOutcomeUnknown()
+        if idempotency_key and resp.get("messageIds"):
+            message_id = ", ".join(resp["messageIds"])
         if not private:
             print(f"✅ Mail envoyé via Brevo à {to_list} — ID: {message_id}")
         return message_id
 
     except Exception as e:
+        if idempotency_key:
+            raise MailOutcomeUnknown() from e
         print("Échec de l’envoi privé." if private else f"❌ Erreur envoi mail via Brevo: {e}")
         return False
 

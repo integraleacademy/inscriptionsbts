@@ -1,0 +1,4 @@
+<select name="discovery_source" class="answer-input" required>
+  <option value="">Choisir une réponse</option>
+  {% for source in discovery_sources %}<option value="{{ source }}">{{ source }}</option>{% endfor %}
+</select>
