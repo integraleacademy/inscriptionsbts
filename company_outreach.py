@@ -2,7 +2,7 @@
 from contextlib import closing
 from datetime import datetime
 import hashlib
-from html import escape
+import hmac
 import json
 import os
 from pathlib import Path
@@ -15,9 +15,9 @@ from itsdangerous import BadSignature, URLSafeSerializer
 from werkzeug.exceptions import NotFound
 from werkzeug.utils import secure_filename
 
-from branded_email import render_branded_email
 from candidate_documents import DOCUMENT_LIMIT, _resolve_document, document_name
 from person_names import person_name
+from school_email import DEFAULT_ACCENT, LAYOUTS, SENDERS, school_message_content
 from utils import MAIL_FROM, MailOutcomeUnknown, MAX_BLIND_RECIPIENTS
 
 
@@ -41,6 +41,9 @@ def ensure_outreach_schema(conn):
         '''CREATE TABLE IF NOT EXISTS company_mailing_recipients (
             mailing_id TEXT NOT NULL REFERENCES company_mailings(id), company_id TEXT NOT NULL,
             company_name TEXT NOT NULL, contact_name TEXT NOT NULL, role TEXT NOT NULL, email TEXT NOT NULL)''',
+        '''CREATE TABLE IF NOT EXISTS company_mailing_emails (
+            mailing_id TEXT PRIMARY KEY REFERENCES company_mailings(id), html TEXT NOT NULL,
+            sender_name TEXT NOT NULL, sender_email TEXT NOT NULL)''',
         'CREATE INDEX IF NOT EXISTS mailing_contacts_by_company ON company_mailing_recipients(company_id, mailing_id)',
         'CREATE INDEX IF NOT EXISTS mailing_contacts_by_mailing ON company_mailing_recipients(mailing_id)',
     ):
@@ -97,6 +100,19 @@ def listed_cvs(row):
     return list(dict.fromkeys(os.path.basename(p) for p in paths if isinstance(p, str) and os.path.basename(p)))
 
 
+def chosen_recipients(companies, checked):
+    if not checked:
+        raise ValueError('Choisissez au moins un destinataire.')
+    recipients = [dict(r, company_id=c['id'], company_name=c['name'])
+                  for c in companies for r in c['recipients'] if r['choice'] in checked]
+    if len(recipients) != len(checked):
+        raise ValueError('Des coordonnées ont changé. Vérifiez à nouveau les destinataires.')
+    addresses = list(dict.fromkeys(r['email'] for r in recipients))
+    if len(addresses) > MAX_BLIND_RECIPIENTS:
+        raise ValueError(f'Choisissez au maximum {MAX_BLIND_RECIPIENTS} adresses par diffusion.')
+    return recipients, addresses
+
+
 def cv_choices(conn):
     choices = []
     for row in conn.execute("""SELECT id,nom,prenom,bts,rentree_annee,fichiers_cv FROM candidats
@@ -140,6 +156,12 @@ def selected_cv(conn, value, upload_dir):
 def register_outreach(app, db_connect, send_mail, upload_dir, admin_guard, page, audit):
     from company_portal import ensure_company_schema, now_iso
     envelopes = URLSafeSerializer(app.secret_key, salt='company-mailing-selection-v1')
+    previews = URLSafeSerializer(app.secret_key, salt='company-mailing-preview-v1')
+
+    def compose_page(conn, companies, envelope, checked=None, **context):
+        return page('company_compose.html', title='Préparer un e-mail groupé', companies=companies,
+                    cvs=cv_choices(conn), envelope=envelope, checked=checked, senders=SENDERS.values(),
+                    layouts=LAYOUTS, default_accent=DEFAULT_ACCENT, **context)
 
     @app.route('/admin/entreprises/<company_id>/interlocuteurs/nouveau', methods=['GET', 'POST'], defaults={'contact_id': None})
     @app.route('/admin/entreprises/<company_id>/interlocuteurs/<contact_id>', methods=['GET', 'POST'])
@@ -197,11 +219,18 @@ def register_outreach(app, db_connect, send_mail, upload_dir, admin_guard, page,
             except ValueError as exc:
                 flash(str(exc), 'error')
                 return redirect(url_for('admin_companies'), code=303)
-            return page('company_compose.html', title='Préparer un e-mail groupé', companies=companies, cvs=cv_choices(conn),
-                        envelope=envelopes.dumps([str(uuid4()), ids]), checked=None)
+            return compose_page(conn, companies, envelopes.dumps([str(uuid4()), ids]))
 
-    @app.post('/admin/entreprises/diffusions/envoyer')
-    def admin_company_send():
+    @app.post('/admin/entreprises/diffusions/assistant')
+    def admin_company_mailing_assistant():
+        admin_guard()
+        from message_assistant import draft_response
+        return draft_response(app, db_connect, request.get_json(silent=True),
+                              {'type': 'groupe', 'destinataires': ['Entreprises partenaires']})
+
+    @app.post('/admin/entreprises/diffusions/apercu', defaults={'confirming': False})
+    @app.post('/admin/entreprises/diffusions/envoyer', endpoint='admin_company_send', defaults={'confirming': True})
+    def admin_company_preview(confirming):
         admin_guard()
         envelope = request.form.get('envelope', '')
         try:
@@ -211,12 +240,14 @@ def register_outreach(app, db_connect, send_mail, upload_dir, admin_guard, page,
         def history():
             return redirect(url_for('admin_company_mailing', mailing_id=mid, envoi=1), code=303)
         checked = set(request.form.getlist('recipient'))
-        subject = request.form.get('subject', '').strip()
-        body = request.form.get('message', '').strip()
+        # Also recognize the editor displayed in tabs opened before the preview was added.
+        body = request.form.get('body', request.form.get('message', '')).replace('\r\n', '\n').replace('\r', '\n')
+        cv_value = request.form.get('cv', '')
         with closing(db_connect()) as conn:
             ensure_company_schema(conn)
             conn.commit()
-            conn.execute('BEGIN IMMEDIATE')
+            if confirming:
+                conn.execute('BEGIN IMMEDIATE')
             if conn.execute('SELECT 1 FROM company_mailings WHERE id=?', (mid,)).fetchone():
                 return history()
             try:
@@ -225,32 +256,39 @@ def register_outreach(app, db_connect, send_mail, upload_dir, admin_guard, page,
                 flash(str(exc), 'error')
                 return redirect(url_for('admin_companies'), code=303)
             try:
-                recipients = [(company, r) for company in companies for r in company['recipients'] if r['choice'] in checked]
-                if not checked:
-                    raise ValueError('Choisissez au moins un destinataire.')
-                if len(recipients) != len(checked):
-                    raise ValueError('Des coordonnées ont changé. Vérifiez à nouveau les destinataires.')
-                addresses = list(dict.fromkeys(r['email'] for _, r in recipients))
-                if len(addresses) > MAX_BLIND_RECIPIENTS:
-                    raise ValueError(f'Choisissez au maximum {MAX_BLIND_RECIPIENTS} adresses par diffusion.')
-                if not subject or len(subject) > 180 or any(ord(c) < 32 for c in subject):
-                    raise ValueError('Indiquez un objet valide (180 caractères maximum).')
-                if not body or len(body) > 12000:
-                    raise ValueError('Rédigez un message de 12 000 caractères maximum.')
-                cid, candidate, filename, content = selected_cv(conn, request.form.get('cv', ''), upload_dir)
+                recipients, addresses = chosen_recipients(companies, checked)
+                message = school_message_content(dict(request.form, channel='email', body=body), eyebrow='RELATIONS ENTREPRISES')
+                cid, candidate, filename, content = selected_cv(conn, cv_value, upload_dir)
             except ValueError as exc:
                 conn.rollback()
-                return page('company_compose.html', title='Préparer un e-mail groupé', companies=companies,
-                            cvs=cv_choices(conn), envelope=envelope, error=str(exc), checked=checked), 400
-            html = render_branded_email(subject, '<p>' + '<br>'.join(escape(body).splitlines()) + '</p>',
-                                        eyebrow='INTÉGRALE ACADEMY · RELATIONS ENTREPRISES', accent_title='')
+                return compose_page(conn, companies, envelope, checked, error=str(exc)), 400
+
+            subject, body, html, sender = (message[key] for key in ('subject', 'body', 'html', 'sender'))
+            # Bind confirmation to the actual transport content, including the bytes read from the CV.
+            reviewed = [mid, request.form['csrf_token'], MAIL_FROM, message, recipients, cv_value, candidate,
+                        filename, hashlib.sha256(content).hexdigest() if content else '']
+            digest = hashlib.sha256(json.dumps(reviewed, sort_keys=True).encode()).hexdigest()
+            token = previews.dumps(digest)
+            if not confirming or not hmac.compare_digest(token.encode(), request.form.get('preview_token', '').encode()):
+                conn.rollback()
+                preview = dict(token=token, subject=subject, html=html, sender=sender, recipients=recipients,
+                               addresses=addresses, filename=filename, candidate=candidate)
+                if cid:
+                    preview['cv_url'] = url_for('admin_candidate_document', cid=cid, filename=json.loads(cv_value)[1])
+                error = 'Vérifiez le nouvel aperçu avant de confirmer l’envoi en CCI.' if confirming else ''
+                return compose_page(conn, companies, envelope, checked, preview=preview, error=error), 409 if confirming else 200
+
             conn.execute('''INSERT INTO company_mailings(id,created_at,subject,body,candidate_id,candidate_name,filename,recipient_count,status)
                             VALUES(?,?,?,?,?,?,?,?,'sending')''', (mid, now_iso(), subject, body, cid, candidate, filename, len(addresses)))
+            conn.execute('INSERT INTO company_mailing_emails(mailing_id,html,sender_name,sender_email) VALUES(?,?,?,?)',
+                         (mid, html, sender['name'], sender['email']))
             conn.executemany('INSERT INTO company_mailing_recipients VALUES(?,?,?,?,?,?)',
-                             [(mid, c['id'], c['name'], r['name'], r['role'], r['email']) for c, r in recipients])
+                             [(mid, r['company_id'], r['company_name'], r['name'], r['role'], r['email']) for r in recipients])
             conn.commit()  # Claim the send before contacting the provider; a double click only opens the history.
         try:
             provider_id = send_mail(MAIL_FROM, subject, html, bcc=addresses, private=True, idempotency_key=mid,
+                                    sender_email=sender['email'], sender_name=sender['name'] + ' · Intégrale Academy',
+                                    reply_to=sender['email'],
                                     attachment_content=(filename, content) if content is not None else None)
             state = 'sent' if provider_id else 'failed'
         except MailOutcomeUnknown:
@@ -296,7 +334,9 @@ def register_outreach(app, db_connect, send_mail, upload_dir, admin_guard, page,
         admin_guard()
         with closing(db_connect()) as conn:
             ensure_company_schema(conn)
-            row = conn.execute('SELECT * FROM company_mailings WHERE id=?', (mailing_id,)).fetchone()
+            row = conn.execute('''SELECT m.*, e.html, e.sender_name, e.sender_email FROM company_mailings m
+                                  LEFT JOIN company_mailing_emails e ON e.mailing_id=m.id WHERE m.id=?''',
+                               (mailing_id,)).fetchone()
             if not row:
                 abort(404)
             recipients = conn.execute('SELECT * FROM company_mailing_recipients WHERE mailing_id=? ORDER BY company_name,contact_name',

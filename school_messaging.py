@@ -6,7 +6,7 @@ import secrets
 import time
 
 from flask import abort, jsonify, render_template, request, session
-from school_email import SENDERS, LAYOUTS, DEFAULT_ACCENT, email_options, render_school_email
+from school_email import SENDERS, LAYOUTS, DEFAULT_ACCENT, school_message_content
 from candidate_messages import _equal, _recipient
 from campus_admin import ENROLLED, csrf
 from promotions import list_promotions
@@ -70,21 +70,6 @@ def audience(conn, data):
     return list(recipients.values()),invalid,duplicate
 
 
-def content(data):
-    if not isinstance(data,dict): raise ValueError('Requête invalide.')
-    channel=data.get('channel','email')
-    subject=str(data.get('subject') or '').strip()
-    body=str(data.get('body') or '').strip()
-    if channel not in ('email','sms') or not body or len(body)>(20000 if channel=='email' else 1600) or '\x00' in body:
-        raise ValueError('Saisissez un message valide (20 000 caractères par e-mail, 1 600 par SMS).')
-    if channel=='email' and (not subject or len(subject)>200 or '\n' in subject or '\r' in subject):
-        raise ValueError('Saisissez un objet de 200 caractères maximum sur une ligne.')
-    html, sender = '', {}
-    if channel == 'email':
-        html, sender = render_school_email(subject, body, **email_options(data))
-    return dict(channel=channel,subject=subject if channel=='email' else '',body=body,html=html,sender=sender)
-
-
 def register_school_messaging(app, db_connect, require_admin, send_mail, send_sms):
     def guard(write=False):
         if not require_admin(): abort(403)
@@ -132,7 +117,7 @@ def register_school_messaging(app, db_connect, require_admin, send_mail, send_sm
         guard(True)
         data=request.get_json(silent=True) or {}
         try:
-            message=content(data)
+            message=school_message_content(data)
             with closing(db_connect()) as conn:
                 schema(conn)
                 list_promotions(conn)

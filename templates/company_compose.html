@@ -1,37 +1,77 @@
 {% extends 'base.html' %}
 {% from 'ui_icons.html' import icon %}
+{% from '_message_tools.html' import email_options, assistant, action_button %}
 {% block body_class %}company-page company-admin-page{% endblock %}
 {% block content %}
-<div class="ca-workspace ca-outreach">
+<link rel="stylesheet" href="{{ url_for('static',filename='css/school-messaging.css') }}?v=5">
+<link rel="stylesheet" href="{{ url_for('static',filename='css/message-assistant.css') }}?v=1">
+<div class="campus-page messaging-page company-messaging">
   <a class="ca-back" href="{{ url_for('admin_companies') }}">{{ icon('arrow-left') }} Répertoire des entreprises</a>
-  <header class="ca-page-heading"><div><h1>Préparer un <em>e-mail groupé.</em></h1><p>Les entreprises recevront le message en copie cachée. Chaque adresse sera utilisée une seule fois.</p></div></header>
+  <header class="campus-heading"><div><h1>E-mail aux entreprises<span>.</span></h1>
+    <p>Choisissez les interlocuteurs et le CV à joindre, puis relisez le message avant son envoi en copie cachée.</p>
+  </div></header>
   {% if error %}<p role="alert" class="ca-notice error">{{ error }}</p>{% endif %}
-  <form class="ca-editor-form" method="post" action="{{ url_for('admin_company_send') }}">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="envelope" value="{{ envelope }}">
-    <section class="ca-card">
-      <div class="ca-card-heading"><div><h2>Destinataires en CCI</h2><p>Cochez les interlocuteurs à contacter dans les {{ companies|length }} entreprise{{ 's' if companies|length > 1 }} sélectionnée{{ 's' if companies|length > 1 }}.</p></div></div>
-      <div class="ca-recipient-list">{% for c in companies %}
-        <fieldset><legend>{{ c.name }}</legend>{% for r in c.recipients %}
-          <label class="ca-recipient"><input type="checkbox" name="recipient" value="{{ r.choice }}" data-email="{{ r.email }}" {% if (checked is none and r.primary) or (checked is not none and r.choice in checked) %}checked{% endif %}>
-          <span><strong>{{ r.name }}</strong> · {{ r.role }}<small>{{ r.email }}</small></span></label>
-        {% endfor %}</fieldset>
-      {% endfor %}</div>
-    </section>
-    <section class="ca-card ca-form-section">
-      <div class="ca-card-heading"><h2>Message et CV</h2></div>
-      <div class="co-form-grid">
-        <label class="co-full">CV d’un candidat <small>(facultatif)</small>
+  <form id="company-message-form" method="post" action="{{ url_for('admin_company_preview', _anchor='apercu-email') }}"
+        data-assistant-url="{{ url_for('admin_company_mailing_assistant') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="envelope" value="{{ envelope }}">
+    <div class="messaging-layout">
+      <section class="campus-card company-message-audience">
+        <h2>Destinataires en CCI</h2>
+        <div class="ca-recipient-list">{% for c in companies %}
+          <fieldset><legend>{{ c.name }}</legend>{% for r in c.recipients %}
+            <label class="ca-recipient"><input type="checkbox" name="recipient" value="{{ r.choice }}" data-email="{{ r.email }}"
+              {% if (checked is none and r.primary) or (checked is not none and r.choice in checked) %}checked{% endif %}>
+              <span><strong>{{ r.name }}</strong> · {{ r.role }}<small>{{ r.email }}</small></span>
+            </label>
+          {% else %}<p class="campus-muted">Aucune adresse e-mail enregistrée.</p>{% endfor %}</fieldset>
+        {% endfor %}</div>
+        <p data-recipient-count class="campus-muted" role="status"></p>
+        <label>CV d’un candidat <small>Facultatif</small>
           <select name="cv"><option value="">Envoyer sans CV</option>{% for cv in cvs %}
             <option value="{{ cv.value }}" {% if request.form.get('cv') == cv.value %}selected{% endif %}>{{ cv.candidate }} · {{ cv.course }}{% if cv.year %} · {{ cv.year }}{% endif %} · {{ cv.filename }}</option>
           {% endfor %}</select>
         </label>
-        {% if not cvs %}<p class="ca-muted co-full">Pour joindre un CV, déposez-le dans la rubrique « CV » du dossier candidat.</p>{% endif %}
-        <label class="co-full">Objet<input name="subject" maxlength="180" required value="{{ request.form.get('subject', '') }}"></label>
-        <label class="co-full">Message<textarea name="message" rows="8" maxlength="12000" required>{{ request.form.get('message', '') }}</textarea></label>
-      </div>
-    </section>
-    <div class="ca-savebar"><span data-recipient-count aria-live="polite"></span><button class="ca-button primary" type="submit">{{ icon('mail') }} Envoyer en CCI</button></div>
+        {% if not cvs %}<p class="campus-muted">Pour joindre un CV, déposez-le dans la rubrique « CV » du dossier candidat.</p>{% endif %}
+      </section>
+      <section class="campus-card message-editor" id="rediger-message">
+        <h2>Votre message</h2>
+        {{ email_options('company', senders, layouts, request.form.get('accent_title', default_accent), request.form.get('sender_id'), request.form.get('layout')) }}
+        {{ assistant('company', 'Ex. Présente le CV d’un candidat qui recherche une alternance et propose un entretien à l’entreprise.') }}
+        <label>Objet<input name="subject" maxlength="200" required value="{{ request.form.get('subject', '') }}"></label>
+        <label>Message<textarea name="body" rows="9" maxlength="20000" required>{{ request.form.get('body', request.form.get('message', '')) }}</textarea></label>
+        {{ action_button('company', request.form.get('action_label', ''), request.form.get('action_url', '')) }}
+        <p class="campus-muted" data-review-status role="status" hidden></p>
+        <button class="btn primary" type="submit" data-preview-button>Prévisualiser le message →</button>
+      </section>
+    </div>
   </form>
+  {% if preview %}
+  <section class="campus-card message-preview" id="apercu-email" aria-labelledby="titre-apercu">
+    <div class="campus-heading"><div><h2 id="titre-apercu">Aperçu avant envoi</h2>
+      <p>{{ preview.subject }} · {{ preview.addresses|length }} adresse{{ 's' if preview.addresses|length > 1 }} en CCI{% if preview.filename %} · {{ preview.filename }}{% endif %}</p></div>
+      <div class="company-preview-actions">
+        <a class="btn" href="#rediger-message" data-edit-message>Modifier le message</a>
+        <button class="btn primary" type="submit" form="company-message-form"
+                formaction="{{ url_for('admin_company_send', _anchor='apercu-email') }}" name="preview_token" value="{{ preview.token }}">Envoyer en CCI</button>
+      </div>
+    </div>
+    <div class="message-preview-layout">
+      <iframe id="message-preview-frame" title="Aperçu exact de l’e-mail" sandbox referrerpolicy="no-referrer" srcdoc="{{ preview.html|forceescape }}"></iframe>
+      <aside class="company-preview-details">
+        <h3>Expéditeur et adresse de réponse</h3><p><strong>{{ preview.sender.name }}</strong><br>{{ preview.sender.email }}</p>
+        <h3>Pièce jointe</h3>
+        {% if preview.filename %}<p>CV de {{ preview.candidate }}<br><a href="{{ preview.cv_url }}" target="_blank" rel="noopener noreferrer">{{ preview.filename }}</a></p>{% else %}<p>Aucune</p>{% endif %}
+        <h3>Destinataires en CCI</h3>
+        <p>{{ preview.addresses|length }} adresse{{ 's' if preview.addresses|length > 1 }} après suppression des doublons.</p>
+        <div class="message-recipient-list">{% for r in preview.recipients %}
+          <div class="message-recipient"><div><b>{{ r.company_name }}</b><small>{{ r.name }} · {{ r.role }}<br>{{ r.email }}</small></div></div>
+        {% endfor %}</div>
+      </aside>
+    </div>
+  </section>
+  {% endif %}
 </div>
-<script src="{{ url_for('static', filename='js/company-selection.js') }}?v=1" defer></script>
+<script src="{{ url_for('static',filename='js/message-assistant.js') }}?v=1" defer></script>
+<script src="{{ url_for('static',filename='js/company-mailing.js') }}?v=1" defer></script>
 {% endblock %}
