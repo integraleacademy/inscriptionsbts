@@ -1,0 +1,69 @@
+name: Vérification ponctuelle de l’espace candidat
+on:
+  push:
+    branches:
+      - 'codex/accueil-candidat-contact-bts'
+permissions:
+  contents: read
+jobs:
+  portail:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      INTEGRITY_CHECK: '0'
+      BREVO_HEALTH_MONITOR: '0'
+      OPCO_SYNC_DISABLED: '1'
+      TRAINER_NOTIFICATION_WORKER_DISABLED: '1'
+      TEACHING_REMINDER_WORKER_DISABLED: '1'
+      WEDOF_DAILY_SYNC_DISABLED: '1'
+      SECRET_KEY: 'test-portal-only'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt beautifulsoup4 pytest
+      - name: Tester les accès candidat et étudiant
+        run: >-
+          python -m pytest -q
+          tests/test_student_home_planning.py tests/test_student_preview.py tests/test_planning_sync.py
+          tests/test_admissions_2027.py::test_student_portal_labels_and_password_links
+      - run: python -m playwright install --with-deps chromium --only-shell
+      - name: Contrôler le bandeau sur mobile et sur ordinateur
+        run: |
+          python - <<'PY'
+          from urllib.parse import urlsplit
+          import sys
+          sys.path.insert(0, 'tests')
+          from test_admissions_2027 import application, seed
+          from playwright.sync_api import sync_playwright
+          seed(2027, 'dossier-test-bandeau', 'validee')
+          client = application.app.test_client()
+          def local_page(route):
+              url = urlsplit(route.request.url)
+              if url.hostname != 'portail.test':
+                  route.abort()
+                  return
+              response = client.get(url.path + ('?' + url.query if url.query else ''))
+              route.fulfill(status=response.status_code, content_type=response.content_type, body=response.get_data())
+          with sync_playwright() as api:
+              browser = api.chromium.launch()
+              for width in (320, 390, 768, 1024, 1440):
+                  page = browser.new_page(viewport={'width': width, 'height': 850})
+                  page.route('**/*', local_page)
+                  page.goto('http://portail.test/espace/dossier-test-bandeau')
+                  banner = page.locator('.candidate-adviser')
+                  assert banner.is_visible() and banner.locator('a').count() == 4, width
+                  assert banner.locator('img').evaluate('(img) => img.complete && img.naturalWidth > 0'), width
+                  assert not page.locator('.portal-today, .portal-account, .portal-return').count(), width
+                  assert banner.evaluate('el => getComputedStyle(el).display === "grid" && el.scrollWidth <= el.clientWidth + 1'), width
+                  for link in banner.locator('a').all():
+                      box = link.bounding_box()
+                      assert box and box['x'] >= 0 and box['x'] + box['width'] <= width + 1, (width, box)
+                      assert box['height'] >= 44, (width, box)
+                  print('Bandeau et quatre liens vérifiés à', width, 'px')
+                  page.close()
+              browser.close()
+          PY
