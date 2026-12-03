@@ -26,14 +26,18 @@ def dossier(status, **extra):
 
 def test_received_and_review_share_receipt_date_in_the_actual_page(client):
     seed(2027, 'demande', 'preinscription')
+    with application.db() as conn:
+        conn.execute("UPDATE candidats SET created_at='2026-12-03T08:30:00Z',mode='distanciel' WHERE id='demande'")
     doc = BeautifulSoup(client.get('/espace/demande').data, 'html.parser')
     steps = doc.select('.admission-timeline > li')
     assert [s.h3.get_text(strip=True) for s in steps] == [
-        'Candidature reçue', 'Étude de ton dossier', 'Candidature validée',
+        'Candidature reçue', 'Analyse de ton dossier', 'Candidature validée',
         'Inscription confirmée', 'Reconfirmation d’inscription', 'Bienvenue à Intégrale Academy',
     ]
-    assert [s.time.get_text() for s in steps[:2]] == ['01/12/2026', '01/12/2026']
+    assert [s.time.get_text() for s in steps[:2]] == ['03/12/2026', '03/12/2026']
     assert steps[1]['aria-current'] == 'step' and 'En cours' in steps[1].get_text()
+    assert steps[1].select_one('.admission-commission time').get_text() == '16/12/2026'
+    assert 'En ligne - 100% à distance en visioconférence' in doc.get_text()
     assert all(s.time is None for s in steps[2:])
     assert doc.select_one('.admission-intake').get_text(strip=True) == 'Rentrée septembre 2027'
 

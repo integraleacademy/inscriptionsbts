@@ -4,8 +4,8 @@
 {% block message %}
   <p style="margin:0 0 12px;color:#172c3a;font:italic 26px/30px Georgia,serif">Bonjour{% if first %} {{ first }}{% endif %},</p>
   {% if stage == 'accuse_reception' %}
-    <p style="margin:0 0 12px">Nous avons bien reçu votre candidature concernant notre <strong>{{ course }}</strong> en alternance, <strong>{{ introduction_mode }}</strong>. Nous vous confirmons que votre candidature a bien été prise en compte et que nous allons étudier votre dossier dans les prochains jours.</p>
-    <p style="margin:0">Notre commission d’admission se réunit toutes les semaines et traite les dossiers par ordre d’arrivée. Vous recevrez donc une réponse (<strong>avis favorable</strong> ou <strong>avis défavorable</strong>) dans un délai maximum de <strong>10 à 15 jours</strong>. La réponse sera envoyée par <strong>mail</strong> et par <strong>SMS</strong>.</p>
+    <p style="margin:0 0 12px">Nous avons bien reçu votre candidature concernant notre <strong>{{ course }}</strong> en alternance, <strong>{{ introduction_mode }}</strong>. L’équipe des admissions analyse votre dossier.</p>
+    <p style="margin:0">Notre commission d’admission se réunit <strong>un mercredi sur deux</strong>. La date de passage de votre dossier est indiquée dans votre espace candidat.</p>
   {% elif stage == 'candidature_validee' %}
     <p style="margin:0 0 12px">🎉 <strong>J’ai une bonne nouvelle !</strong> Je fais suite à votre candidature concernant notre <strong>{{ course }}</strong> en alternance, <strong>{{ introduction_mode }}</strong>. Après avoir étudié votre dossier, j’ai le plaisir de vous informer que notre commission a décidé de donner un <strong>avis favorable</strong> à votre demande d’admission au sein de notre école Intégrale Academy.</p>
   {% elif stage == 'relance_candidature_validee' %}
