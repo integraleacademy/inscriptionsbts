@@ -3718,7 +3718,7 @@ def ensure_campaign_schema():
 
 ensure_campaign_schema()
 snapshot_legacy_links(db)
-register_commissions(app, db)
+register_commissions(app, db, send_mail)
 
 from gestionstagiaires_api import register_gestionstagiaires_api
 register_gestionstagiaires_api(app, db, UPLOAD_DIR)
