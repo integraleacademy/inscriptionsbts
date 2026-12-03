@@ -7,7 +7,8 @@
   {% if is_admin %}<div class="global-search" data-global-search><label class="sr-only" for="global-search-input">Rechercher un étudiant, un formateur, une entreprise ou une fonction</label><svg class="global-search-symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input id="global-search-input" type="search" autocomplete="off" placeholder="Rechercher partout…" aria-controls="global-search-results" aria-expanded="false"><kbd>⌘ K</kbd><div id="global-search-results" class="global-search-results" hidden><p data-search-status role="status"></p><div data-search-items></div></div></div>{% endif %}
   <div class="academy-header-actions">
     {% if is_admin %}<a class="academy-preview-link" href="/candidature?preview=1" target="_blank" rel="noopener">Aperçu de l’inscription ↗</a>{% endif %}
-    {% if g.student_preview %}<span class="sw-kicker">Consultation · {{ person_name(g.student_preview.nom, g.student_preview.prenom) }}</span>
+    {% if admissions_preview %}<a class="academy-preview-link" href="{{ url_for('admin_candidate_sheet', cid=row.id) }}">Revenir à la fiche candidat</a>
+    {% elif g.student_preview %}<span class="sw-kicker">Consultation · {{ person_name(g.student_preview.nom, g.student_preview.prenom) }}</span>
     {% elif has_student_navigation %}<span class="sw-kicker">ESPACE ÉTUDIANT</span>{% else %}
     <details class="academy-account" data-account-menu>
       <summary class="academy-account-toggle" aria-controls="academy-account-panel">{{ icon('person') }}<span>Connexion</span><span class="academy-account-chevron" aria-hidden="true"></span></summary>

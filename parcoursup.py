@@ -8,6 +8,8 @@ from datetime import datetime
 from flask import Blueprint, render_template, request, jsonify, redirect, url_for, flash, send_file, session
 from werkzeug.utils import secure_filename
 from utils import send_mail, send_sms_brevo
+from branded_email import brand_existing_email
+from email_archive import preview_html
 from mail_templates import mail_html
 from sms_templates import sms_text
 from openpyxl import load_workbook
@@ -671,6 +673,21 @@ def _ocr_extract_from_image(file_storage):
     return _extract_manual_fields_from_text(parsed_text)
 
 
+def _send_parcoursup_email(cur, cid, kind, email, subject, markup, when, **extra):
+    markup = brand_existing_email(subject, markup)
+    provider = send_mail(email, subject, markup)
+    if provider:
+        cur.execute("""INSERT OR IGNORE INTO parcoursup_email_copies(person_id,message_id,html) VALUES(?,?,?)""",
+                    (cid, str(provider), preview_html(markup)))
+    if provider or kind == 'relance_manuelle':
+        event = dict(type=kind, dest=email, subject=subject, date=when, mail_ok=bool(provider), **extra)
+        if provider:
+            event['message_id'] = str(provider)
+        cur.execute("UPDATE parcoursup_candidats SET logs=json_insert(logs,'$[#]',json(?)) WHERE id=?",
+                    (json.dumps(event, ensure_ascii=False), cid))
+    return provider
+
+
 def _insert_parcoursup_candidate(cur, nom, prenom, telephone, email, formation, mode):
     email = (email or "").strip().lower()
     telephone = _clean_phone(telephone)
@@ -722,10 +739,9 @@ def _insert_parcoursup_candidate(cur, nom, prenom, telephone, email, formation, 
             form_mode_label=mode,
             lien_espace="https://inscriptionsbts.onrender.com/"
         )
-        if send_mail(email, "Votre candidature Parcoursup – Intégrale Academy", mail_body):
+        if _send_parcoursup_email(cur, cid, "mail", email, "Votre candidature Parcoursup – Intégrale Academy", mail_body, now):
             mails_sent = 1
             cur.execute("UPDATE parcoursup_candidats SET mail_ok=1 WHERE id=?", (cid,))
-            cur.execute("UPDATE parcoursup_candidats SET logs=json_insert(logs, '$[#]', json_object('type', 'mail', 'dest', ?, 'date', ?)) WHERE id=?", (email, now, cid))
 
     if tel_for_storage:
         sms_body = sms_text(
@@ -827,6 +843,11 @@ def init_parcoursup_table():
         created_at TEXT
     );
     """)
+    cur.execute("""CREATE TABLE IF NOT EXISTS parcoursup_email_copies (
+        person_id TEXT NOT NULL, message_id TEXT NOT NULL, html TEXT NOT NULL,
+        PRIMARY KEY(person_id,message_id))""")
+    cur.execute("""CREATE TRIGGER IF NOT EXISTS purge_parcoursup_email_copies AFTER DELETE ON parcoursup_candidats
+        BEGIN DELETE FROM parcoursup_email_copies WHERE person_id=OLD.id; END""")
     conn.commit()
     conn.close()
 
@@ -1422,8 +1443,8 @@ def relancer_individuel(cid):
         # 📧 Envoi du mail
         mail_ok = False
         try:
-            send_mail(email, "📩 Relance — Votre candidature Intégrale Academy", mail_body)
-            mail_ok = True
+            mail_ok = bool(_send_parcoursup_email(cur, cid, "relance_manuelle", email,
+                           "📩 Relance — Votre candidature Intégrale Academy", mail_body, now, modele="candidature_validee"))
         except Exception as e:
             print(f"⚠️ Erreur mail: {e}")
 
@@ -1435,19 +1456,6 @@ def relancer_individuel(cid):
         except Exception as e:
             print(f"⚠️ Erreur SMS: {e}")
 
-        # 🕓 Ajout dans les logs
-        cur.execute("""
-            UPDATE parcoursup_candidats
-            SET logs = json_insert(
-                logs, '$[#]',
-                json_object(
-                    'type', 'relance_manuelle',
-                    'modele', 'candidature_validee',
-                    'date', ?
-                )
-            )
-            WHERE id = ?
-        """, (now, cid))
         conn.commit()
 
         flash(f"Relance envoyée à {prenom} ✅ (mail:{'OK' if mail_ok else '❌'}, sms:{'OK' if sms_ok else '❌'})", "success")
@@ -1493,14 +1501,10 @@ def renvoyer_rectificatif_presentiel(cid):
             form_mode_label=mode_raw,
             lien_espace=lien_espace
         )
-        sent = send_mail(email, "Rectificatif important — Candidature Parcoursup (présentiel)", mail_body)
+        sent = _send_parcoursup_email(cur, cid, "rectificatif_presentiel", email,
+                                     "Rectificatif important — Candidature Parcoursup (présentiel)", mail_body, now)
 
         if sent:
-            cur.execute("""
-                UPDATE parcoursup_candidats
-                SET logs=json_insert(logs, '$[#]', json_object('type','rectificatif_presentiel','dest',?,'date',?))
-                WHERE id=?
-            """, (email, now, cid))
             conn.commit()
             flash(f"Rectificatif présentiel envoyé à {prenom} ✅", "success")
         else:
@@ -1557,13 +1561,9 @@ def renvoyer_rectificatif_presentiel_bulk():
                     form_mode_label=mode_raw,
                     lien_espace=lien_espace
                 )
-                ok = send_mail(email, "Rectificatif important — Candidature Parcoursup (présentiel)", mail_body)
+                ok = _send_parcoursup_email(cur, cid, "rectificatif_presentiel", email,
+                                           "Rectificatif important — Candidature Parcoursup (présentiel)", mail_body, now)
                 if ok:
-                    cur.execute("""
-                        UPDATE parcoursup_candidats
-                        SET logs=json_insert(logs, '$[#]', json_object('type','rectificatif_presentiel','dest',?,'date',?))
-                        WHERE id=?
-                    """, (email, now, cid))
                     sent += 1
                 else:
                     errors += 1

@@ -1,7 +1,32 @@
-{% if messages %}<p>{{ messages|length }} e-mail{% if messages|length > 1 %}s{% endif %}</p>
-<ol class="candidate-history">{% for mail in messages %}<li>
-<details><summary><b>{{ mail.subject }}</b> · <time>{{ mail.date }}</time> · {{ mail.source }}</summary>
-{% if mail.recipient %}<p>À : {{ mail.recipient }}</p>{% endif %}
-<p style="white-space:pre-wrap">{{ mail.body or 'Le contenu de cet ancien e-mail n’a pas été conservé.' }}</p>
-{% if mail.files %}<p>Pièces jointes : {{ mail.files|join(', ') }}</p>{% endif %}</details></li>{% endfor %}</ol>
-{% else %}<p>Aucun e-mail envoyé n’est enregistré pour cet étudiant.</p>{% endif %}
+{% from 'ui_icons.html' import icon %}
+{% if messages %}
+<p class="sent-mail-count">{{ messages|length }} e-mail{{ 's' if messages|length > 1 }}</p>
+<div class="sent-mail-list">
+  {% for mail in messages %}
+  <details class="sent-mail" {% if loop.first %}open{% endif %}>
+    <summary>
+      <span class="sent-mail-icon">{{ icon('mail') }}</span>
+      <span class="sent-mail-heading">
+        <strong>{{ mail.subject }}</strong>
+        <span>{{ mail.date }} · {{ mail.source }}</span>
+        {% if mail.recipient %}<span>À {{ mail.recipient }}</span>{% endif %}
+      </span>
+      {{ icon('chevron-down', 'sent-mail-chevron') }}
+    </summary>
+    <div class="sent-mail-content">
+      {% if mail.files %}<p>Pièces jointes · {{ mail.files|join(', ') }}</p>{% endif %}
+      {% if mail.key %}
+        {% set preview_url = url_for('admin_candidate_email_preview', cid=cid, key=mail.key) %}
+        <a class="sent-mail-expand" href="{{ preview_url }}" target="_blank" rel="noopener noreferrer">Ouvrir en grand</a>
+        <template><iframe src="{{ preview_url }}" title="E-mail envoyé · {{ mail.subject }}" sandbox referrerpolicy="no-referrer"></iframe></template>
+      {% elif mail.body %}
+        <p class="sent-mail-note">Seule la version texte de cet e-mail a été conservée.</p>
+        <div class="sent-mail-text">{{ mail.body }}</div>
+      {% else %}
+        <p class="sent-mail-note">Le contenu de cet ancien e-mail n’a pas été conservé.</p>
+      {% endif %}
+    </div>
+  </details>
+  {% endfor %}
+</div>
+{% else %}<p>Aucun e-mail envoyé n’est enregistré pour ce dossier.</p>{% endif %}

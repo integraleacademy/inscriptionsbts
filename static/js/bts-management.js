@@ -83,6 +83,14 @@
       const response=await fetch('/admin/candidat/'+encodeURIComponent(cid)+'/emails',{cache:'no-store'});
       if(!response.ok)throw Error();
       list.innerHTML=await response.text();
+      for (const card of list.querySelectorAll('.sent-mail')) {
+        const showMessage = () => {
+          const template = card.querySelector('template');
+          if (card.open && template) template.replaceWith(template.content.cloneNode(true));
+        };
+        card.addEventListener('toggle', showMessage);
+        showMessage();
+      }
     } catch { list.textContent='Impossible de charger les e-mails. Rouvrez cet onglet pour réessayer.'; }
   }
   function formatDate(value){if(!value)return'—';const d=new Date(value);return Number.isNaN(d.getTime())?value:d.toLocaleString('fr-FR',{dateStyle:'medium',timeStyle:'short'});}
@@ -183,7 +191,12 @@
   }
   document.querySelectorAll('[data-tab-target]').forEach(button=>button.addEventListener('click',()=>tab(button.dataset.tabTarget)));
   document.querySelectorAll('.sheet-tabs [role=tab]').forEach(button=>button.addEventListener('keydown',event=>{if(!['ArrowRight','ArrowLeft','Home','End'].includes(event.key))return;event.preventDefault();const buttons=[...document.querySelectorAll('.sheet-tabs [role=tab]')],current=buttons.indexOf(button);const i=event.key==='Home'?0:event.key==='End'?buttons.length-1:(current+(event.key==='ArrowRight'?1:-1)+buttons.length)%buttons.length;buttons[i].focus();tab(buttons[i].dataset.tabTarget);}));
-  function setStatus(value){const select=$('#candidate-status');if(select){select.value=value;select.dataset.current=value;}}
+  function setStatus(value) {
+    const select = $('#candidate-status');
+    if (select) { select.value = value; select.dataset.current = value; }
+    const candidatePortal = $('[data-candidate-portal]');
+    if (candidatePortal) candidatePortal.hidden = JSON.parse(candidatePortal.dataset.enrolledStatuses).includes(value);
+  }
   if(sheet){
     window.addEventListener('hashchange',()=>tab(location.hash.slice(1)||'informations',false));
     tab(location.hash.slice(1)||'informations',false);
