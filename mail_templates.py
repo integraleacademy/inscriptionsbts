@@ -1137,7 +1137,7 @@ def admission_templates(*, archived_receipt=False, **kwargs):
 
     receipt_closing = 'À très bientôt,'
     if archived_receipt:
-        receipt_closing += '<br><strong>L’équipe Intégrale Academy</strong>'
+        receipt_closing += '<br>\n<strong>L’équipe Intégrale Academy</strong>'
     templates['accuse_reception']['content'] += '<p style="margin-top:30px;">' + receipt_closing + '</p>'
     for template in templates.values():
         template['content'] = template['content'].replace('{rentree}', str(rentree))

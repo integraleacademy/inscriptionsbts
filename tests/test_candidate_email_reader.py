@@ -118,6 +118,7 @@ def test_legacy_receipt_reconstruction_requires_matching_archived_text(client, m
         row = application.get_candidat(conn, 'camille')
     with application.app.test_request_context():
         markup = application.mail_html('accuse_reception', archived_receipt=True, **application.get_mail_context(row, lien_espace='https://school.example.test/espace/ancien'))
+    assert 'À très bientôt,\n\nL’équipe Intégrale Academy' in history.archived_body(markup)
     application.log_event('camille', 'MAIL_ENVOYE', dict(type='accuse_reception', objet='Votre pré-inscription',
                           destinataire=row['email'], message=history.archived_body(markup), message_id='ancienne-ref'))
     monkeypatch.setattr(history, 'brevo_original', lambda *args: '')
