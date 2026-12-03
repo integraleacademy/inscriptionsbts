@@ -105,7 +105,7 @@ def test_initial_dob_login_requires_password_setup_before_dossier(access):
         assert check_password_hash(account['password_hash'],DOB_PASSWORD)
     assert not deliveries
     assert change(client).headers['Location']=='/espace/mon-dossier'
-    assert client.get('/espace/mon-dossier').headers['Location']=='/espace/private-existing-slug'
+    assert client.get('/espace/mon-dossier').headers['Location']=='/espace/private-existing-slug?vue=etudiant'
 
 
 def test_no_initial_dob_fallback_once_changed(access):
@@ -198,7 +198,7 @@ def test_cross_cohort_same_student_shares_password_and_latest_dossier(access):
     with access[1]() as conn:
         assert conn.execute('SELECT COUNT(*) FROM student_accounts').fetchone()[0]==1
         assert conn.execute('SELECT COUNT(*) FROM student_account_members').fetchone()[0]==2
-    assert access[0].get('/espace/mon-dossier').headers['Location']=='/espace/private-existing-slug'
+    assert access[0].get('/espace/mon-dossier').headers['Location']=='/espace/private-existing-slug?vue=etudiant'
     assert login(access,DOB_PASSWORD).status_code==200
 
 

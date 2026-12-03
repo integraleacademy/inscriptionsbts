@@ -9,6 +9,7 @@ from werkzeug.exceptions import NotFound
 from werkzeug.utils import secure_filename
 
 from campaign import candidate_year
+from admission_journey import confirmed_enrollment
 from candidate_access import get_authenticated_student
 from candidate_photos import load_candidate_portrait
 from certificates import certificate_pdf
@@ -19,10 +20,7 @@ _IMAGE_RENDER_LOCK = Lock()  # PDFium must not run concurrently in Flask threads
 
 def enrollment_message(row):
     status = (row.get('statut') or '').lower()
-    if status in ('confirmee', 'reconf_en_cours', 'reconfirmee', 'rentree'):
-        return ''
-    # A request to replace a document must not revoke a confirmed enrollment.
-    if status == 'docs_non_conformes' and (row.get('date_confirmee') or row.get('date_reconfirmee')):
+    if confirmed_enrollment(status, row.get('date_confirmee'), row.get('date_reconfirmee')):
         return ''
     if status == 'annulee':
         return 'Ton inscription est annulée. Contacte l’école pour faire le point sur tes documents.'

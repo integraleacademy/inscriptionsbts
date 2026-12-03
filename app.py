@@ -16,6 +16,7 @@ from formation_intake import admission_titles, open_title_promotions, ensure_sch
 from branded_email import brand_existing_email, brevo_alert_html
 from mail_catalogue import register_mail_catalogue
 from school_email import BTS_ADVISER
+from admission_journey import admission_journey
 from candidate_email_history import email_preview, history as candidate_email_history
 from email_archive import archived_body, preview_html
 from candidate_csv_import import register_candidate_import
@@ -1668,7 +1669,7 @@ def admin_candidate_sheet(cid):
         row['date_naissance'] = birth_date.isoformat()
     return render_template(
         'candidate_sheet.html', **school_context, row=row, statuts=STATUTS, year=year,
-        candidate_age=age, enrolled_statuses=ENROLLED, current_promotion=current_promotion, available_promotions=available_promotions,
+        candidate_age=age, current_promotion=current_promotion, available_promotions=available_promotions,
         candidate_photo_url=url_for('admin_candidate_photo', cid=cid) if parse_list(row.get('fichiers_photo')) else None,
         student_card_dates=student_card_dates(row),
         title=person_name(row.get('nom'), row.get('prenom')) + ' · Plateforme de gestion des BTS',
@@ -2669,8 +2670,8 @@ def confirm_inscription():
 
     # ➕ Mise à jour du statut
     cur.execute(
-        "UPDATE candidats SET statut=?, updated_at=? WHERE id=?",
-        ("confirmee", datetime.now().isoformat(), row["id"])
+        "UPDATE candidats SET statut='confirmee', date_confirmee=COALESCE(NULLIF(date_confirmee,''),CURRENT_TIMESTAMP), updated_at=? WHERE id=?",
+        (datetime.now().isoformat(), row["id"])
     )
     conn.commit()
 
@@ -2727,7 +2728,10 @@ def reconfirm():
     row = cur.fetchone()
     if not row: abort(404)
     row = dict(row)
-    cur.execute("UPDATE candidats SET statut=?, updated_at=? WHERE id=?", ("reconfirmee", datetime.now().isoformat(), row["id"]))
+    cur.execute(
+        "UPDATE candidats SET statut='reconfirmee', date_reconfirmee=COALESCE(NULLIF(date_reconfirmee,''),CURRENT_TIMESTAMP), updated_at=? WHERE id=?",
+        (datetime.now().isoformat(), row["id"])
+    )
     conn.commit()
 
     # 📱 SMS reconfirmation validée
@@ -2797,8 +2801,8 @@ def reconfirm_validate():
 
     row = dict(row)
     cur.execute(
-        "UPDATE candidats SET statut=?, date_reconfirmee=?, updated_at=? WHERE id=?",
-        ("reconfirmee", datetime.now().isoformat(), datetime.now().isoformat(), row["id"])
+        "UPDATE candidats SET statut='reconfirmee', date_reconfirmee=COALESCE(NULLIF(date_reconfirmee,''),CURRENT_TIMESTAMP), updated_at=? WHERE id=?",
+        (datetime.now().isoformat(), row["id"])
     )
     conn.commit()
 
@@ -2999,19 +3003,14 @@ with app.app_context():
 # =====================================================
 @app.route("/espace/<slug>")
 def espace_candidat(slug):
-    conn = db()
-    cur = conn.cursor()
-    if slug is None:  # Only the admin consultation route has no public slug.
-        cur.execute("SELECT * FROM candidats WHERE id=?", (g.student_preview['candidate_id'],))
-    else:
-        cur.execute("SELECT * FROM candidats WHERE slug_public=?", (slug,))
-    row = cur.fetchone()
-    conn.close()
-
-    if not row:
-        abort(404)
-
-    return render_candidate_portal(dict(row), slug=slug)
+    with closing(db()) as conn:
+        if slug is None:  # Read-only student consultation by the administration.
+            row = get_candidat(conn, g.student_preview['candidate_id'])
+        else:
+            row = conn.execute("SELECT * FROM candidats WHERE slug_public=?", (slug,)).fetchone()
+        if not row:
+            abort(404)
+        return render_candidate_portal(conn, dict(row), slug=slug)
 
 
 @app.get('/consultation-candidat/<cid>')
@@ -3020,54 +3019,48 @@ def admin_candidate_portal(cid):
         abort(403)
     with closing(db()) as conn:
         row = get_candidat(conn, cid)
-    if not row:
-        abort(404)
-    g.student_portal_path = '/espace/mon-dossier'
-    return render_candidate_portal(row, admissions_preview=True)
+        if not row:
+            abort(404)
+        g.student_portal_path = '/espace/mon-dossier'
+        return render_candidate_portal(conn, row, admissions_preview=True)
 
 
-def render_candidate_portal(row, slug=None, admissions_preview=False):
-    statut = (row.get("statut") or "").lower()
-    commentaire = row.get("commentaires") or ""
-
-    # === Nom complet de la formation ===
-    bts_code = (row.get("bts") or "").strip().upper()
-    bts_label = BTS_LABELS.get(bts_code, program_name(bts_code))
-    row["bts_label"] = bts_label
-
-        # === Libellé du mode de formation ===
-    mode = (row.get("mode") or "").lower()
-    if "dist" in mode:
-        row["mode_label"] = "💻 À distance 100% en ligne (visioconférence)"
-    else:
-        row["mode_label"] = "🏫 En présentiel à Puget-sur-Argens (Var, 83)"
+def render_candidate_portal(conn, row, slug=None, admissions_preview=False):
+    statut = (row.get('statut') or '').lower()
+    commentaire = row.get('commentaires') or ''
+    code = (row.get('bts') or '').strip().upper()
+    row['bts_label'] = BTS_PROGRAMS.get(code, program_name(code))
+    journey = admission_journey(conn, row)
 
     explications = {
-        "preinscription": "Nous avons bien reçu ta candidature. Notre équipe étudie ton dossier et te répondra par e-mail et SMS.",
+        "preinscription": "Nous avons reçu ta candidature. L’équipe des admissions étudie ton dossier.",
         "validee": "Ta candidature est validée. Confirme maintenant ton inscription depuis le lien reçu par e-mail et SMS.",
-        "confirmee": "Ton inscription est confirmée. Bienvenue à Intégrale Academy !",
+        "confirmee": "Ton inscription est confirmée. Ton espace étudiant est ouvert.",
+        "rentree": "Bienvenue à Intégrale Academy. Retrouve tes cours et ton planning dans ton espace étudiant.",
         "reconf_en_cours": "Confirme que tu souhaites toujours nous rejoindre depuis le lien reçu par e-mail.",
         "reconfirmee": "Ta présence à la rentrée est confirmée. À très bientôt !",
         "docs_non_conformes": "Certains documents doivent être remplacés ou complétés. Consulte ton e-mail pour les transmettre.",
         "annulee": "Ton inscription a été annulée. Notre équipe reste disponible si tu souhaites faire le point.",
     }
 
-    explication_statut = explications.get(statut, "Le traitement de votre dossier est en cours.")
+    explication_statut = explications.get(statut, "Retrouve ici le suivi de ta candidature.")
 
-    is_student_space = not admissions_preview and (
-        statut in ENROLLED or bool(getattr(g, 'student_preview', None))
-    )
-    identity = get_authenticated_student(app, db) if is_student_space else None
-    portal_today = None
-    student_overview = None
-    if identity and identity['candidate_id'] == row['id']:
+    student_preview = bool(getattr(g, 'student_preview', None))
+    identity = None
+    if student_preview or (journey['enrolled'] and not admissions_preview):
+        identity = get_authenticated_student(app, db)
+    own_session = identity and identity['candidate_id'] == row['id']
+    is_student_space = bool(own_session and (student_preview or request.args.get('vue') == 'etudiant'))
+    portal_today = student_overview = student_url = None
+    if is_student_space:
         capture_planning_revision('student', 'today', row['id'])
-        with closing(db()) as planning_conn:
-            portal_today = get_portal_today(planning_conn, 'student', identity['candidate_id'])
-            student_overview = student_home_summary(planning_conn, identity)
-    elif is_student_space:
-        portal_today = dict(role='student', requires_login=True,
-                            planning_url=url_for('candidate_login'), today_label='')
+        portal_today = get_portal_today(conn, 'student', row['id'])
+        student_overview = student_home_summary(conn, identity)
+    elif journey['enrolled']:
+        if admissions_preview:
+            student_url = url_for('admin_espace_candidat', cid=row['id'])
+        else:
+            student_url = url_for('student_dashboard' if own_session else 'candidate_login')
 
     photo_url = None
     if parse_list(row.get('fichiers_photo')):
@@ -3078,7 +3071,8 @@ def render_candidate_portal(row, slug=None, admissions_preview=False):
         "espace_candidat.html",
         title=f"Mon espace {portal_label} · Intégrale Academy",
         portal_label=portal_label, is_student_space=is_student_space, adviser=BTS_ADVISER,
-        student_session=identity, admissions_preview=admissions_preview,
+        student_session=identity if is_student_space else None, admissions_preview=admissions_preview,
+        journey=journey, student_url=student_url,
         row=row,
         portal_today=portal_today,
         student_overview=student_overview,

@@ -72,7 +72,6 @@ def prepare_workflow(row, kind, data):
             return item
         changes['statut'] = value
         if value in ('validee', 'confirmee', 'reconfirmee'):
-            changes['date_' + value] = now.isoformat()
             changes['last_relance'] = None
         action = {'validee': 'candidature_validee', 'confirmee': 'inscription_confirmee', 'reconfirmee': 'reconfirmee'}.get(value)
         if not action:
@@ -284,10 +283,18 @@ def register_candidate_workflows(app, db_connect, send_mail, send_sms, log_event
                     return jsonify(ok=False, error='La présentation des mails BTS a changé. Prévisualisez à nouveau.'), 409
             conn.execute("UPDATE candidate_workflow_previews SET status='sending' WHERE token_hash=?", (_hash(token),))
             for item in payload:
-                changes = item['changes']
-                if changes:
-                    conn.execute('UPDATE candidats SET ' + ','.join(key+'=?' for key in changes) + ',updated_at=? WHERE id=?',
-                                 [*changes.values(), datetime.now().isoformat(), item['cid']])
+                changes = dict(item['changes'])
+                if not changes:
+                    continue
+                status = changes.get('statut')
+                milestone = 'date_' + status if status in ('validee', 'confirmee', 'reconfirmee') else None
+                if milestone:
+                    changes.pop(milestone, None)  # Existing previews can contain their preparation time.
+                assignments = [key + '=?' for key in changes]
+                if milestone:
+                    assignments.append(f"{milestone}=COALESCE(NULLIF({milestone},''),CURRENT_TIMESTAMP)")
+                conn.execute('UPDATE candidats SET ' + ','.join(assignments) + ',updated_at=? WHERE id=?',
+                             [*changes.values(), datetime.now().isoformat(), item['cid']])
             conn.commit()
         errors, sent = [], 0
         for item in payload:
