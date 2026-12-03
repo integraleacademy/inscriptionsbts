@@ -1,0 +1,38 @@
+{% extends 'base.html' %}
+{% block page_styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/mail-catalogue.css') }}">{% endblock %}
+{% block content %}
+<div class="mail-library">
+  <header><h1>Modèles de mails</h1><p>Choisissez un modèle pour voir le mail tel qu’il est présenté au destinataire, avec des données d’exemple.</p></header>
+  <div class="mail-library-layout">
+    <nav class="mail-library-index" aria-label="Modèles par catégorie">
+      <label for="mail-model-search">Rechercher un modèle</label>
+      <input type="search" id="mail-model-search" placeholder="Ex. certificat, Parcoursup…" autocomplete="off">
+      {% for category, items in groups.items() %}
+      <details class="mail-model-group"{% if category == model.group %} open{% endif %}>
+        <summary>{{ category }} <span>{{ items|length }}</span></summary>
+        {% for item in items %}
+        <a href="{{ url_for('admin_mail_catalogue', modele=item.key, modalite=mode, rentree=year, formation=course, _anchor='apercu') }}"{% if item.key == model.key %} aria-current="true"{% endif %}>{{ item.title }}</a>
+        {% endfor %}
+      </details>
+      {% endfor %}
+      <p id="mail-model-empty" hidden>Aucun modèle ne correspond à cette recherche.</p>
+    </nav>
+    <section class="mail-model-preview" id="apercu" aria-labelledby="mail-title">
+      <div class="mail-preview-heading"><div><p>{{ model.group }}</p><h2 id="mail-title">{{ model.title }}</h2></div></div>
+      {% if model.admissions or model.key == 'acces-cyclades' %}
+      <form class="mail-model-options" action="{{ url_for('admin_mail_catalogue', _anchor='apercu') }}" method="get">
+        <input type="hidden" name="modele" value="{{ model.key }}">
+        {% if model.admissions and model.key != 'demande_aps' %}
+        <label>Formation<select name="formation">{% for code, name in courses.items() %}<option value="{{ code }}" {% if code == course %}selected{% endif %}>BTS {{ code }}</option>{% endfor %}</select></label>
+        {% endif %}
+        {% if model.admissions %}<label>Modalité<select name="modalite"><option value="presentiel" {% if mode == 'presentiel' %}selected{% endif %}>Présentiel</option><option value="distanciel" {% if mode == 'distanciel' %}selected{% endif %}>Distanciel</option></select></label>{% endif %}
+        <label>Rentrée<select name="rentree">{% for y in years %}<option {% if y == year %}selected{% endif %}>{{ y }}</option>{% endfor %}</select></label>
+        <button type="submit" class="btn">Actualiser l’aperçu</button>
+      </form>
+      {% endif %}
+      <iframe title="Aperçu du mail · {{ model.title }}" sandbox referrerpolicy="no-referrer" srcdoc="{{ preview }}"></iframe>
+    </section>
+  </div>
+</div>
+<script src="{{ url_for('static', filename='js/mail-catalogue.js') }}" defer></script>
+{% endblock %}

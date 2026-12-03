@@ -145,8 +145,8 @@
     switchChannel(button.dataset.compose, false);
     if (button.hasAttribute('data-access-message')) {
       accessTemplate = true;
-      subject.value = 'Votre espace étudiant Intégrale Academy vous attend';
-      body.value = 'Bonjour,\n\nRetrouvez votre planning, vos cours, vos notes, le suivi de vos absences et les informations de votre entreprise dans votre espace étudiant.\n\nPour vous connecter, utilisez votre adresse e-mail (' + sheet.dataset.email + ') ou votre nom de famille, puis votre mot de passe personnel.\n\nPremière connexion : votre mot de passe initial est votre date de naissance au format JJMMAAAA. Vous serez invité à le remplacer par un mot de passe personnel. Si vous l’avez déjà changé, utilisez le mot de passe que vous avez choisi.\n\nMot de passe oublié ? Cliquez sur « Mot de passe oublié » sur la page de connexion.\n\nÀ très bientôt,\nL’équipe Intégrale Academy';
+      subject.value = form.dataset.accessSubject;
+      body.value = form.dataset.accessBody;
       files = []; renderFiles(); count(); invalidatePreview();
     }
     dialog.showModal();

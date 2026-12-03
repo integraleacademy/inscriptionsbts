@@ -189,6 +189,13 @@ def month_bounds(value):
     return start.isoformat(), date(start.year, start.month, monthrange(start.year, start.month)[1]).isoformat()
 
 
+def company_access_email(link, ttl):
+    return render_branded_email('Votre espace entreprise.',
+        '<p>Choisissez votre mot de passe pour retrouver vos alternants, leur planning de formation et le suivi des absences et retards renseignés par l’école.</p>',
+        eyebrow='INTÉGRALE ACADEMY · ENTREPRISES', action_url=link, action_label='Choisir mon mot de passe',
+        security_note='Ce lien est personnel, à usage unique et valable '+('30 minutes.' if ttl == 1800 else '72 heures.'))
+
+
 def register_company_portal(app, db_connect, send_mail, require_admin, upload_dir=None):
     from training_programs import program_name
     app.jinja_env.globals.setdefault('program_name', program_name)
@@ -268,10 +275,7 @@ def register_company_portal(app, db_connect, send_mail, require_admin, upload_di
     def deliver(company, token, digest, ttl):
         base = os.getenv('BASE_URL', 'https://inscriptionsbts.onrender.com').rstrip('/')
         link = base + url_for('company_accept_token', token=token)
-        html = render_branded_email('Votre espace entreprise.',
-            '<p>Choisissez votre mot de passe pour retrouver vos alternants, leur planning de formation et le suivi des absences et retards renseignés par l’école.</p>',
-            eyebrow='INTÉGRALE ACADEMY · ENTREPRISES', action_url=link, action_label='Choisir mon mot de passe',
-            security_note='Ce lien est personnel, à usage unique et valable '+('30 minutes.' if ttl == 1800 else '72 heures.'))
+        html = company_access_email(link, ttl)
         try:
             sent = send_mail(company['email'], 'Votre accès entreprise · Intégrale Academy', html)
         except Exception:

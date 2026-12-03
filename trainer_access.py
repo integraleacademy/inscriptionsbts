@@ -122,6 +122,22 @@ def _trainer_students(conn, trainer, candidate_id=None):
     return [dict(row) for row in conn.execute(sql, params)]
 
 
+def trainer_access_email(purpose, link):
+    activation=purpose=='activation'
+    heading='Bienvenue dans votre espace formateur.' if activation else 'Un nouveau mot de passe.'
+    intro='Votre compte formateur Intégrale Academy est prêt. Choisissez votre mot de passe pour consulter les étudiants des promotions qui vous sont affectées.' if activation else 'Vous avez demandé à réinitialiser votre mot de passe formateur.'
+    button='Activer mon espace formateur' if activation else 'Choisir mon nouveau mot de passe'
+    validity='72 heures' if activation else '30 minutes'
+    return render_branded_email(
+        heading,
+        '<p>' + intro + '</p>',
+        eyebrow='INTÉGRALE ACADEMY · ESPACE FORMATEUR',
+        accent_title='À vous de jouer.' if activation else 'Reprenons le fil.',
+        preview_text='Votre accès personnel à Intégrale Academy est prêt.' if activation else 'Choisissez un nouveau mot de passe pour votre espace formateur.',
+        action_url=link, action_label=button,
+        security_note=f'Ce lien personnel est valable {validity} et ne peut être utilisé qu’une fois. Si vous n’êtes pas concerné par ce message, ignorez-le ou contactez notre équipe au 04 22 47 07 68.')
+
+
 def register_trainer_access(app, db_connect, send_mail, require_admin, *, upload_dir=None):
     from training_programs import program_name
     app.jinja_env.globals.setdefault('program_name', program_name)
@@ -240,19 +256,8 @@ def register_trainer_access(app, db_connect, send_mail, require_admin, *, upload
     def deliver_access(email,token,token_hash,purpose):
         base=os.getenv('BASE_URL','https://inscriptionsbts.onrender.com').rstrip('/')
         link=base+url_for('trainer_accept_token',token=token)
-        activation=purpose=='activation'
-        heading='Bienvenue dans votre espace formateur.' if activation else 'Un nouveau mot de passe.'
-        intro='Votre compte formateur Intégrale Academy est prêt. Choisissez votre mot de passe pour consulter les étudiants des promotions qui vous sont affectées.' if activation else 'Vous avez demandé à réinitialiser votre mot de passe formateur.'
-        button='Activer mon espace formateur' if activation else 'Choisir mon nouveau mot de passe'
-        validity='72 heures' if activation else '30 minutes'
-        html=render_branded_email(
-            heading,
-            '<p>' + intro + '</p>',
-            eyebrow='INTÉGRALE ACADEMY · ESPACE FORMATEUR',
-            accent_title='À vous de jouer.' if activation else 'Reprenons le fil.',
-            preview_text='Votre accès personnel à Intégrale Academy est prêt.' if activation else 'Choisissez un nouveau mot de passe pour votre espace formateur.',
-            action_url=link, action_label=button,
-            security_note=f'Ce lien personnel est valable {validity} et ne peut être utilisé qu’une fois. Si vous n’êtes pas concerné par ce message, ignorez-le ou contactez notre équipe au 04 22 47 07 68.')
+        html = trainer_access_email(purpose, link)
+        activation = purpose == 'activation'
         try:
             sent=send_mail(email, 'Activez votre espace formateur · Intégrale Academy' if activation else 'Réinitialisation du mot de passe formateur · Intégrale Academy',html)
         except Exception:

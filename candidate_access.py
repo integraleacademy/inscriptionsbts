@@ -15,6 +15,8 @@ import unicodedata
 
 from flask import abort, g, redirect, render_template, request, session, url_for
 from branded_email import render_branded_email
+from school_email import render_bts_email
+from training_programs import is_bts_program
 from werkzeug.security import check_password_hash, generate_password_hash
 
 SESSION_TTL = 8 * 60 * 60
@@ -102,6 +104,18 @@ def get_authenticated_student(app, db_connect, candidate_id=None, allow_initial=
         raise
 
 
+def student_reset_email(link, *, bts=True):
+    render = render_bts_email if bts else render_branded_email
+    return render(
+        'Un nouveau mot de passe.',
+        '<p>Tu as demandé à réinitialiser ton mot de passe.</p>',
+        eyebrow='BTS · Espace étudiant' if bts else 'INTÉGRALE ACADEMY · ESPACE ÉTUDIANT',
+        accent_title='Reprenons le fil.',
+        preview_text='Retrouve l’accès à ton espace étudiant Intégrale Academy.',
+        action_url=link, action_label='Choisir mon nouveau mot de passe',
+        security_note='Ce lien personnel est valable 30 minutes et ne peut être utilisé qu’une fois. Si tu n’es pas à l’origine de cette demande, ignore ce message : ton mot de passe reste inchangé.')
+
+
 def register_candidate_access(app, db_connect, send_mail, log_event=None):
     dummy_password_hash = generate_password_hash(secrets.token_urlsafe(32), method='scrypt')
 
@@ -156,7 +170,7 @@ def register_candidate_access(app, db_connect, send_mail, log_event=None):
         return True
 
     def grouped_accounts(conn, identifier):
-        rows = conn.execute('''SELECT id,nom,prenom,date_naissance,email,slug_public,rentree_annee,created_at
+        rows = conn.execute('''SELECT id,nom,prenom,date_naissance,email,slug_public,rentree_annee,created_at,bts
             FROM candidats ORDER BY COALESCE(rentree_annee,2026) DESC,created_at DESC''').fetchall()
         groups = {}
         for row in rows:
@@ -345,14 +359,7 @@ def register_candidate_access(app, db_connect, send_mail, log_event=None):
                 address,token,token_hash=matched
                 base=os.getenv('BASE_URL','https://inscriptionsbts.onrender.com').rstrip('/')
                 link=base+url_for('student_reset_password',token=token)
-                html=render_branded_email(
-                    'Un nouveau mot de passe.',
-                    '<p>Tu as demandé à réinitialiser ton mot de passe.</p>',
-                    eyebrow='INTÉGRALE ACADEMY · ESPACE ÉTUDIANT',
-                    accent_title='Reprenons le fil.',
-                    preview_text='Retrouve l’accès à ton espace étudiant Intégrale Academy.',
-                    action_url=link, action_label='Choisir mon nouveau mot de passe',
-                    security_note='Ce lien personnel est valable 30 minutes et ne peut être utilisé qu’une fois. Si tu n’es pas à l’origine de cette demande, ignore ce message : ton mot de passe reste inchangé.')
+                html = student_reset_email(link, bts=any(is_bts_program(p['bts']) for p in people))
                 try:
                     delivered=send_mail(address,'Réinitialiser ton mot de passe · Espace étudiant',html)
                 except Exception:

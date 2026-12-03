@@ -118,7 +118,7 @@ def email_preview(conn, row, key):
         from mail_templates import mail_html
         from utils import get_mail_context
         context = get_mail_context(row, lien_espace='https://archive.invalid/espace')
-        rebuilt = mail_html('accuse_reception', **context)
+        rebuilt = mail_html('accuse_reception', archived_receipt=True, **context)
         if archived_body(rebuilt) == mail['body']:
             return preview_html(rebuilt, notice='Mise en page reconstituée à partir du texte archivé.')
     return render_template('_candidate_email_text.html', body=mail['body'])

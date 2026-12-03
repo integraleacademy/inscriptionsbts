@@ -8,7 +8,7 @@ import time
 
 from flask import jsonify, session
 from planning import PlanningError
-from school_email import SENDERS
+from school_email import BTS_ADVISER, SENDERS
 import subject_references
 
 
@@ -21,7 +21,7 @@ def text(value, label, maximum, required=False):
     return value
 
 
-def generate_draft(app, connect, data, context):
+def generate_draft(app, connect, data, context, *, bts=False):
     if not isinstance(data, dict):
         raise ValueError('Requête invalide.')
     if data.get('channel', data.get('type', 'email')) != 'email':
@@ -50,7 +50,7 @@ def generate_draft(app, connect, data, context):
             raise PlanningError('Vous avez atteint 10 demandes en 10 minutes. Réessayez un peu plus tard.', status=429)
         conn.execute('INSERT INTO message_ai_usage VALUES(?,?)', (owner, now))
         conn.commit()
-    sender = SENDERS[sender_id]
+    sender = BTS_ADVISER if bts else SENDERS[sender_id]
     answer = subject_references.provider(key, payload=dict(
         model=os.getenv('OPENAI_MAIL_MODEL', 'gpt-4.1-mini'), store=False, max_output_tokens=2400,
         instructions=(
@@ -91,9 +91,9 @@ def generate_draft(app, connect, data, context):
         raise PlanningError('L’IA n’a pas renvoyé de proposition complète. Précisez votre consigne puis réessayez.', status=502)
 
 
-def draft_response(app, connect, data, context):
+def draft_response(app, connect, data, context, *, bts=False):
     try:
-        return jsonify(ok=True, **generate_draft(app, connect, data, context))
+        return jsonify(ok=True, **generate_draft(app, connect, data, context, bts=bts))
     except PlanningError as error:
         return jsonify(ok=False, error=str(error)), error.status
     except ValueError as error:

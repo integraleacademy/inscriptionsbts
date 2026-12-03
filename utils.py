@@ -11,6 +11,7 @@ import sib_api_v3_sdk
 import base64
 from sib_api_v3_sdk.rest import ApiException
 from branded_email import brand_existing_email, email_plain_text
+from school_email import BTS_MARKER, BTS_ADVISER
 
 
 # =====================================================
@@ -40,6 +41,10 @@ def send_mail(to, subject, html, attachments=None, *, copy_admin=True,
     → + copie automatique à gestion@integraleacademy.com
     """
     html = brand_existing_email(subject, html)
+    if BTS_MARKER in html:
+        sender_email = sender_email or BTS_ADVISER['email']
+        sender_name = sender_name or BTS_ADVISER['name'] + ' · Intégrale Academy'
+        reply_to = reply_to or BTS_ADVISER['email']
     api_key = BREVO_KEY
     sender_email = sender_email or MAIL_FROM
 

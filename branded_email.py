@@ -47,8 +47,9 @@ class _Fragment(HTMLParser):
         'li': 'margin-bottom:8px;',
     }
 
-    def __init__(self):
+    def __init__(self, bts=False):
         super().__init__(convert_charrefs=True)
+        self.bts = bts
         self.parts, self.stack = [], []
         self.blocked = 0
 
@@ -82,9 +83,14 @@ class _Fragment(HTMLParser):
         # Retain the information hierarchy of historical cards in the academy palette.
         palette = {'#f3f7ff':'#eef2eb', '#2b6cff':'#647955', '#fef8e1':'#f4efdf',
                    '#f5dd9b':'#dfcfac', '#f4c45a':'#d6b46d'}
+        if self.bts:
+            palette = {'#f3f7ff':'#e5effa', '#2b6cff':'#285e99', '#7a5c25':'#285e99',
+                       '#29382e':'#172634', '#f4c45a':'#f2c46b'}
         style = re.sub(r'#[0-9a-fA-F]{6}', lambda match: palette.get(match.group(0).lower(), match.group(0)), style)
         if tag == 'a' and ('btn' in classes.split() or 'button' in classes.split()):
             style += ';display:inline-block;background:#d6b46d;color:#202722;text-decoration:none;font-family:Arial,Helvetica,sans-serif;font-weight:700;padding:15px 23px;border-radius:8px;margin:12px 0;mso-padding-alt:15px 23px;'
+            if self.bts:
+                style += 'background:#285e99;color:#ffffff;border-radius:5px;'
         if style:
             clean.append(('style', style))
         attributes = ''.join(f' {key}="{escape(value, quote=True)}"' for key, value in clean)
@@ -108,8 +114,8 @@ class _Fragment(HTMLParser):
             self.parts.append(escape(data))
 
 
-def style_email_content(content):
-    parser = _Fragment()
+def style_email_content(content, *, bts=False):
+    parser = _Fragment(bts=bts)
     parser.feed(str(content or ''))
     parser.close()
     while parser.stack:
@@ -179,3 +185,13 @@ def email_plain_text(html):
     parser.close()
     lines = [re.sub(r'[ \t\xa0]+', ' ', line).strip() for line in ''.join(parser.parts).splitlines()]
     return re.sub(r'\n{3,}', '\n\n', '\n'.join(lines)).strip()
+
+
+def brevo_alert_html(message, when):
+    return f"""
+        <h2>⚠️ ALERTE CRITIQUE – API BREVO</h2>
+        <p>{message}</p>
+        <p><strong>L'API Brevo ne répond plus.</strong></p>
+        <p>Site : inscriptionsbts.onrender.com</p>
+        <p>Heure : {when.strftime('%d/%m/%Y %H:%M:%S')}</p>
+        """

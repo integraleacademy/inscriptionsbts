@@ -13,7 +13,8 @@ from pathlib import Path
 from flask import jsonify, render_template, request, session
 from PIL import Image
 from werkzeug.utils import secure_filename
-from school_email import SENDERS, LAYOUTS, DEFAULT_ACCENT, email_options, render_school_email
+from training_programs import is_bts_program
+from school_email import BTS_ADVISER, SENDERS, LAYOUTS, DEFAULT_ACCENT, email_options, render_school_email
 
 
 MAX_ATTACHMENTS = 5
@@ -96,6 +97,20 @@ def _attachments():
     return results
 
 
+STUDENT_ACCESS_SUBJECT = 'Votre espace étudiant Intégrale Academy vous attend'
+STUDENT_ACCESS_NOTE = 'Votre mot de passe personnel reste inchangé. Ne partagez jamais vos identifiants.'
+
+
+def student_access_body(email):
+    return ('Bonjour,\n\nRetrouvez votre planning, vos cours, vos notes, le suivi de vos absences '
+            'et les informations de votre entreprise dans votre espace étudiant.\n\n'
+            f'Pour vous connecter, utilisez votre adresse e-mail ({email}) ou votre nom de famille, '
+            'puis votre mot de passe personnel.\n\nPremière connexion : votre mot de passe initial est '
+            'votre date de naissance au format JJMMAAAA. Vous serez invité à le remplacer par un mot de passe '
+            'personnel. Si vous l’avez déjà changé, utilisez le mot de passe que vous avez choisi.\n\n'
+            'Mot de passe oublié ? Cliquez sur « Mot de passe oublié » sur la page de connexion.\n\nÀ très bientôt,')
+
+
 def _payload(row, data):
     kind = data.get('type')
     if not isinstance(kind, str) or kind not in {'email', 'sms'}:
@@ -114,22 +129,25 @@ def _payload(row, data):
     envelope = dict(type=kind, recipient=recipient, subject=subject, body=body,
                     attachments=[(name, hashlib.sha256(content).hexdigest()) for name, content in attachments])
     if kind == 'email':
-        envelope['email_options'] = email_options(data)
-        envelope['sender'] = dict(SENDERS[envelope['email_options']['sender_id']])
+        bts = is_bts_program(row.get('bts'))
+        envelope['email_options'] = email_options(data, bts=bts)
+        envelope['sender'] = dict(BTS_ADVISER if bts else SENDERS[envelope['email_options']['sender_id']])
     if data.get('template') == 'student_access' and kind == 'email':
         from branded_email import DEFAULT_BASE
         import os
         envelope['template'] = 'student_access'
         envelope['email_options']['action_url'] = os.getenv('BASE_URL', DEFAULT_BASE).rstrip('/') + '/espace/connexion'
         envelope['email_options']['action_label'] = 'Accéder à mon espace étudiant'
-    digest = _hash(json.dumps(envelope, sort_keys=True, ensure_ascii=False))
+    # A changed composer submission must be reviewed again even when its BTS identity is fixed.
+    reviewed = dict(envelope, requested_sender=data.get('sender_id'), requested_layout=data.get('layout')) if kind == 'email' and bts else envelope
+    digest = _hash(json.dumps(reviewed, sort_keys=True, ensure_ascii=False))
     return envelope, attachments, digest
 
 
 def _email_html(envelope):
     access = envelope.get('template') == 'student_access'
     return render_school_email(envelope['subject'], envelope['body'], **envelope['email_options'],
-        security_note='Votre mot de passe personnel reste inchangé. Ne partagez jamais vos identifiants.' if access else '')[0]
+        security_note=STUDENT_ACCESS_NOTE if access else '')[0]
 
 
 
@@ -138,7 +156,9 @@ def register_candidate_messages(app, db_connect, send_mail, send_sms, log_event)
     @app.context_processor
     def _message_context():
         return {'candidate_message_csrf': _csrf_token, 'message_senders': SENDERS.values(),
-                'message_layouts': LAYOUTS, 'message_default_accent': DEFAULT_ACCENT}
+                'message_layouts': LAYOUTS, 'message_default_accent': DEFAULT_ACCENT,
+                'is_bts_program': is_bts_program, 'bts_adviser': BTS_ADVISER, 'student_access_body': student_access_body,
+                'student_access_subject': STUDENT_ACCESS_SUBJECT}
 
     def prepare(cid):
         if not session.get('admin_ok'):
@@ -163,7 +183,8 @@ def register_candidate_messages(app, db_connect, send_mail, send_sms, log_event)
         from message_assistant import draft_response
         # Contact details, history, attachments and sensitive dossier fields stay out.
         context = {key: str(row.get(key) or '')[:120] for key in ('prenom', 'bts', 'mode')}
-        return draft_response(app, db_connect, data, dict(type='individuel', etudiant=context))
+        return draft_response(app, db_connect, data, dict(type='individuel', etudiant=context),
+                              bts=is_bts_program(row.get('bts')))
 
     @app.post('/admin/candidat/<cid>/message-preview')
     def admin_candidate_message_preview(cid):

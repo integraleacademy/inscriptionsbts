@@ -25,6 +25,12 @@ def is_professional_title(code):
     return isinstance(code, str) and code.startswith('TP ')
 
 
+def is_bts_program(code):
+    # The original admissions platform also has BTS dossiers without a course code.
+    label = str(code or '').strip().upper()
+    return not label or label in BTS_LABELS or label.startswith('BTS ')
+
+
 def program_name(code):
     if code == SECURITY:
         return SECURITY_LABEL

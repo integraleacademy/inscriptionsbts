@@ -52,3 +52,5 @@
   .company-preview-details { margin-top:24px; }
   .company-messaging .campus-card { min-width:0; }
 }
+
+.shared-email-options [hidden]{display:none!important}

@@ -13,7 +13,8 @@ from candidate_access import register_candidate_access, get_authenticated_studen
 from candidate_messages import register_candidate_messages
 from candidate_photos import photo_response, register_candidate_photos
 from formation_intake import admission_titles, open_title_promotions, ensure_schema as ensure_formation_schema, register_formation_intake
-from branded_email import brand_existing_email
+from branded_email import brand_existing_email, brevo_alert_html
+from mail_catalogue import register_mail_catalogue
 from school_email import BTS_ADVISER
 from candidate_email_history import email_preview, history as candidate_email_history
 from email_archive import archived_body, preview_html
@@ -1151,6 +1152,7 @@ register_student_workspace(app, db, lambda: UPLOAD_DIR, require_admin)
 from campus_admin import register_campus_admin, sheet_context, enrollment_return_url, ENROLLED
 register_campus_admin(app, db, require_admin)
 from school_messaging import register_school_messaging
+register_mail_catalogue(app, require_admin)
 register_school_messaging(app, db, require_admin, lambda *args, **kwargs: send_mail(*args, copy_admin=False, **kwargs), lambda *args: send_sms_brevo(*args))
 
 
@@ -1237,7 +1239,7 @@ def save_application_draft(full_form, year):
                        "timestamp": datetime.now().isoformat()})
     send_mail(full_form["email"], "Reprenez votre pré-inscription – Intégrale Academy",
               mail_html("reprendre_plus_tard", prenom=full_form.get("prenom", ""),
-                        bts_label=full_form.get("bts", "BTS"), lien_espace=resume_link))
+                        bts_label=full_form.get("bts", "BTS"), program_code=full_form.get("bts"), lien_espace=resume_link))
     return jsonify(success=True, link=resume_link)
 
 
@@ -3375,13 +3377,7 @@ def send_alert_brevo(message):
         # 📌 On utilise Gmail SMTP ici, jamais Brevo
         from utils import send_mail_gmail
 
-        html = f"""
-        <h2>⚠️ ALERTE CRITIQUE – API BREVO</h2>
-        <p>{message}</p>
-        <p><strong>L'API Brevo ne répond plus.</strong></p>
-        <p>Site : inscriptionsbts.onrender.com</p>
-        <p>Heure : {datetime.now().strftime('%d/%m/%Y %H:%M:%S')}</p>
-        """
+        html = brevo_alert_html(message, datetime.now())
 
         send_mail_gmail(
             "gestion@integraleacademy.com",

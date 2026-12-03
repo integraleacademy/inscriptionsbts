@@ -95,7 +95,7 @@ def test_lookup_uses_separate_filters_and_matches_historical_delivery(monkeypatc
 
 def test_archive_keeps_academy_images_when_provider_rewrites_addresses(client):
     with application.app.test_request_context():
-        receipt = application.mail_html('accuse_reception', prenom='Camille')
+        receipt = application.mail_html('accuse_reception', archived_receipt=True, prenom='Camille')
     original = BeautifulSoup(receipt, 'html.parser')
     expected = original.select_one('img.email-logo')
     expected['src'] = 'https://images.example.test/cached-logo'
@@ -117,7 +117,8 @@ def test_legacy_receipt_reconstruction_requires_matching_archived_text(client, m
     with application.db() as conn:
         row = application.get_candidat(conn, 'camille')
     with application.app.test_request_context():
-        markup = application.mail_html('accuse_reception', **application.get_mail_context(row, lien_espace='https://school.example.test/espace/ancien'))
+        markup = application.mail_html('accuse_reception', archived_receipt=True, **application.get_mail_context(row, lien_espace='https://school.example.test/espace/ancien'))
+    assert 'À très bientôt,\n\nL’équipe Intégrale Academy' in history.archived_body(markup)
     application.log_event('camille', 'MAIL_ENVOYE', dict(type='accuse_reception', objet='Votre pré-inscription',
                           destinataire=row['email'], message=history.archived_body(markup), message_id='ancienne-ref'))
     monkeypatch.setattr(history, 'brevo_original', lambda *args: '')

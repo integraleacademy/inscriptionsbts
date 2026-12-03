@@ -72,10 +72,10 @@ def test_preview_never_sends_and_html_is_escaped(messaging):
     assert response.json['recipient'] == 'student@example.test'
     assert '<script>' not in response.json['html']
     assert '&lt;script&gt;' in response.json['html']
-    assert 'background:#102c5c' in response.json['html']
-    assert 'Clément VAILLANT' in response.json['html']
-    assert '/static/messaging/clement.png' in response.json['html']
-    assert response.json['sender']['email'] == 'clement@integraleacademy.com'
+    assert 'data-bts-mail="aurelie"' in response.json['html']
+    assert 'Aurélie BAYARD-CHAUSSEZ' in response.json['html']
+    assert '/static/messaging/aurelie.png' in response.json['html']
+    assert response.json['sender']['email'] == 'aurelie@integraleacademy.com'
     assert response.headers['Cache-Control'] == 'no-store'
 
 

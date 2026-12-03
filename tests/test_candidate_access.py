@@ -27,8 +27,8 @@ def access(tmp_path, monkeypatch):
         conn.row_factory=sqlite3.Row
         return conn
     with db() as conn:
-        conn.execute('CREATE TABLE candidats(id TEXT PRIMARY KEY,nom TEXT,prenom TEXT,email TEXT,date_naissance TEXT,slug_public TEXT,rentree_annee INTEGER,created_at TEXT)')
-        conn.execute('INSERT INTO candidats VALUES(?,?,?,?,?,?,?,?)',('person','DUPRÉ','Camille','camille@example.test','2000-01-02','private-existing-slug',2027,'2026-12-01'))
+        conn.execute('CREATE TABLE candidats(id TEXT PRIMARY KEY,nom TEXT,prenom TEXT,email TEXT,date_naissance TEXT,slug_public TEXT,rentree_annee INTEGER,created_at TEXT,bts TEXT)')
+        conn.execute('INSERT INTO candidats(id,nom,prenom,email,date_naissance,slug_public,rentree_annee,created_at) VALUES(?,?,?,?,?,?,?,?)',('person','DUPRÉ','Camille','camille@example.test','2000-01-02','private-existing-slug',2027,'2026-12-01'))
     deliveries=[]
     def mail(*args):
         deliveries.append(args)
@@ -177,7 +177,7 @@ def test_session_expiry_is_enforced(access):
 
 def test_homonyms_same_surname_and_dob_never_pick_arbitrary_person(access):
     with access[1]() as conn:
-        conn.execute('INSERT INTO candidats VALUES(?,?,?,?,?,?,?,?)',('other','DUPRÉ','Alex','alex@example.test','2000-01-02','other-private-slug',2027,'2026-12-02'))
+        conn.execute('INSERT INTO candidats(id,nom,prenom,email,date_naissance,slug_public,rentree_annee,created_at) VALUES(?,?,?,?,?,?,?,?)',('other','DUPRÉ','Alex','alex@example.test','2000-01-02','other-private-slug',2027,'2026-12-02'))
     assert login(access).status_code==200
     assert recovery(access) is None
     assert not access[2]
@@ -185,7 +185,7 @@ def test_homonyms_same_surname_and_dob_never_pick_arbitrary_person(access):
 
 def test_twins_same_parent_email_are_not_merged(access):
     with access[1]() as conn:
-        conn.execute('INSERT INTO candidats VALUES(?,?,?,?,?,?,?,?)',('twin','DUPRÉ','Alex','camille@example.test','2000-01-02','twin-private-slug',2027,'2026-12-02'))
+        conn.execute('INSERT INTO candidats(id,nom,prenom,email,date_naissance,slug_public,rentree_annee,created_at) VALUES(?,?,?,?,?,?,?,?)',('twin','DUPRÉ','Alex','camille@example.test','2000-01-02','twin-private-slug',2027,'2026-12-02'))
     assert login(access).status_code==200
     with access[1]() as conn:
         assert conn.execute('SELECT COUNT(*) FROM student_accounts').fetchone()[0]==2
@@ -193,7 +193,7 @@ def test_twins_same_parent_email_are_not_merged(access):
 
 def test_cross_cohort_same_student_shares_password_and_latest_dossier(access):
     with access[1]() as conn:
-        conn.execute('INSERT INTO candidats VALUES(?,?,?,?,?,?,?,?)',('old','DUPRÉ','Camille','camille@example.test','2000-01-02','old-private-slug',2026,'2025-12-01'))
+        conn.execute('INSERT INTO candidats(id,nom,prenom,email,date_naissance,slug_public,rentree_annee,created_at) VALUES(?,?,?,?,?,?,?,?)',('old','DUPRÉ','Camille','camille@example.test','2000-01-02','old-private-slug',2026,'2025-12-01'))
     setup(access)
     with access[1]() as conn:
         assert conn.execute('SELECT COUNT(*) FROM student_accounts').fetchone()[0]==1
@@ -208,7 +208,8 @@ def test_recovery_generic_and_sends_to_registered_address_only(access):
     link=recovery(access)
     assert link.startswith('https://school.example.test/espace/reinitialiser?token=')
     assert access[2][0][0]=='camille@example.test'
-    assert 'ESPACE ÉTUDIANT' in access[2][0][2]
+    assert 'Espace étudiant' in access[2][0][2]
+    assert 'Aurélie BAYARD-CHAUSSEZ' in access[2][0][2]
 
 
 def test_reset_is_one_use_and_invalidates_previous_password_and_sessions(access):
@@ -301,7 +302,7 @@ def test_duplicate_surname_and_password_can_be_resolved_by_email(access):
     setup(access)
     from werkzeug.security import generate_password_hash
     with access[1]() as conn:
-        conn.execute("INSERT INTO candidats VALUES('other','DUPRÉ','Alex','alex@example.test','2001-03-04','other-private-slug',2027,'2026-12-02')")
+        conn.execute("INSERT INTO candidats(id,nom,prenom,email,date_naissance,slug_public,rentree_annee,created_at) VALUES('other','DUPRÉ','Alex','alex@example.test','2001-03-04','other-private-slug',2027,'2026-12-02')")
         conn.execute('INSERT INTO student_accounts VALUES(?,?,0,1,0,0)',('other-account',generate_password_hash(PASSWORD,method='scrypt')))
         conn.execute("INSERT INTO student_account_members VALUES('other','other-account')")
     ambiguous=login(access,PASSWORD)
