@@ -95,6 +95,14 @@ def expire_submissions(conn, cutoff, upload_dir):
     conn.execute('DELETE FROM formation_submissions WHERE received_at<?', (cutoff,))
 
 
+def formation_receipt_email(row, staff):
+    subject = 'Nouvelle candidature · ' + program_name(row['bts']) if staff else 'Ta candidature est bien reçue · Intégrale Academy'
+    content = render_template('formation_receipt.html', row=dict(row), staff=staff,
+                program=program_name(row['bts']), security=row['bts']==SECURITY, public_url=PUBLIC_URL,
+                admin_url='https://inscriptionsbts.onrender.com/admin/candidat/'+row['id'])
+    return subject, brand_existing_email(subject, content)
+
+
 def register_formation_intake(app, connect, send_mail, require_admin, validate_application, title_fields,
                               security_fields, attach_formation_dossier,
                               save_application_draft, admissions_available, upload_dir, log_event):
@@ -188,11 +196,7 @@ def register_formation_intake(app, connect, send_mail, require_admin, validate_a
         if not row:
             return
         staff = recipient == 'staff'
-        subject = 'Nouvelle candidature · ' + program_name(row['bts']) if staff else 'Ta candidature est bien reçue · Intégrale Academy'
-        content = app.jinja_env.get_template('formation_receipt.html').render(row=dict(row), staff=staff,
-                    program=program_name(row['bts']), security=row['bts']==SECURITY, public_url=PUBLIC_URL,
-                    admin_url='https://inscriptionsbts.onrender.com/admin/candidat/'+cid)
-        content = brand_existing_email(subject, content)
+        subject, content = formation_receipt_email(dict(row), staff)
         sent = send_mail('clement@integraleacademy.com' if staff else row['email'], subject, content,
                          copy_admin=False, reply_to=row['email'] if staff else 'aurelie@integraleacademy.com')
         if sent:

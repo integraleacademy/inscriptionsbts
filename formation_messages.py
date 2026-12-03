@@ -6,6 +6,7 @@ from training_programs import SECURITY, program_name
 from security_admission import validation_notice
 
 NOTICES = {
+    'reprendre_plus_tard': ('Reprendre ma pré-inscription', 'Votre dossier est enregistré. Vous pouvez reprendre votre candidature lorsque vous le souhaitez.', 'Reprendre ma pré-inscription'),
     'candidature_validee': ('Votre candidature est validée', 'Votre candidature a été retenue. Vous pouvez maintenant confirmer votre inscription.', 'Confirmer mon inscription'),
     'relance_candidature_validee': ('Confirmation attendue', 'Nous attendons votre confirmation pour poursuivre votre inscription.', 'Confirmer mon inscription'),
     'inscription_confirmee': ('Votre inscription est confirmée', 'Votre inscription a bien été enregistrée.', 'Ouvrir mon espace'),
@@ -19,7 +20,7 @@ NOTICES = {
 }
 
 
-def notice(template, program, first, space, confirmation, *, sms=False):
+def notice(template, program, first, space, confirmation, *, sms=False, details_html=''):
     if program == SECURITY and template in ('candidature_validee', 'relance_candidature_validee'):
         return validation_notice(first, reminder=template == 'relance_candidature_validee', sms=sms)
     if template == 'reconfirmation_demandee':
@@ -30,5 +31,5 @@ def notice(template, program, first, space, confirmation, *, sms=False):
     if sms:
         return f'Intégrale Academy · {title}\nBonjour {first}, {message}' + (f' {link}' if link and action else '')
     content = f'<p>Bonjour {escape(unescape(first or ""))},</p><p><strong>{escape(title)}</strong></p><p>{message}</p>'
-    return render_branded_email(subject, content, eyebrow='INTÉGRALE ACADEMY · ADMISSIONS',
+    return render_branded_email(subject, content + details_html, eyebrow='INTÉGRALE ACADEMY · ADMISSIONS',
                                 action_url=unescape(link) if link and action else None, action_label=action)

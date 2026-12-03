@@ -4,7 +4,8 @@
     the stored HTML/SMS/PDF bytes once, after checking the dossier is unchanged.
 """
 from person_names import person_name
-from training_programs import BTS_LABELS, SECURITY, program_name
+from training_programs import BTS_LABELS, SECURITY, is_bts_program, program_name
+from school_email import BTS_MARKER
 import base64
 import io
 import json
@@ -166,14 +167,13 @@ def prepare_workflow(row, kind, data):
             changes['replace_meta'] = _json({'pieces': pieces, 'commentaire': comment})
     if kind == 'aps':
         ctx.update(aps_session=row.get('aps_session') or '', lien_espace='https://cnapsv5-1.onrender.com/')
-    safe_ctx = {key: escape(value, quote=True) if isinstance(value, str) else value for key, value in ctx.items()}
-    html = mail_html(template, **safe_ctx)
+    details = ''
     if action == 'docs_non_conformes':
         # Include the actual requested documents and administrator's explanation.
         details = '<h3>Pièces à remplacer</h3><ul>' + ''.join('<li>' + escape(p) + '</li>' for p in pieces) + '</ul>'
         if comment:
             details += '<p>' + escape(comment).replace('\n', '<br>') + '</p>'
-        html = html.replace('</body>', details + '</body>')
+    html = mail_html(template, details_html=details, **ctx)
     item['messages'].append(dict(type='email', recipient=_recipient(row, 'email'), subject=subject,
                                  html=brand_existing_email(subject, html), copy='gestion@integraleacademy.com'))
     if security_interview:
@@ -278,6 +278,10 @@ def register_candidate_workflows(app, db_connect, send_mail, send_sms, log_event
                 current = conn.execute('SELECT * FROM candidats WHERE id=?', (item['cid'],)).fetchone()
                 if not current or item['snapshot'] != _hash(_json(dict(current))):
                     return jsonify(ok=False, error='Un dossier a changé depuis l’aperçu. Prévisualisez à nouveau.'), 409
+                if is_bts_program(current['bts']) and any(
+                    m['type'] == 'email' and BTS_MARKER not in m['html'] for m in item['messages']
+                ):
+                    return jsonify(ok=False, error='La présentation des mails BTS a changé. Prévisualisez à nouveau.'), 409
             conn.execute("UPDATE candidate_workflow_previews SET status='sending' WHERE token_hash=?", (_hash(token),))
             for item in payload:
                 changes = item['changes']

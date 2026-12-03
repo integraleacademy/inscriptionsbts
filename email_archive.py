@@ -24,6 +24,7 @@ STATIC_IMAGE = re.compile(r'/static/(?:[\w-]+/)*[\w.-]+\.(?:png|jpe?g|gif|webp)'
 LOGO_PATH = '/static/academy-official-logo.png'
 MAIL_IMAGES = {
     'Intégrale Academy': LOGO_PATH,
+    'BTS en alternance à Intégrale Academy': '/static/emails/bts-alternance.jpg',
     'Aurélie': '/static/' + SENDERS['aurelie']['avatar'],
     **{'Memoji de ' + sender['name']: '/static/' + sender['avatar'] for sender in SENDERS.values()},
 }

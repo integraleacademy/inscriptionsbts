@@ -6,10 +6,13 @@ import secrets
 import time
 
 from flask import abort, jsonify, render_template, request, session
-from school_email import SENDERS, LAYOUTS, DEFAULT_ACCENT, school_message_content
+from lxml import html as html_parser
+
+from school_email import BTS_MARKER, SENDERS, LAYOUTS, DEFAULT_ACCENT, school_message_content
 from candidate_messages import _equal, _recipient
 from campus_admin import ENROLLED, csrf
 from promotions import list_promotions
+from training_programs import is_bts_program
 
 
 def schema(conn):
@@ -45,7 +48,7 @@ def audience(conn, data):
     tables={r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     people=[]
     if 'students' in groups:
-        for r in conn.execute('''SELECT c.id,c.prenom,c.nom,c.email,c.tel,c.mode,s.promotion_id FROM candidats c
+        for r in conn.execute('''SELECT c.id,c.prenom,c.nom,c.email,c.tel,c.mode,c.bts,s.promotion_id FROM candidats c
             LEFT JOIN student_promotions s ON s.candidate_id=c.id WHERE c.statut IN (?,?) ORDER BY c.nom,c.prenom''',ENROLLED):
             if promotions and r['promotion_id'] not in promotions: continue
             if mode and r['mode']!=mode: continue
@@ -63,11 +66,44 @@ def audience(conn, data):
             invalid.append(dict(name=person['name'],kind=person['kind']))
             continue
         normalized=contact.casefold() if channel=='email' else contact
+        bts = person['kind'] == 'Étudiant' and is_bts_program(person.get('bts'))
         if normalized in recipients:
+            if bts:
+                recipients[normalized]['bts'] = True
             duplicate+=1
             continue
-        recipients[normalized]=dict(recipient=contact,name=person['name'],kind=person['kind'],mode=person.get('mode',''),candidate_id=person['id'] if person['kind']=='Étudiant' else None)
+        recipients[normalized]=dict(recipient=contact,bts=bts,name=person['name'],kind=person['kind'],mode=person.get('mode',''),candidate_id=person['id'] if person['kind']=='Étudiant' else None)
     return list(recipients.values()),invalid,duplicate
+
+
+def needs_bts_preview(conn, message):
+    if message['channel'] != 'email' or BTS_MARKER in message['html']:
+        return False
+    courses = conn.execute("""SELECT DISTINCT c.bts FROM school_message_recipients r
+        LEFT JOIN candidats c ON c.id = r.candidate_id OR (r.candidate_id IS NULL AND lower(c.email) = lower(r.recipient))
+        WHERE r.message_id=? AND r.kind='Étudiant' AND r.status='pending'""", (message['id'],))
+    return any(is_bts_program(row['bts']) for row in courses)
+
+
+def renew_bts_preview(conn, message):
+    """Keep delivered copies with their original HTML. Move only unclaimed recipients."""
+    data = dict(subject=message['subject'], body=message['body'], accent_title='')
+    if message['html'].strip():
+        doc = html_parser.document_fromstring(message['html'])
+        accents = doc.find_class('email-accent')
+        if accents:
+            data['accent_title'] = accents[0].text_content().strip()
+        for block in doc.find_class('email-message'):
+            button = block.find('.//a[@href]')
+            if button is not None:
+                data.update(action_url=button.get('href'), action_label=button.text_content().rstrip(' →'))
+    revised = school_message_content(data, bts=True)
+    mid = secrets.token_urlsafe(24)
+    conn.execute("""INSERT INTO school_messages(id,channel,subject,body,html,created_at,owner,sender_json)
+                    VALUES(?,'email',?,?,?,?,?,?)""", (mid, revised['subject'], revised['body'], revised['html'],
+                    time.time(), message['owner'], json.dumps(revised['sender'])))
+    conn.execute("UPDATE school_message_recipients SET message_id=? WHERE message_id=? AND status='pending'", (mid, message['id']))
+    return mid
 
 
 def register_school_messaging(app, db_connect, require_admin, send_mail, send_sms):
@@ -85,7 +121,7 @@ def register_school_messaging(app, db_connect, require_admin, send_mail, send_sm
                     sender=json.loads(row['sender_json']),
                     started=bool(row['started_at']),recipients=recipients,counts=counts,total=len(recipients),
                     can_send=_equal(row['owner'],csrf()) and (bool(row['started_at']) or time.time()-row['created_at']<900),
-                    done=not counts['pending'])
+                    refresh_bts=bool(counts['pending']) and needs_bts_preview(conn, row), done=not counts['pending'])
 
     @app.get('/admin/messagerie')
     def admin_school_messages():
@@ -93,6 +129,10 @@ def register_school_messaging(app, db_connect, require_admin, send_mail, send_sm
         with closing(db_connect()) as conn:
             schema(conn)
             promotions=list_promotions(conn,active_only=True)
+            bts_audiences = [dict(promotion=r['promotion_id'], mode=r['mode']) for r in conn.execute(
+                '''SELECT DISTINCT s.promotion_id, c.mode, c.bts FROM candidats c
+                   LEFT JOIN student_promotions s ON s.candidate_id=c.id WHERE c.statut IN (?, ?)''', ENROLLED)
+                if is_bts_program(r['bts'])]
             history=[dict(r) for r in conn.execute('''SELECT m.id,m.subject,m.channel,m.created_at,m.started_at,
                 COUNT(r.recipient) AS total,SUM(r.status='sent') AS sent,SUM(r.status='failed') AS failed,
                 SUM(r.status='pending') AS pending,SUM(r.status='sending') AS sending
@@ -100,7 +140,7 @@ def register_school_messaging(app, db_connect, require_admin, send_mail, send_sm
                 GROUP BY m.id ORDER BY m.created_at DESC LIMIT 30''')]
         return render_template('school_messages.html',title='Messagerie · Intégrale Academy',
                                promotions=promotions,history=history,senders=SENDERS.values(),layouts=LAYOUTS,
-                               default_accent=DEFAULT_ACCENT)
+                               default_accent=DEFAULT_ACCENT,bts_audiences=bts_audiences)
 
     @app.post('/admin/messagerie/destinataires')
     def school_message_audience():
@@ -117,12 +157,12 @@ def register_school_messaging(app, db_connect, require_admin, send_mail, send_sm
         guard(True)
         data=request.get_json(silent=True) or {}
         try:
-            message=school_message_content(data)
             with closing(db_connect()) as conn:
                 schema(conn)
                 list_promotions(conn)
                 recipients,invalid,duplicate=audience(conn,data)
                 if not recipients: raise ValueError('Aucun destinataire joignable dans cette sélection.')
+                message=school_message_content(data, bts=any(r['bts'] for r in recipients))
                 mid,now=secrets.token_urlsafe(24),time.time()
                 conn.execute('INSERT INTO school_messages(id,channel,subject,body,html,created_at,owner,sender_json) VALUES(?,?,?,?,?,?,?,?)',
                              (mid,message['channel'],message['subject'],message['body'],message['html'],now,csrf(),json.dumps(message['sender'])))
@@ -149,7 +189,7 @@ def register_school_messaging(app, db_connect, require_admin, send_mail, send_sm
         except ValueError as error:
             return jsonify(ok=False, error=str(error)), 400
         from message_assistant import draft_response
-        return draft_response(app, db_connect, data, context)
+        return draft_response(app, db_connect, data, context, bts=any(r['bts'] for r in recipients))
 
     @app.get('/admin/messagerie/<mid>')
     def school_message_state(mid):
@@ -172,6 +212,11 @@ def register_school_messaging(app, db_connect, require_admin, send_mail, send_sm
                     return jsonify(ok=False,error='L’aperçu a expiré. Prévisualisez à nouveau.'),400
                 if (request.get_json(silent=True) or {}).get('confirm') is not True:
                     return jsonify(ok=False,error='Confirmez l’envoi après avoir relu l’aperçu.'),400
+            if needs_bts_preview(conn, message):
+                new_id = renew_bts_preview(conn, message)
+                conn.commit()
+                return jsonify(ok=True, requires_confirmation=True, **state(conn, new_id))
+            if not message['started_at']:
                 conn.execute('UPDATE school_messages SET started_at=? WHERE id=?',(time.time(),mid))
             recipient=conn.execute("SELECT * FROM school_message_recipients WHERE message_id=? AND status='pending' ORDER BY name LIMIT 1",(mid,)).fetchone()
             if not recipient:

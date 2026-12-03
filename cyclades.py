@@ -17,7 +17,7 @@ from cryptography.fernet import Fernet, InvalidToken
 from flask import abort, flash, jsonify, redirect, render_template, request, session, url_for
 
 from cyclades_data import ACADEMIES, MAX_BYTES, PARIS, CycladesError, CycladesNetworkError, DetailWarning, apply_report, identity, match_report, parse_report, piece_receipt, with_exams, words
-from branded_email import render_branded_email
+from school_email import render_bts_email
 from candidate_messages import _recipient
 from cyclades_portal import read_academy
 from cyclades_slips import read_slips, slip_key
@@ -188,6 +188,14 @@ def run_due(app, connect, directory, *, now=None, fetch=None):
                 log("CYCLADES %s | %s | %s | listes %s", key, status, " ".join(messages) or "lecture terminée", ", ".join(counts) or "—")
 
 
+def cyclades_access_email(student, login, password, year):
+    subject = f"Vos accès Cyclades · BTS {year}"
+    return subject, render_bts_email(subject, render_template("emails/cyclades_access.html", student=student,
+        login=login, password=password, year=year), eyebrow="BTS · Examens",
+        accent_title="Votre espace candidat", preview_text="Retrouvez vos accès à votre espace candidat Cyclades.",
+        action_url="https://candidat.examens-concours.gouv.fr/cyccandidat/", action_label="Ouvrir mon espace Cyclades")
+
+
 def register_cyclades(app, connect, require_admin, directory, send_access_mail):
     wake = threading.Event()
     mutex = threading.Lock()
@@ -356,11 +364,7 @@ def register_cyclades(app, connect, require_admin, directory, send_access_mail):
                 flash(message, "error")
                 return redirect(back, code=303)
         if action == "email":
-            subject = f"Vos accès Cyclades · BTS {year}"
-            html = render_branded_email(subject, render_template("emails/cyclades_access.html", student=student,
-                login=ref[2], password=password, year=year), eyebrow="INTÉGRALE ACADEMY · EXAMENS",
-                accent_title="Votre espace candidat", preview_text="Retrouvez vos accès à votre espace candidat Cyclades.",
-                action_url="https://candidat.examens-concours.gouv.fr/cyccandidat/", action_label="Ouvrir mon espace Cyclades")
+            subject, html = cyclades_access_email(student, ref[2], password, year)
             try:
                 sent = bool(send_access_mail(recipient, subject, html))
             except Exception:

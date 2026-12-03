@@ -1,0 +1,13 @@
+.mail-library{max-width:1450px;margin:0 auto;padding:clamp(16px,3vw,40px);color:#172634}
+.mail-library header{margin-bottom:24px}.mail-library h1{margin:0 0 7px;font-size:clamp(30px,4vw,47px);letter-spacing:-.04em}.mail-library header p{margin:0;color:#526373}
+.mail-library-layout{display:grid;grid-template-columns:minmax(235px, .75fr) minmax(0,1.8fr);gap:22px;align-items:start}
+.mail-library-index,.mail-model-preview{min-width:0;background:#fff;border:1px solid #dce3e8;border-radius:16px;overflow:hidden}
+.mail-library-index{padding:18px}.mail-library label{display:block;color:#465768;font-size:13px;font-weight:650}
+.mail-library input[type=search],.mail-library select{display:block;width:100%;margin:5px 0 12px;border:1px solid #bac7d0;border-radius:8px;padding:9px 10px;background:#fff;color:#172634;font:inherit}
+.mail-model-group{border-top:1px solid #e1e6eb;padding:3px 0}.mail-model-group summary{cursor:pointer;padding:12px 0;font-weight:700}
+.mail-model-group summary span{float:right;color:#586e81;font-size:12px}.mail-model-group a{display:block;padding:9px 11px;margin:2px 0;border-radius:7px;color:#425466;text-decoration:none;line-height:1.35}
+.mail-model-group a:hover,.mail-model-group a:focus-visible{background:#f0f4f8}.mail-model-group a[aria-current]{background:#e5effa;color:#214f81;font-weight:700;box-shadow:inset 3px 0 #285e99}
+.mail-model-preview{scroll-margin:20px}.mail-preview-heading{padding:20px 24px}.mail-preview-heading p{margin:0 0 6px;color:#53687d;font-size:13px}.mail-preview-heading h2{margin:0;font-size:clamp(20px,2.4vw,28px);line-height:1.2}
+.mail-model-options{display:flex;align-items:flex-end;flex-wrap:wrap;gap:12px;padding:0 24px 18px}.mail-model-options select{margin-bottom:0}.mail-library [hidden]{display:none!important}
+.mail-model-preview iframe{display:block;width:100%;height:78vh;min-height:480px;border:0;border-top:1px solid #dae2e7;background:#e9edf0}
+@media(max-width:850px){.mail-library-layout{grid-template-columns:minmax(0,1fr)}.mail-library-index{max-height:40vh;overflow:auto}}

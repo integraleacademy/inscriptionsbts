@@ -152,6 +152,7 @@ def test_sender_signature_preview_and_actual_delivery_share_frozen_identity(camp
     from school_email import SENDERS
     c,h,sent=campus
     payload=message(sender_id=sender_id,layout=layout,accent_title='Notre rentrée, ensemble.')
+    payload['groups'] = ['trainers']
     payload['body']='Bonjour,\n\n<script>ne pas exécuter</script> & à bientôt.'
     response=c.post('/admin/messagerie/apercu',json=payload,headers=h)
     assert response.status_code==200,response.json
@@ -191,7 +192,7 @@ def test_old_message_preview_migration_preserves_original_sender(campus):
         conn.execute('CREATE TABLE school_messages(id TEXT PRIMARY KEY,channel TEXT NOT NULL,subject TEXT NOT NULL,body TEXT NOT NULL,html TEXT NOT NULL,created_at REAL NOT NULL,started_at REAL,owner TEXT NOT NULL)')
         conn.execute('INSERT INTO school_messages VALUES(?,?,?,?,?,?,?,?)',('legacy','email','Objet','Texte','<p>Ancien aperçu</p>',time.time(),None,h['X-CSRF-Token']))
         conn.commit();schema(conn);schema(conn)
-        conn.execute("INSERT INTO school_message_recipients(message_id,recipient,name,kind,updated_at) VALUES('legacy','example@example.test','EXEMPLE Alex','Étudiant',?)",(time.time(),))
+        conn.execute("INSERT INTO school_message_recipients(message_id,recipient,name,kind,updated_at) VALUES('legacy','example@example.test','EXEMPLE Alex','Entreprise',?)",(time.time(),))
     preview=c.get('/admin/messagerie/legacy').json
     assert preview['sender']=={} and preview['html']=='<p>Ancien aperçu</p>'
     assert c.post('/admin/messagerie/legacy/envoyer',json={'confirm':True},headers=h).json['ok']

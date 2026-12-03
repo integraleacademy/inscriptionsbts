@@ -1,13 +1,15 @@
-{% macro email_options(prefix, senders, layouts, accent, selected_sender=none, selected_layout=none) %}
+{% macro email_options(prefix, senders, layouts, accent, selected_sender=none, selected_layout=none, bts=false, bts_profile=none) %}
 <div id="{{ prefix }}-email-options" class="shared-email-options">
   <fieldset class="message-senders"><legend>De la part de</legend><div class="message-sender-options">
-    {% for sender in senders %}<label class="message-sender-card">
+    {% for sender in senders if not bts or sender.id == "aurelie" %}<label class="message-sender-card">
       <input type="radio" name="sender_id" value="{{ sender.id }}" data-email="{{ sender.email }}" {% if sender.id == selected_sender or (not selected_sender and loop.first) %}checked{% endif %}>
       <img src="{{ url_for('static',filename=sender.avatar) }}" width="48" height="48" alt="">
-      <span><strong>{{ sender.name }}</strong><small>{{ sender.role }}</small></span>
+      <span {% if bts_profile and sender.id == 'aurelie' %}data-regular-identity {% if bts %}hidden{% endif %}{% endif %}><strong>{{ sender.name }}</strong><small>{{ sender.role }}</small></span>
+      {% if bts_profile and sender.id == 'aurelie' %}<span data-bts-identity {% if not bts %}hidden{% endif %}><strong>{{ bts_profile.name }}</strong><small>{{ bts_profile.role }}</small></span>{% endif %}
     </label>{% endfor %}
   </div><p id="{{ prefix }}-sender-address" class="campus-muted" aria-live="polite"></p></fieldset>
-  <fieldset class="message-layouts"><legend>Présentation de l’e-mail</legend><div>
+  <p data-bts-design {% if not bts %}hidden{% endif %}>Présentation des formulaires BTS</p>
+  <fieldset class="message-layouts" {% if bts %}hidden{% endif %}><legend>Présentation de l’e-mail</legend><div>
     {% for key,label in layouts.items() %}<label class="message-layout-choice"><input type="radio" name="layout" value="{{ key }}" {% if key == selected_layout or (not selected_layout and loop.first) %}checked{% endif %}><span class="message-layout-swatch {{ key }}" aria-hidden="true"><i></i><i></i><i></i></span><span>{{ label }}</span></label>{% endfor %}
   </div></fieldset>
   <label class="message-accent-field">Phrase en italique<input name="accent_title" value="{{ accent }}" maxlength="120" placeholder="Une phrase qui accompagne votre titre"><small>Affichée sous le titre. Vous pouvez la modifier ou l’effacer.</small></label>

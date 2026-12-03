@@ -6,7 +6,7 @@ from bs4 import BeautifulSoup
 
 from test_campus_workspace import campus, client, application
 from planning import PlanningError
-from school_email import SENDERS
+from school_email import BTS_ADVISER
 import subject_references
 
 
@@ -40,7 +40,7 @@ def test_individual_draft_uses_only_minimal_server_context_and_never_sends(ai):
     assert len(calls) == 1 and not deliveries
     context = json.loads(calls[0]['input'])
     assert context['contexte'] == {'type': 'individuel', 'etudiant': {'prenom': 'Camille', 'bts': 'MCO', 'mode': 'presentiel'}}
-    assert context['expediteur']['nom'] == SENDERS['aurelie']['name']
+    assert context['expediteur']['nom'] == BTS_ADVISER['name']
     assert 'example.test' not in calls[0]['input'] and '2000-01-01' not in calls[0]['input']
     assert calls[0]['store'] is False and 'tools' not in calls[0]
     assert calls[0]['text']['format']['strict'] is True
@@ -141,15 +141,16 @@ def test_same_email_in_both_composers_and_preview_bound_delivery(ai, layout, sen
     assert not deliveries
     assert c.post('/admin/candidat/onsite/message', json={**data, 'preview_token': personal['preview_token']}, headers=individual_headers).status_code == 200
     assert deliveries[0][1][2] == personal['html']
-    assert deliveries[0][2]['sender_email'] == SENDERS[sender]['email']
-    assert deliveries[0][2]['reply_to'] == SENDERS[sender]['email']
+    assert deliveries[0][2]['sender_email'] == BTS_ADVISER['email']
+    assert deliveries[0][2]['reply_to'] == BTS_ADVISER['email']
 
 
 def test_both_pages_offer_shared_choices_and_assistant(ai):
     c, _, _, _, _ = ai
     for path in ['/admin/candidat/onsite', '/admin/messagerie']:
         page = BeautifulSoup(c.get(path).text, 'html.parser')
-        assert [x['value'] for x in page.select('[name=sender_id]')] == ['clement', 'aurelie']
+        expected = ['aurelie'] if '/candidat/' in path else ['clement', 'aurelie']
+        assert [x['value'] for x in page.select('[name=sender_id]')] == expected
         assert [x['value'] for x in page.select('[name=layout]')] == ['crm', 'letter']
         assert len(page.select('[data-email-assistant]')) == 1
         assert len(page.select('script[src*="js/message-assistant.js"]')) == 1

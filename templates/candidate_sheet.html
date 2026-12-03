@@ -4,7 +4,7 @@
 {% from '_message_tools.html' import email_options, assistant, action_button %}
 {% macro field(label,name,type='text') %}<label class="sheet-field"><span>{{ label }}</span><input name="{{ name }}" type="{{ type }}" value="{{ last_name(row.get(name)) if name in ['nom','resp_nom'] else first_name(row.get(name)) if name in ['prenom','resp_prenom'] else row.get(name) or '' }}"></label>{% endmacro %}
 {% block body_class %}admin-page candidate-sheet-page{% endblock %}
-{% block page_styles %}{% if row.bts in bts_codes %}<link rel="stylesheet" href="{{ url_for('static', filename='css/cyclades.css') }}?v=6">{% endif %}{% if row.bts == 'PARCOURS-SECURITE' %}<link rel="stylesheet" href="{{ url_for('static', filename='css/candidate-cnaps.css') }}?v=1">{% endif %}<link rel="stylesheet" href="{{ url_for('static', filename='css/london-mobility.css') }}?v=5"><link rel="stylesheet" href="{{ url_for('static', filename='css/wedof-contracts.css') }}?v=3"><link rel="stylesheet" href="{{ url_for('static', filename='css/school-messaging.css') }}?v=4"><link rel="stylesheet" href="{{ url_for('static', filename='css/message-assistant.css') }}?v=1">{% endblock %}
+{% block page_styles %}{% if row.bts in bts_codes %}<link rel="stylesheet" href="{{ url_for('static', filename='css/cyclades.css') }}?v=6">{% endif %}{% if row.bts == 'PARCOURS-SECURITE' %}<link rel="stylesheet" href="{{ url_for('static', filename='css/candidate-cnaps.css') }}?v=1">{% endif %}<link rel="stylesheet" href="{{ url_for('static', filename='css/london-mobility.css') }}?v=5"><link rel="stylesheet" href="{{ url_for('static', filename='css/wedof-contracts.css') }}?v=3"><link rel="stylesheet" href="{{ url_for('static', filename='css/school-messaging.css') }}?v=6"><link rel="stylesheet" href="{{ url_for('static', filename='css/message-assistant.css') }}?v=1">{% endblock %}
 {% block content %}<script src="{{ url_for('static', filename='js/london-mobility.js') }}?v=5" defer></script>
 {% if row.bts == 'PARCOURS-SECURITE' %}<script src="{{ url_for('static', filename='js/candidate-cnaps.js') }}?v=2" defer></script>{% endif %}
 {% set current_status = namespace(label='Dossier en cours') %}
@@ -100,10 +100,10 @@
 <dialog class="student-composer" id="student-composer" aria-labelledby="student-composer-title">
   <header class="student-composer-head"><span class="composer-heading-icon">{{ icon('mail') }}</span><div><p>MESSAGERIE · FICHE ÉTUDIANT</p><h2 id="student-composer-title">Écrire un e-mail</h2><small>{{ person_name(row.nom,row.prenom) }}</small></div><button type="button" class="composer-close" data-close-composer aria-label="Fermer le message">×</button></header>
   <div class="student-composer-layout">
-    <form id="student-message-form" class="student-composer-fields">
+    <form id="student-message-form" data-access-subject="{{ student_access_subject }}" data-access-body="{{ student_access_body(row.email or '') }}" class="student-composer-fields">
       <div class="composer-channel-switch" role="group" aria-label="Canal du message"><button type="button" data-composer-channel="email" aria-pressed="true">{{ icon('mail') }} E-mail</button><button type="button" data-composer-channel="sms" aria-pressed="false">{{ icon('chat') }} SMS</button></div>
       <label class="composer-field"><span>Destinataire</span><input id="student-message-recipient" type="text" readonly aria-readonly="true"><small>Les coordonnées enregistrées sur sa fiche.</small></label>
-      {{ email_options('student-message', message_senders, message_layouts, message_default_accent) }}
+      {{ email_options('student-message', message_senders, message_layouts, message_default_accent, bts=is_bts_program(row.bts), bts_profile=bts_adviser) }}
       {{ assistant('student-message') }}
       <label class="composer-field" id="student-message-subject-field"><span>Objet de l’e-mail</span><input id="student-message-subject" name="subject" maxlength="200" required placeholder="L’objet de votre message"></label>
       <label class="composer-field composer-body-field"><span>Votre message <small id="student-message-count"></small></span><textarea id="student-message-body" name="body" rows="9" required placeholder="Bonjour…"></textarea></label>

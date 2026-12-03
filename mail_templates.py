@@ -3,13 +3,14 @@
 # =====================================================
 
 from person_names import first_name, last_name
-import os
+from html import escape
 from campaign import ADMISSION_YEAR, candidate_year
 import unicodedata
-from flask import render_template_string
-from branded_email import style_email_content
+from branded_email import render_branded_email
+from school_email import render_bts_email
+from training_programs import BTS_LABELS as PROGRAM_LABELS, SECURITY, is_professional_title
+from utils import BTS_LABELS
 
-BASE_TEMPLATE_PATH = os.path.join("templates", "email_base.html")
 
 
 def _normalize_mode_text(value: str) -> str:
@@ -19,36 +20,25 @@ def _normalize_mode_text(value: str) -> str:
         if unicodedata.category(c) != "Mn"
     )
 
-def mail_html(template_name, **kwargs):
-    """Retourne le HTML complet d’un mail avec logo et design unifié."""
-
-    from formation_messages import NOTICES, notice
-    from training_programs import SECURITY, is_professional_title
-    program = kwargs.get('program_code')
-    if (program == SECURITY or is_professional_title(program)) and template_name in NOTICES:
-        return notice(template_name, program, first_name(kwargs.get('prenom')), kwargs.get('lien_espace'), kwargs.get('lien_confirmation'))
-
+def admission_templates(*, archived_receipt=False, **kwargs):
+    """The source for both BTS deliveries and the administration catalogue."""
     rentree = kwargs.get("rentree_annee") or (candidate_year(kwargs) if kwargs.get("numero_dossier") else ADMISSION_YEAR)
     # === Variables de base ===
-    prenom = first_name(kwargs.get("prenom"))
-    lien_espace = kwargs.get("lien_espace", "#") or "#"
-    lien_confirmation = kwargs.get("lien_confirmation", "#") or "#"
+    prenom = escape(first_name(kwargs.get("prenom")))
+    lien_espace = escape(kwargs.get("lien_espace", "#") or "#")
+    lien_confirmation = escape(kwargs.get("lien_confirmation", "#") or "#")
 
     # --- Mapping BTS (AUTO) ---
     bts_raw = (kwargs.get("bts_label", "") or "").strip().upper()
-    try:
-        from app import BTS_LABELS   # import local éviter boucle import
-        bts_label = BTS_LABELS.get(bts_raw, bts_raw)
-    except:
-        bts_label = bts_raw
+    bts_label = escape(BTS_LABELS.get(bts_raw, bts_raw))
 
     # 🔹 Variables pour le récap
-    numero_dossier   = kwargs.get("numero_dossier", "") or ""
-    form_nom         = last_name(kwargs.get("form_nom"))
-    form_prenom      = first_name(kwargs.get("form_prenom"))
-    form_email       = kwargs.get("form_email", "") or ""
-    form_tel         = kwargs.get("form_tel", "") or ""
-    form_mode_label_raw = kwargs.get("form_mode_label", "") or ""
+    numero_dossier   = escape(kwargs.get("numero_dossier", "") or "")
+    form_nom         = escape(last_name(kwargs.get("form_nom")))
+    form_prenom      = escape(first_name(kwargs.get("form_prenom")))
+    form_email       = escape(kwargs.get("form_email", "") or "")
+    form_tel         = escape(kwargs.get("form_tel", "") or "")
+    form_mode_label_raw = escape(kwargs.get("form_mode_label", "") or "")
     mode = _normalize_mode_text(form_mode_label_raw)
 
     if "pres" in mode:
@@ -60,10 +50,6 @@ def mail_html(template_name, **kwargs):
 
 
 
-
-    # === Logo dynamique (utilise BASE_URL si définie sur Render) ===
-    BASE_URL = os.getenv("BASE_URL", "https://inscriptionsbts.onrender.com").rstrip("/")
-    logo_url = f"{BASE_URL}/static/logo-integrale.png"
 
     # === Contenu des modèles ===
     templates = {
@@ -219,10 +205,7 @@ def mail_html(template_name, **kwargs):
 </div>
 
 
-<p style="margin-top:30px;">
-    À très bientôt,<br>
-    <strong>L’équipe Intégrale Academy</strong>
-</p>
+
     """
 },
 
@@ -242,7 +225,6 @@ def mail_html(template_name, **kwargs):
         <br><br>
         Après avoir étudié votre dossier, j'ai le plaisir de vous informer que <strong>notre commission a décidé de donner un AVIS FAVORABLE ✅</strong> à votre demande d'admission au sein de notre école Intégrale Academy. <br> 
         Il ne vous reste plus qu'à confirmer votre inscription pour intégrer notre école.<br> 
-        A bientôt, Clément VAILLANT - Directeur Intégrale Academy
         </p>
 
         <!-- 🔔 MISE AU POINT IMPORTANTE -->
@@ -393,8 +375,7 @@ def mail_html(template_name, **kwargs):
 </div>
 
 <p style="margin-top:30px;">
-    À très bientôt,<br>
-    <strong>L’équipe Intégrale Academy</strong>
+    À très bientôt,
 </p>
     """
 }, 
@@ -555,8 +536,7 @@ def mail_html(template_name, **kwargs):
 </div>
 
 <p style="margin-top:30px;">
-    À très bientôt,<br>
-    <strong>L’équipe Intégrale Academy</strong>
+    À très bientôt,
 </p>
     """
 },
@@ -622,8 +602,7 @@ def mail_html(template_name, **kwargs):
         </div>
 
         <p style="margin-top:25px;">
-            Merci,<br>
-            <strong>L’équipe Intégrale Academy</strong>
+            Merci,
         </p>
 
     """
@@ -653,8 +632,7 @@ def mail_html(template_name, **kwargs):
         </div>
 
         <p style="margin-top:25px;">
-            À bientôt 👋,<br>
-            <strong>L’équipe Intégrale Academy</strong>
+            À bientôt 👋,
         </p>
 
     """
@@ -699,8 +677,7 @@ def mail_html(template_name, **kwargs):
         </div>
 
         <p style="margin-top:25px;">
-            À très bientôt,<br>
-            <strong>L’équipe Intégrale Academy</strong>
+            À très bientôt,
         </p>
     """
 },
@@ -766,7 +743,7 @@ def mail_html(template_name, **kwargs):
                   Contactez-nous au <strong>04 22 47 07 68</strong>.
                 </p>
 
-                <p style="margin-top:24px;">À très bientôt,<br><b>L’équipe Intégrale Academy</b></p>
+                <p style="margin-top:24px;">À très bientôt,</p>
             """
         },
         "parcoursup_import_rectificatif_presentiel": {
@@ -835,7 +812,7 @@ def mail_html(template_name, **kwargs):
                   Contactez-nous au <strong>04 22 47 07 68</strong>.
                 </p>
 
-                <p style="margin-top:24px;">À très bientôt,<br><b>L’équipe Intégrale Academy</b></p>
+                <p style="margin-top:24px;">À très bientôt,</p>
             """
         },
         "parcoursup_relance": {
@@ -849,7 +826,7 @@ def mail_html(template_name, **kwargs):
                     👉 Finaliser ma pré-inscription
                   </a>
                 </p>
-                <p>Bien cordialement,<br><b>L’équipe Intégrale Academy</b></p>
+                <p>Bien cordialement,</p>
             """
         },
 
@@ -1017,8 +994,7 @@ def mail_html(template_name, **kwargs):
 </div>
 
 <p style="margin-top:30px;">
-    À très bientôt,<br>
-    <strong>L’équipe Intégrale Academy</strong>
+    À très bientôt,
 </p>
     """
 }, 
@@ -1032,7 +1008,7 @@ def mail_html(template_name, **kwargs):
                     <a href="{lien_espace}" class="btn">🔁 Reconfirmer mon inscription</a>
                 </p>
                 <p>Sans validation rapide, votre dossier pourrait être suspendu.</p>
-                <p>À très bientôt,<br><b>L’équipe Intégrale Academy</b></p>
+                <p>À très bientôt,</p>
             """
         },
         "relance_docs_non_conformes": {
@@ -1044,7 +1020,7 @@ def mail_html(template_name, **kwargs):
                 <p style="text-align:center;margin:25px 0;">
                     <a href="{lien_espace}" class="btn">📎 Envoyer mes nouvelles pièces</a>
                 </p>
-                <p>Notre équipe reste disponible si besoin d’aide.<br><b>Intégrale Academy</b></p>
+                <p>Notre équipe reste disponible si besoin d’aide.</p>
             """
         },
 
@@ -1064,7 +1040,7 @@ def mail_html(template_name, **kwargs):
                 </p>
 
                 <p style="font-size:16px;font-weight:600;color:#000;">
-                    📅 <strong>{kwargs.get("aps_session", "")}</strong>
+                    📅 <strong>{escape(kwargs.get("aps_session") or "")}</strong>
                 </p>
 
                 <p>
@@ -1120,10 +1096,7 @@ def mail_html(template_name, **kwargs):
                 </div>
 
                 <p>
-                    Je reste à votre disposition si vous avez la moindre question.<br>
-                    <br>
-                    <strong>Clément VAILLANT</strong><br>
-                    Directeur – Intégrale Academy
+                    Je reste à votre disposition si vous avez la moindre question.
                 </p>
             """
         },
@@ -1159,33 +1132,33 @@ def mail_html(template_name, **kwargs):
             <p>Notre équipe vous contactera pour confirmer le calendrier, les conditions
             d’admission et de financement ainsi que les démarches à effectuer avant la formation.</p>
             <p>Vous pouvez répondre à ce message pour faire le point sur votre situation.</p>
-            <p>À très bientôt,<br><strong>L’équipe Intégrale Academy</strong></p>
+            <p>À très bientôt,</p>
         """
 
-    # === Sécurité : vérifie que le modèle existe ===
-    tpl = templates.get(template_name)
+    receipt_closing = 'À très bientôt,'
+    if archived_receipt:
+        receipt_closing += '<br><strong>L’équipe Intégrale Academy</strong>'
+    templates['accuse_reception']['content'] += '<p style="margin-top:30px;">' + receipt_closing + '</p>'
+    for template in templates.values():
+        template['content'] = template['content'].replace('{rentree}', str(rentree))
+    return templates
+
+
+def mail_html(template_name, *, details_html='', archived_receipt=False, **kwargs):
+    from formation_messages import NOTICES, notice
+    program = kwargs.get('program_code')
+    if (program == SECURITY or is_professional_title(program)) and template_name in NOTICES:
+        return notice(template_name, program, first_name(kwargs.get('prenom')), kwargs.get('lien_espace'),
+                      kwargs.get('lien_confirmation'), details_html=details_html)
+    tpl = admission_templates(archived_receipt=archived_receipt, **kwargs).get(template_name)
     if not tpl:
-        return f"<p>Modèle inconnu : {template_name}</p>"
-
-    tpl = dict(tpl)
-    tpl["content"] = tpl["content"].replace("{rentree}", str(rentree))
-
-    # === Lecture du modèle de base ===
-    try:
-        with open(BASE_TEMPLATE_PATH, encoding="utf-8") as f:
-            base_html = f.read()
-    except FileNotFoundError:
-        return tpl["content"]
-
-    # === Rendu final complet ===
-    return render_template_string(
-        base_html,
-        email_title=tpl["title"],
-        email_content=style_email_content(tpl["content"]),
-        logo_url=logo_url
-    )
-# 👈 ICI on ferme correctement mail_html()
-
+        return f'<p>Modèle inconnu : {escape(template_name)}</p>'
+    content = tpl['content'] + details_html
+    if archived_receipt or template_name == 'pole_alternance':
+        return render_branded_email(tpl['title'], content)
+    section = 'BTS · Parcoursup' if template_name.startswith('parcoursup') else 'BTS · Admissions'
+    course = PROGRAM_LABELS.get(program or kwargs.get('bts_label'), kwargs.get('bts_label') or '')
+    return render_bts_email(tpl['title'], content, eyebrow=section, accent_title=course)
 
 
 # ==========================================================
@@ -1194,6 +1167,7 @@ def mail_html(template_name, **kwargs):
 def get_mail_context(row, lien_espace="#"):
     return {
         "rentree_annee": candidate_year(row),
+        "program_code": row.get("bts"),
         "prenom": row.get("prenom", ""),
         "bts_label": row.get("bts", ""),
         "lien_espace": lien_espace,

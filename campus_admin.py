@@ -94,6 +94,7 @@ def sheet_context(conn, cid):
 FUNCTIONS = [
     ('Candidatures', '/admin', 'Dossiers, admissions, documents'),
     ('Inscriptions', '/admin/inscriptions', 'Étudiants inscrits, contrat, affectation à une promotion'),
+    ('Modèles de mails', '/admin/modeles-de-mails', 'Aperçus des e-mails de candidature, Parcoursup et scolarité'),
     ('Messagerie', '/admin/messagerie', 'Envoyer des mails et SMS aux étudiants, formateurs, entreprises'),
     ('Promotions', '/admin/promotions', 'Classes, groupes et années'),
     ('Plannings', '/admin/planning', 'Cours, Zoom, salles, calendrier'),
