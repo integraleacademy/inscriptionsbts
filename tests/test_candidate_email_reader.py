@@ -93,6 +93,24 @@ def test_lookup_uses_separate_filters_and_matches_historical_delivery(monkeypatc
         assert detail.args[0].endswith('/matching')
 
 
+def test_archive_keeps_academy_images_when_provider_rewrites_addresses(client):
+    with application.app.test_request_context():
+        receipt = application.mail_html('accuse_reception', prenom='Camille')
+    original = BeautifulSoup(receipt, 'html.parser')
+    expected = original.select_one('img.email-logo')
+    expected['src'] = 'https://images.example.test/cached-logo'
+    expected_style = expected['style']
+    original.body.append(original.new_tag('img', src='https://images.example.test/pixel'))
+    for remove_logo in (False, True):
+        if remove_logo:
+            expected.decompose()
+        copy = BeautifulSoup(email_archive.preview_html(str(original)), 'html.parser')
+        logos = copy.select('img')
+        assert len(logos) == 1 and logos[0]['src'] == '/static/academy-official-logo.png'
+        assert logos[0]['style'] == expected_style and logos[0].parent.h1.text == 'Accusé de réception de votre candidature'
+        assert not copy.select('img[src*="images.example.test"]')
+
+
 def test_legacy_receipt_reconstruction_requires_matching_archived_text(client, monkeypatch):
     auth(client)
     seed(2027, 'camille', 'preinscription')
