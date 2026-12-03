@@ -8,7 +8,8 @@ from urllib.parse import quote, urlsplit
 import requests
 from lxml import etree, html
 
-from branded_email import DEFAULT_BASE, email_plain_text
+from branded_email import DEFAULT_BASE, _environment, email_plain_text
+from school_email import SENDERS
 
 
 URL = re.compile(r'https?://[^\s<>)]+', re.I)
@@ -19,6 +20,13 @@ PRESENTATION_TAGS = set('html head title style body table caption colgroup col t
 PRESENTATION_ATTRS = set('lang dir class style align valign colspan rowspan cellpadding cellspacing '
                          'width height border bgcolor color face size role alt'.split())
 STATIC_IMAGE = re.compile(r'/static/(?:[\w-]+/)*[\w.-]+\.(?:png|jpe?g|gif|webp)', re.I)
+
+LOGO_PATH = '/static/academy-official-logo.png'
+MAIL_IMAGES = {
+    'Intégrale Academy': LOGO_PATH,
+    'Aurélie': '/static/' + SENDERS['aurelie']['avatar'],
+    **{'Memoji de ' + sender['name']: '/static/' + sender['avatar'] for sender in SENDERS.values()},
+}
 
 
 def archived_body(markup):
@@ -48,7 +56,9 @@ def preview_html(markup, notice=None):
             node.drop_tree()
             continue
         if node.tag == 'img':
-            src = _image_src(node.get('src', ''), hosts)
+            src = _image_src(node.get('src', ''), hosts) or MAIL_IMAGES.get(node.get('alt'))
+            if not src and 'mail-hero' in node.get('class', '').split():
+                src = '/static/emails/security-journey.jpg'
             if not src:
                 node.drop_tree()
                 continue
@@ -65,6 +75,13 @@ def preview_html(markup, notice=None):
             continue
         if re.search(r'url\s*\(|https?://', node.get('style', ''), re.I):
             del node.attrib['style']
+    # Older cached copies lost the logo when Brevo rewrote its image address.
+    # This particular header always has the same logo as the original mail template.
+    for header in doc.xpath("//td[h1[@class='email-heading'] and p[@class='email-accent'] and not(img)]"):
+        shell = _environment.get_template('email_base.html').render(official_logo_url=LOGO_PATH)
+        logo = html.document_fromstring(shell).find(".//img[@class='email-logo']")
+        if logo is not None:
+            header.insert(0, logo)
     # Dropping an element can move its tail to a node already visited above.
     for node in doc.iter():
         if node.tag != 'style' and node.text:
