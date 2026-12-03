@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import sqlite3
 
-from flask import Flask, abort, session, url_for
+from flask import Flask, abort, g, session, url_for
 import pytest
 
 
@@ -28,15 +28,18 @@ def home(tmp_path):
         calls.append((role, identity))
         return dict(role=role, courses=[dict(title='Cours réservé au bon étudiant')])
     source = ast.parse((Path(__file__).resolve().parents[1] / 'app.py').read_text())
-    route = next(node for node in source.body if isinstance(node, ast.FunctionDef) and node.name == 'espace_candidat')
-    namespace = dict(app=app, db=db, abort=abort, url_for=url_for, closing=closing,
+    routes = [node for node in source.body if isinstance(node, ast.FunctionDef)
+              and node.name in {'espace_candidat', 'render_candidate_portal'}]
+    namespace = dict(app=app, db=db, abort=abort, g=g, url_for=url_for, closing=closing,
+                     ENROLLED=('confirmee', 'reconfirmee'), BTS_ADVISER={}, program_name=str,
+                     capture_planning_revision=lambda *_: None,
                      BTS_LABELS={'MOS': 'Management opérationnel de la sécurité'},
                      parse_list=lambda value: [],
                      get_authenticated_student=lambda *_args, **_kwargs: session.get('test_student'),
                      get_portal_today=today,
                      student_home_summary=lambda conn, identity: {},
                      render_template=lambda _name, **context: json.dumps(context['portal_today']))
-    exec(compile(ast.Module(body=[route], type_ignores=[]), '<real-student-home-route>', 'exec'), namespace)
+    exec(compile(ast.Module(body=routes, type_ignores=[]), '<real-student-home-route>', 'exec'), namespace)
     return app.test_client(), calls
 
 

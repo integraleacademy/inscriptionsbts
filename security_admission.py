@@ -5,17 +5,10 @@ from pathlib import Path
 from urllib.parse import urlencode
 
 from branded_email import _environment, academy_logo_url
-from school_email import SENDERS
+from school_email import BTS_ADVISER
 
 
-# Professional contacts published in the security application receipt and guide.
-ADVISER = {
-    **SENDERS['aurelie'],
-    'name': 'Aurélie BAYARD-CHAUSSEZ',
-    'role': 'Chargée des relations clients',
-    'mobile': '07 69 39 04 57',
-    'mobile_link': '+33769390457',
-}
+ADVISER = {**BTS_ADVISER, 'role': 'Chargée des relations clients'}
 BROCHURE_PATH = Path(__file__).parent / 'assets' / 'brochures' / 'parcours-securite-alternance.pdf'
 BROCHURE_NAME = 'Brochure_Parcours_securite_en_alternance.pdf'
 
