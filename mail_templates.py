@@ -51,6 +51,16 @@ def admission_templates(*, archived_receipt=False, **kwargs):
 
 
 
+    if archived_receipt:
+        commission_info = """Notre commission d'admission se réunit toutes les semaines et traite les dossiers par ordre d'arrivée.
+        Vous recevrez donc une réponse (<strong>avis Favorable</strong> ou <strong>avis Défavorable</strong>) dans un délai maximum de
+        <strong>10 à 15 jours</strong>. La réponse sera envoyée par <strong>mail</strong> et par <strong>SMS</strong>."""
+    else:
+        commission_info = (
+            "Notre commission d’admission se réunit un mercredi sur deux. "
+            "La date de passage de votre dossier est indiquée dans votre espace candidat."
+        )
+
     # === Contenu des modèles ===
     templates = {
  "accuse_reception": {
@@ -67,9 +77,7 @@ def admission_templates(*, archived_receipt=False, **kwargs):
         </p>
 
         <p>
-        Notre commission d'admission se réunit toutes les semaines et traite les dossiers par ordre d'arrivée.
-        Vous recevrez donc une réponse (<strong>avis Favorable</strong> ou <strong>avis Défavorable</strong>) dans un délai maximum de
-        <strong>10 à 15 jours</strong>. La réponse sera envoyée par <strong>mail</strong> et par <strong>SMS</strong>.
+        {commission_info}
         </p>
 
         <!-- 🧾 RÉCAP DU DOSSIER -->
@@ -716,7 +724,7 @@ def admission_templates(*, archived_receipt=False, **kwargs):
                   </p>
                   <ul style="margin:8px 0 0 18px;padding:0;line-height:1.7;font-size:14px;">
                     <li>Vous complétez votre dossier de pré-inscription.</li>
-                    <li>Notre commission étudie votre dossier (environ 10 jours).</li>
+                    <li>Notre commission d’admission analyse les dossiers un mercredi sur deux.</li>
                     <li>Vous recevez une réponse par email et SMS.</li>
                     <li>En cas d’avis favorable, vous devrez confirmer votre inscription.</li>
                   </ul>
@@ -785,7 +793,7 @@ def admission_templates(*, archived_receipt=False, **kwargs):
                   </p>
                   <ul style="margin:8px 0 0 18px;padding:0;line-height:1.7;font-size:14px;">
                     <li>Vous complétez votre dossier de pré-inscription.</li>
-                    <li>Notre commission étudie votre dossier (environ 10 jours).</li>
+                    <li>Notre commission d’admission analyse les dossiers un mercredi sur deux.</li>
                     <li>Vous recevez une réponse par email et SMS.</li>
                     <li>En cas d’avis favorable, vous devrez confirmer votre inscription.</li>
                   </ul>

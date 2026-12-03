@@ -17,6 +17,7 @@ from branded_email import brand_existing_email, brevo_alert_html
 from mail_catalogue import register_mail_catalogue
 from school_email import BTS_ADVISER
 from admission_journey import admission_journey
+from admission_commissions import register_commissions
 from candidate_email_history import email_preview, history as candidate_email_history
 from email_archive import archived_body, preview_html
 from candidate_csv_import import register_candidate_import
@@ -762,7 +763,7 @@ def ensure_schema():
         "projet_qualites", "projet_motivation", "projet_recherche", "projet_travail",
         "verif_docs", "nouveau_doc", "replace_token", "replace_token_exp", "replace_meta",
         "label_ypareo", "label_carte_etudiante",
-        "date_validee", "date_confirmee", "date_reconfirmee", "slug_public",
+        "date_validee", "date_confirmee", "date_reconfirmee", "slug_public", "review_started_at",
         "ypareo_id", "ypareo_statut", "ypareo_erreur", "ypareo_cursus_id",
         "ypareo_cursus_statut", "ypareo_cursus_erreur",
         "ypareo_id_personne", "ypareo_id_cursus", "ypareo_id_dossier",
@@ -778,6 +779,11 @@ def ensure_schema():
 
     if "email_html" not in {r[1] for r in cur.execute("PRAGMA table_info(logs)")}:
         cur.execute("ALTER TABLE logs ADD COLUMN email_html TEXT")
+    # Returning a dossier to analysis starts a new commission cycle, in the same write transaction.
+    cur.execute("""CREATE TRIGGER IF NOT EXISTS candidate_review_reopened
+        AFTER UPDATE OF statut ON candidats
+        WHEN NEW.statut='preinscription' AND OLD.statut IS NOT NEW.statut
+        BEGIN UPDATE candidats SET review_started_at=CURRENT_TIMESTAMP WHERE id=NEW.id; END""")
     conn.commit()
     conn.close()
 
@@ -840,7 +846,9 @@ def ensure_logs_cid_column():
     if "cid" not in cols:
         print("🧩 Ajout automatique de la colonne 'cid' dans logs…")
         cur.execute("ALTER TABLE logs ADD COLUMN cid TEXT")
-        conn.commit()
+    cur.execute("CREATE INDEX IF NOT EXISTS logs_by_candidate_type ON logs(candidat_id,type)")
+    cur.execute("CREATE INDEX IF NOT EXISTS logs_by_legacy_candidate_type ON logs(cid,type)")
+    conn.commit()
     conn.close()
 
 with app.app_context():
@@ -1457,7 +1465,7 @@ def submit():
             values.append(cand_id)
         elif c == "numero_dossier":
             values.append(numero)
-        elif c in ("created_at", "updated_at"):
+        elif c in ("created_at", "updated_at", "review_started_at"):
             values.append(now)
         elif "fichiers" in c:
             values.append(documents.get(c, "[]"))
@@ -1475,7 +1483,8 @@ def submit():
             values.append(token_confirm)
         elif c == "token_confirm_exp":
             values.append(token_confirm_exp)
-        elif c in ("token_reconfirm", "token_reconfirm_exp", "commentaires"):
+        elif c in ("token_reconfirm", "token_reconfirm_exp", "commentaires",
+                   "date_validee", "date_confirmee", "date_reconfirmee"):
             values.append("")
         elif c == "slug_public":
             values.append("")
@@ -3033,8 +3042,8 @@ def render_candidate_portal(conn, row, slug=None, admissions_preview=False):
     journey = admission_journey(conn, row)
 
     explications = {
-        "preinscription": "Nous avons reçu ta candidature. L’équipe des admissions étudie ton dossier.",
-        "validee": "Ta candidature est validée. Confirme maintenant ton inscription depuis le lien reçu par e-mail et SMS.",
+        "preinscription": "Nous avons reçu ta candidature. L’équipe des admissions analyse ton dossier.",
+        "validee": "Ta candidature est validée. Dès que tu reçois le lien de l’équipe des admissions, tu peux confirmer ton inscription.",
         "confirmee": "Ton inscription est confirmée. Ton espace étudiant est ouvert.",
         "rentree": "Bienvenue à Intégrale Academy. Retrouve tes cours et ton planning dans ton espace étudiant.",
         "reconf_en_cours": "Confirme que tu souhaites toujours nous rejoindre depuis le lien reçu par e-mail.",
@@ -3710,6 +3719,7 @@ def ensure_campaign_schema():
 
 ensure_campaign_schema()
 snapshot_legacy_links(db)
+register_commissions(app, db)
 
 from gestionstagiaires_api import register_gestionstagiaires_api
 register_gestionstagiaires_api(app, db, UPLOAD_DIR)
@@ -3722,6 +3732,7 @@ if __name__ == "__main__":
     # Render starts this file with Werkzeug's reloader. Start in the serving
     # child as soon as it boots, so reminders do not depend on website visits.
     if os.environ.get('WERKZEUG_RUN_MAIN') == 'true':
+        app.extensions['admission_commission_start']()
         app.extensions['teaching_start_reminders']()
         app.extensions['akto_start']()
         app.extensions['opco_start']()

@@ -11,6 +11,12 @@ from mail_templates import mail_html
 from school_email import BTS_MARKER, BTS_ADVISER
 
 
+def test_current_receipt_announces_commissions_every_other_wednesday():
+    assert 'un mercredi sur deux' in mail_html('accuse_reception', program_code='MCO')
+    archived = mail_html('accuse_reception', program_code='MCO', archived_receipt=True)
+    assert 'toutes les semaines' in archived
+
+
 def test_catalogue_protected_and_every_model_has_its_real_preview(client, monkeypatch):
     path = '/admin/modeles-de-mails'
     assert client.get(path).status_code == 403

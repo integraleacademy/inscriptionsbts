@@ -186,12 +186,15 @@ def test_cohort_migration_idempotent_and_isolated_admin(client):
 
 def test_complete_submission_saves_cohort_permit_and_both_identity_sides(client,monkeypatch):
     monkeypatch.setattr(application,'campaign_is_open',lambda:True)
-    response=client.post('/submit',data=payload(),headers={'Accept':'application/json'})
+    fields = payload()
+    fields.update(review_started_at='2001-01-01', date_validee='2001-01-02')
+    response=client.post('/submit',data=fields,headers={'Accept':'application/json'})
     assert response.status_code==200, response.text
     assert response.json['ok']
     with application.db() as conn:
         row=dict(conn.execute('SELECT * FROM candidats').fetchone())
     assert row['rentree_annee']==2027
+    assert row['review_started_at'] == row['created_at'] and not row['date_validee']
     assert row['numero_dossier'].startswith('2027BTS')
     assert row['permis_b']==1
     assert len(json.loads(row['fichiers_ci']))==2

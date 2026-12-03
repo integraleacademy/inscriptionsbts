@@ -118,6 +118,13 @@ body.admission-portal-page { background: #f5f4ef; color: #172f36; }
 .admission-step-date { text-align: right; }
 .admission-step-date small { display: block; }
 .admission-step-date time { color: var(--ink); font-size: .84rem; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.admission-step:has(.admission-commission) { row-gap: 6px; }
+.admission-portal .admission-commission {
+  grid-column: 2 / -1; display: flex; align-items: baseline; gap: 7px;
+  color: var(--teal); font-size: .84rem; line-height: 1.5;
+}
+.admission-commission svg { align-self: flex-start; width: 15px; height: 15px; margin-top: 2px; }
+.admission-commission strong { display: inline-block; font-variant-numeric: tabular-nums; }
 
 .admission-portal .admission-portrait { position: relative; display: grid; place-items: center; flex: none; width: 47px; height: 47px; overflow: hidden; border-radius: 12px; border: 1px solid #d6dacd; background: #e6ecdf; color: #365b4e; font-weight: 700; }
 .admission-portrait img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
