@@ -215,6 +215,7 @@ def register_candidate_messages(app, db_connect, send_mail, send_sms, log_event)
             conn.execute("UPDATE candidate_message_previews SET status='sending' WHERE token_hash=?", (_hash(token),))
             conn.commit()
         provider_id = None
+        email_html = None
         try:
             if envelope['type'] == 'email':
                 with tempfile.TemporaryDirectory(prefix='bts-message-') as folder:
@@ -224,7 +225,8 @@ def register_candidate_messages(app, db_connect, send_mail, send_sms, log_event)
                         path.write_bytes(content)
                         paths.append(str(path))
                     sender = envelope['sender']
-                    provider_id = send_mail(envelope['recipient'], envelope['subject'], _email_html(envelope), attachments=paths,
+                    email_html = _email_html(envelope)
+                    provider_id = send_mail(envelope['recipient'], envelope['subject'], email_html, attachments=paths,
                         sender_email=sender['email'], sender_name=sender['name']+' · Intégrale Academy', reply_to=sender['email'])
             else:
                 provider_id = send_sms(envelope['recipient'], envelope['body'])
@@ -238,7 +240,7 @@ def register_candidate_messages(app, db_connect, send_mail, send_sms, log_event)
         payload = {'destinataire': envelope['recipient'], 'objet': envelope['subject'],
                    'message': envelope['body'], 'pieces_jointes': [name for name, _ in attachments],
                    'message_id': str(provider_id) if provider_id else '', 'canal': envelope['type']}
-        log_event(row, ('MAIL_ENVOYE' if envelope['type'] == 'email' else 'SMS_ENVOYE') if provider_id else 'MESSAGE_ECHEC', payload)
+        log_event(row, ('MAIL_ENVOYE' if envelope['type'] == 'email' else 'SMS_ENVOYE') if provider_id else 'MESSAGE_ECHEC', payload, email_html)
         if not provider_id:
             return jsonify(ok=False, error='L’envoi n’a pas été confirmé par le service de messagerie. Vérifiez l’historique avant de réessayer.'), 502
         return jsonify(ok=True, message='E-mail envoyé.' if envelope['type'] == 'email' else 'SMS envoyé.')

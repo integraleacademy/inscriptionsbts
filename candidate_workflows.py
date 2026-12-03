@@ -20,7 +20,7 @@ from flask import abort, jsonify, request, send_file, session, url_for
 
 from branded_email import brand_existing_email
 from campaign import candidate_year
-from candidate_email_history import archived_body
+from email_archive import archived_body
 from candidate_messages import _csrf_token, _equal, _hash, _recipient
 from candidate_cnaps import collection_email
 from certificates import certificate_pdf
@@ -313,7 +313,7 @@ def register_candidate_workflows(app, db_connect, send_mail, send_sms, log_event
                                        'message': archived_body(message['html']) if message['type']=='email' else message.get('body', ''), 'message_id': str(provider_id or ''),
                                        'pieces_jointes': [file['name'] for file in item['files']],
                                        **({'sent_at': datetime.now(timezone.utc).isoformat()} if kind == 'cnaps' and provider_id else {}),
-                                       **({'copie': message['cc']} if message.get('cc') else {})})
+                                       **({'copie': message['cc']} if message.get('cc') else {})}, message.get('html'))
                 if not provider_id:
                     errors.append(f"{item['name']} : {message['type']}")
                 else:
