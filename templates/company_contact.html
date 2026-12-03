@@ -1,0 +1,32 @@
+{% extends 'base.html' %}
+{% from 'ui_icons.html' import icon %}
+{% block body_class %}company-page company-admin-page{% endblock %}
+{% block content %}
+<div class="ca-workspace ca-outreach">
+  <a class="ca-back" href="{{ url_for('admin_company_detail', company_id=company.id, tab='contacts') }}">{{ icon('arrow-left') }} {{ company.name }} · Interlocuteurs</a>
+  <header class="ca-page-heading"><h1>{{ 'Modifier l’interlocuteur' if contact else 'Ajouter un interlocuteur' }}</h1></header>
+  {% if error %}<p role="alert" class="ca-notice error">{{ error }}</p>{% endif %}
+  {% if request.args.get('supprimer') and contact %}
+  <form method="post" class="ca-card ca-editor-form">
+    <h2>Supprimer {{ contact.name }} des interlocuteurs de {{ company.name }} ?</h2>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="version" value="{{ contact.version }}">
+    <div class="ca-actions"><button type="submit" class="ca-button danger" name="action" value="delete">Confirmer la suppression</button>
+    <a class="ca-button secondary" href="{{ url_for('admin_company_contact', company_id=company.id, contact_id=contact.id) }}">Annuler</a></div>
+  </form>
+  {% else %}
+  <form method="post" class="ca-card ca-editor-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {% if contact %}<input type="hidden" name="version" value="{{ contact.version }}">{% endif %}
+    <div class="co-form-grid">
+      <label>Nom et prénom<input name="name" value="{{ request.form.get('name', contact.name) }}" maxlength="150" required></label>
+      <label>Fonction<input name="role" list="contact-roles" value="{{ request.form.get('role', contact.role) }}" maxlength="100" placeholder="Choisir ou saisir une fonction" required></label>
+      <datalist id="contact-roles">{% for role in roles %}<option value="{{ role }}">{% endfor %}</datalist>
+      <label>E-mail<input type="email" name="email" value="{{ request.form.get('email', contact.email) }}" maxlength="254"></label>
+      <label>Téléphone<input type="tel" name="phone" value="{{ request.form.get('phone', contact.phone) }}" maxlength="40"></label>
+    </div>
+    <p class="ca-muted">Renseignez au moins un e-mail ou un numéro de téléphone.</p>
+    <div class="ca-form-footer"><button type="submit" class="ca-button primary">Enregistrer l’interlocuteur</button>
+    {% if contact %}<a class="ca-text-link" href="{{ url_for('admin_company_contact', company_id=company.id, contact_id=contact.id, supprimer=1) }}">Supprimer l’interlocuteur</a>{% endif %}</div>
+  </form>{% endif %}
+</div>
+{% endblock %}

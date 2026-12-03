@@ -1,0 +1,16 @@
+<div class="ca-card">
+  <div class="ca-card-heading">
+    <h2>Interlocuteurs <span class="ca-count">{{ contacts|length + 1 }}</span></h2>
+    <a class="ca-button primary" href="{{ url_for('admin_company_contact', company_id=company.id) }}">{{ icon('plus') }} Ajouter un interlocuteur</a>
+  </div>
+  {% macro contact_card(name, role, email, phone, edit_url, primary=false) %}
+  <article class="ca-contact-card">
+    <div><h3>{{ name }}</h3><span>{{ role or 'Contact principal' }}{% if primary and role %} · Contact principal{% endif %}</span></div>
+    <div class="ca-contact-channels">{% if email %}<a href="mailto:{{ email }}">{{ icon('mail') }} {{ email }}</a>{% endif %}{% if phone %}<a href="tel:{{ phone }}">{{ icon('phone') }} {{ phone }}</a>{% endif %}</div>
+    <a class="ca-button secondary" href="{{ edit_url }}" aria-label="Modifier les coordonnées de {{ name }}">Modifier</a>
+  </article>
+  {% endmacro %}
+  {{ contact_card(company.contact, company.contact_role, company.email, company.phone, url_for('admin_company_detail', company_id=company.id, tab='information'), true) }}
+  {% for c in contacts %}{{ contact_card(c.name, c.role, c.email, c.phone, url_for('admin_company_contact', company_id=company.id, contact_id=c.id)) }}{% endfor %}
+  <a class="ca-text-link" href="{{ url_for('admin_company_mailings', entreprise=company.id) }}">{{ icon('mail') }} Historique des envois à cette entreprise</a>
+</div>

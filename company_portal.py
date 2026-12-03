@@ -9,6 +9,7 @@ from calendar import monthrange
 from contextlib import closing
 from datetime import date, datetime, timedelta, timezone
 from io import BytesIO, StringIO
+from pathlib import Path
 import csv
 import hashlib
 import hmac
@@ -26,14 +27,16 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from branded_email import render_branded_email
 from planning import ensure_planning_schema
 from planning_portal import get_portal_week, _requested_day
+from company_outreach import CONTACT_ROLES, ensure_outreach_schema, list_contacts, register_outreach
 from company_registry import (EDITABLE_FIELDS, RegistryError, lookup_company,
                               normalize_siret, preview_token, read_preview, saved_registry)
 
+GEOGRAPHY = json.loads((Path(__file__).parent / 'reference_data/company_geography.json').read_text(encoding='utf-8'))
 PARIS = ZoneInfo('Europe/Paris')
 STATUSES = ('confirmee', 'reconfirmee', 'rentree')
 KINDS = {'absence': 'Absence', 'late': 'Retard'}
 JUSTIFICATIONS = {'pending': 'En attente', 'justified': 'Justifié', 'unjustified': 'Non justifié'}
-COMPANY_TABS = ('overview', 'information', 'registry', 'students', 'access')
+COMPANY_TABS = ('overview', 'information', 'contacts', 'registry', 'students', 'access')
 
 
 def company_presentation(company):
@@ -54,6 +57,18 @@ def company_presentation(company):
 
 def search_key(value):
     return ''.join(c for c in unicodedata.normalize('NFKD', value.casefold()) if not unicodedata.combining(c))
+
+
+def directory_area(postal_code, city):
+    if not re.fullmatch(r'\d{5}', postal_code):
+        return '', ''
+    prefix = postal_code[:3] if postal_code.startswith(('97', '98')) else postal_code[:2]
+    code = GEOGRAPHY['postal_exceptions'].get(postal_code, prefix)
+    if isinstance(code, dict):
+        city_key = ''.join(char for char in search_key(city) if char.isalnum())
+        code = code.get(city_key, '')
+    department, region = GEOGRAPHY['departments'].get(code, ('', ''))
+    return (code + ' · ' + department if department else ''), region
 
 
 def today():
@@ -100,9 +115,14 @@ def ensure_company_schema(conn):
         conn.execute(sql)
     # Additive migration: existing accounts, passwords and grants are untouched.
     columns = {row[1] for row in conn.execute('PRAGMA table_info(companies)')}
-    for name in [field[0] for field in EDITABLE_FIELDS] + ['registry_data']:
+    for name in [field[0] for field in EDITABLE_FIELDS] + ['registry_data', 'contact_role']:
         if name not in columns:
-            conn.execute(f"ALTER TABLE companies ADD COLUMN {name} TEXT NOT NULL DEFAULT ''")
+            try:
+                conn.execute(f"ALTER TABLE companies ADD COLUMN {name} TEXT NOT NULL DEFAULT ''")
+            except sqlite3.OperationalError as exc:
+                if 'duplicate column name' not in str(exc).lower():
+                    raise
+    ensure_outreach_schema(conn)
 
 
 def linked_students(conn, company_id):
@@ -169,7 +189,7 @@ def month_bounds(value):
     return start.isoformat(), date(start.year, start.month, monthrange(start.year, start.month)[1]).isoformat()
 
 
-def register_company_portal(app, db_connect, send_mail, require_admin):
+def register_company_portal(app, db_connect, send_mail, require_admin, upload_dir=None):
     from training_programs import program_name
     app.jinja_env.globals.setdefault('program_name', program_name)
     dummy_hash = generate_password_hash(secrets.token_urlsafe(32), method='scrypt')
@@ -196,7 +216,7 @@ def register_company_portal(app, db_connect, send_mail, require_admin):
         return response
 
     def page(template, **context):
-        return render_template(template, csrf_token=csrf(), registry_fields=EDITABLE_FIELDS, **context)
+        return render_template(template, csrf_token=csrf(), registry_fields=EDITABLE_FIELDS, contact_roles=CONTACT_ROLES, **context)
 
     def audit(conn, action, target):
         conn.execute('INSERT INTO company_audit(action,target_id,actor,created_at) VALUES(?,?,?,?)',
@@ -208,6 +228,8 @@ def register_company_portal(app, db_connect, send_mail, require_admin):
             abort(403)
         if request.method == 'POST':
             check_csrf()
+
+    register_outreach(app, db_connect, send_mail, upload_dir, admin_guard, page, audit)
 
     def identity(conn):
         configured()
@@ -273,7 +295,7 @@ def register_company_portal(app, db_connect, send_mail, require_admin):
             raise ValueError('Vérifiez le téléphone et le SIRET (14 chiffres, facultatif).')
         if any(ord(c) < 32 for value in values.values() for c in value):
             raise ValueError('Les coordonnées contiennent un caractère invalide.')
-        for name, label, maximum in EDITABLE_FIELDS:
+        for name, label, maximum in (*EDITABLE_FIELDS, ('contact_role', 'Fonction du contact principal', 100)):
             value = request.form.get(name, current.get(name, '') if current else '').strip()
             if len(value) > maximum or any(ord(c) < 32 for c in value):
                 raise ValueError(f'Vérifiez le champ « {label} » ({maximum} caractères maximum).')
@@ -340,7 +362,11 @@ def register_company_portal(app, db_connect, send_mail, require_admin):
                 except sqlite3.IntegrityError:
                     conn.rollback()
                     error = 'Cette adresse e-mail possède déjà un espace entreprise.'
-            companies = [company_presentation(dict(row)) for row in conn.execute('''SELECT e.id,e.name,e.contact,e.email,e.phone,e.siret,e.city,e.active,e.invited_at,
+            companies = [company_presentation(dict(row)) for row in conn.execute('''SELECT e.id,e.name,e.contact,e.contact_role,e.email,e.phone,e.siret,e.city,
+                e.postal_code,e.activity_code,e.activity_label,e.active,e.invited_at,
+                (SELECT COUNT(*) FROM company_contacts x WHERE x.company_id=e.id) AS extra_contacts,
+                (SELECT group_concat(x.name || ' ' || x.role || ' ' || x.email || ' ' || x.phone, ' ')
+                   FROM company_contacts x WHERE x.company_id=e.id) AS contacts_search,
                 (e.password_hash IS NOT NULL) AS activated,(SELECT COUNT(*) FROM company_students s
                   JOIN candidats c ON c.id=s.candidate_id WHERE s.company_id=e.id
                   AND lower(trim(c.statut)) IN (?,?,?) AND (s.end_date IS NULL OR s.end_date>=?)) AS student_count
@@ -350,13 +376,35 @@ def register_company_portal(app, db_connect, send_mail, require_admin):
         stats = dict(total=len(companies), students=sum(c['student_count'] for c in companies),
                      pending=sum(c['access_state'] in ('pending', 'invited') for c in companies))
         query = request.args.get('q', '').strip()[:200]
+        activity = request.args.get('activity', '').strip()[:300]
+        area = request.args.get('area', '').strip()[:180]
+        activity_options = sorted({c['activity_label'] or c['activity_code'] for c in companies} - {''}, key=search_key)
+        cities = {c['city'] for c in companies if c['city']}
+        areas = set()
+        for company in companies:
+            department, region = directory_area(company['postal_code'], company['city'])
+            areas.update(label for label in (department, region) if label)
+            company['area_names'] = {search_key(label) for label in (department, department.partition(' · ')[2], region) if label}
+            company['area_search'] = search_key(' '.join((company['city'], department, region)))
+        if activity:
+            terms = search_key(activity).split()
+            companies = [c for c in companies if all(term in search_key(' '.join((
+                c['activity_label'], c['activity_code'], c['activity_code'].replace('.', '')))) for term in terms)]
+        if area:
+            area_key = search_key(area)
+            if any(area_key in c['area_names'] for c in companies):
+                companies = [c for c in companies if area_key in c['area_names']]
+            else:
+                terms = re.findall(r'\w+', area_key)
+                companies = [c for c in companies if all(
+                    c['postal_code'].startswith(term) or term in c['area_search'] for term in terms)]
         access = request.args.get('access', 'all')
         order = request.args.get('order', 'name')
         if access not in ('all', 'active', 'invited', 'pending', 'awaiting', 'disabled') or order not in ('name', 'name_desc', 'students'):
             abort(400, 'Choisissez un filtre valide.')
         if query:
             terms = search_key(query).split()
-            companies = [c for c in companies if all(term in search_key(' '.join(c.get(key) or '' for key in ('name','contact','email','phone','siret','city'))) for term in terms)]
+            companies = [c for c in companies if all(term in search_key(' '.join(c.get(key) or '' for key in ('name','contact','contact_role','email','phone','siret','city','contacts_search'))) for term in terms)]
         if access == 'awaiting':
             companies = [c for c in companies if c['access_state'] in ('pending', 'invited')]
         elif access != 'all':
@@ -371,7 +419,9 @@ def register_company_portal(app, db_connect, send_mail, require_admin):
         start = (current_page-1)*20
         return page('company_admin.html', title='Entreprises · Intégrale Academy', companies=companies[start:start+20],
                     stats=stats, query=query, access=access, order=order, result_count=total,
-                    current_page=current_page, page_count=pages, first_result=start+1 if total else 0,
+                    activity=activity, area=area, activity_options=activity_options,
+                    cities=sorted(cities, key=search_key), areas=sorted(areas, key=search_key),
+                    result_ids=[c['id'] for c in companies], current_page=current_page, page_count=pages, first_result=start+1 if total else 0,
                     last_result=min(start+20,total))
 
     @app.route('/admin/entreprises/<company_id>', methods=['GET', 'POST'])
@@ -407,6 +457,7 @@ def register_company_portal(app, db_connect, send_mail, require_admin):
                     error = 'Cette adresse e-mail possède déjà un espace entreprise.'
                     conn.rollback()
             company = admin_company(conn, company_id)
+            contacts = list_contacts(conn, company_id)
             students = [dict(row) for row in conn.execute('''SELECT c.id,c.nom,c.prenom,c.mode,c.bts,c.statut,c.rentree_annee,s.start_date,s.end_date,s.tutor,s.updated_at
                 FROM company_students s JOIN candidats c ON c.id=s.candidate_id WHERE s.company_id=? ORDER BY c.nom,c.prenom''', (company_id,))]
             available = [dict(row) for row in conn.execute('''SELECT c.id,c.nom,c.prenom,c.mode,c.bts,c.rentree_annee FROM candidats c
@@ -426,7 +477,7 @@ def register_company_portal(app, db_connect, send_mail, require_admin):
         if any(value and value not in {s['id'] for s in students} for value in (edit_id, remove_id)):
             abort(404)
         return page('company_detail.html', title=company['name']+' · Entreprise', company=company,
-                    students=students, available=available, error=error, today=day,
+                    students=students, contacts=contacts, available=available, error=error, today=day,
                     selected_tab='information' if error else selected_tab, edit_id=edit_id, remove_id=remove_id,
                     show_link_form=request.args.get('add') == '1' or not students,
                     confirm_status=request.args.get('confirm') == 'status',

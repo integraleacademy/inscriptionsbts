@@ -22,7 +22,7 @@ def security_data(client):
     assert form['data-endpoint'] == '/parcoursalternance/candidature'
     return dict(csrf=form['data-csrf'], submission_token=form['data-token'], last_name='EXEMPLE', first_name='Alice',
                 email='alice@example.test', birth_date='2005-05-15', phone='06 12 34 56 78', city='Puget-sur-Argens',
-                postcode='83480', situation='En études', contact_slot='Le matin', vehicle='planned',
+                discovery_source='Instagram', postcode='83480', situation='En études', contact_slot='Le matin', vehicle='planned',
                 motivation='Je souhaite travailler dans les métiers de la sécurité en alternance.',
                 available_year=True, judicial_clear=True, license_b=True, mobile_departments=True, privacy_consent=True)
 
@@ -69,6 +69,7 @@ def test_security_to_enrollment_and_promotion(client, monkeypatch):
     assert len(messages) == 2
     with application.db() as conn:
         row, = conn.execute('SELECT * FROM candidats').fetchall()
+        assert row['discovery_source'] == 'Instagram'
         assert row['bts'] == SECURITY and row['statut']=='preinscription' and row['projet_pourquoi']==data['motivation']
         assert 'judicial' not in conn.execute('SELECT details FROM formation_submissions').fetchone()[0]
         cid=row['id']
@@ -175,6 +176,7 @@ def test_title_uses_full_dossier_and_dated_promotion_independently_of_bts(client
         row, = conn.execute('SELECT c.*,s.promotion_id FROM candidats c JOIN student_promotions s ON s.candidate_id=c.id').fetchall()
         assert (row['bts'], row['statut'], row['promotion_id']) == (code, 'preinscription', pid)
         assert row['numero_dossier'].startswith('2027TP') and row['mode'] == 'presentiel'
+        assert row['discovery_source'] == 'Parcoursup'
         assert row['adresse'] == '1 rue Test' and row['projet_objectif'] == 'Devenir responsable' and row['projet_qualites']
         for key, count in [('ci', 2), ('photo', 1), ('carte_vitale', 1), ('cv', 1), ('lm', 1)]:
             paths = json.loads(row['fichiers_' + key])

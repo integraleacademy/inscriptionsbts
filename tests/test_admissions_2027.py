@@ -47,7 +47,7 @@ def seed(year, cid, status='confirmee'):
 
 
 def payload():
-    fields=dict(nom='TEST',prenom='Camille',sexe='Femme',date_naissance='2008-01-01',ville_naissance='Paris',cp_naissance='75001',pays_naissance='France',nationalite='Française',num_secu='208017512345646',email='camille@example.test',email_confirm='camille@example.test',tel='0600000000',adresse='1 rue Test',cp='75001',ville='Paris',bts='MCO',mode='presentiel',baccalaureat='Prévu en 2027',bac_type='Général',permis_b='Oui',projet_pourquoi='Apprendre le commerce',projet_objectif='Devenir responsable',projet_passions='La musique et les voyages',consent='1',entreprise_trouvee='non',recherches_commencees='oui',cherche_idf='non')
+    fields=dict(discovery_source='Parcoursup',nom='TEST',prenom='Camille',sexe='Femme',date_naissance='2008-01-01',ville_naissance='Paris',cp_naissance='75001',pays_naissance='France',nationalite='Française',num_secu='208017512345646',email='camille@example.test',email_confirm='camille@example.test',tel='0600000000',adresse='1 rue Test',cp='75001',ville='Paris',bts='MCO',mode='presentiel',baccalaureat='Prévu en 2027',bac_type='Général',permis_b='Oui',projet_pourquoi='Apprendre le commerce',projet_objectif='Devenir responsable',projet_passions='La musique et les voyages',consent='1',entreprise_trouvee='non',recherches_commencees='oui',cherche_idf='non')
     for group in application.PROFILE_GROUPS:
         fields[group['name']+'[]'] = [group['options'][0][0]]
     for key in ['ci','ci2','carte_vitale','cv','lm']:
@@ -774,3 +774,25 @@ def test_idf_application_no_longer_requires_or_notifies_partner(client, monkeypa
     auth(client)
     html = client.get('/candidature?preview=1').text
     assert 'Pôle Alternance' not in html and 'name="souhaite_accompagnement"' not in html
+
+
+def test_discovery_source_from_public_form_to_candidate_header(client, monkeypatch):
+    from bs4 import BeautifulSoup
+    monkeypatch.setattr(application, 'campaign_is_open', lambda:True)
+    form = BeautifulSoup(client.get('/candidature').data, 'html.parser')
+    assert {'Parcoursup','Google','Instagram','Salon ou forum','Bouche-à-oreille','Autre'} <= {
+        option.text for option in form.select('[name=discovery_source] option')}
+    for invalid in ('','inconnue'):
+        assert client.post('/submit', data={**payload(), 'discovery_source':invalid}).status_code == 400
+    assert client.post('/submit', data={**payload(), 'discovery_source':'Bouche-à-oreille'}).status_code == 302
+    with application.db() as conn:
+        row = conn.execute('SELECT id,discovery_source FROM candidats').fetchone()
+        assert row['discovery_source'] == 'Bouche-à-oreille'
+    auth(client)
+    path = '/admin/candidat/'+row['id']
+    assert 'Bouche-à-oreille' in BeautifulSoup(client.get(path).data, 'html.parser').select_one('.sheet-header').text
+    assert client.post(path+'/informations', json={'discovery_source':'Google'}).status_code == 200
+    assert client.post(path+'/informations', json={'discovery_source':'inconnue'}).status_code == 400
+    seed(2026, 'existing-no-source')
+    old = BeautifulSoup(client.get('/admin/candidat/existing-no-source').data, 'html.parser')
+    assert 'Non renseignée' in old.select_one('.sheet-header').text

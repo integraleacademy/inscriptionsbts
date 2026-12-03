@@ -11,7 +11,7 @@
     <div class="ca-profile-state">{{ access_badge(company) }}<span>Espace entreprise</span></div>
   </header>
   <nav class="ca-tabs" aria-label="Rubriques de la fiche entreprise" role="tablist">
-    {% for key,label,symbol in [('overview','Vue d’ensemble','grid'),('information','Coordonnées','briefcase'),('registry','Données officielles','file'),('students','Alternants','person'),('access','Accès','shield')] %}
+    {% for key,label,symbol in [('overview','Vue d’ensemble','grid'),('information','Coordonnées','briefcase'),('contacts','Interlocuteurs','person'),('registry','Données officielles','file'),('students','Alternants','person'),('access','Accès','shield')] %}
     <a id="company-tab-{{ key }}" class="ca-tab" data-company-tab="{{ key }}" role="tab" aria-controls="company-panel-{{ key }}" aria-selected="{{ 'true' if selected_tab == key else 'false' }}" href="{{ url_for('admin_company_detail', company_id=company.id, tab=key) }}">{{ icon(symbol) }}<span>{{ label }}</span>{% if key == 'students' %}<span class="ca-tab-count">{{ students|length }}</span>{% endif %}</a>
     {% endfor %}
   </nav>
@@ -25,6 +25,7 @@
       <footer class="ca-savebar"><div><strong>Vos modifications</strong><p>Changer l’e-mail nécessite une nouvelle invitation.</p><span data-save-state aria-live="polite"></span></div><button class="ca-button primary" type="submit">{{ icon('check') }}<span>Enregistrer les modifications</span></button></footer>
     </form>
   </section>
+  <section id="company-panel-contacts" class="ca-tab-panel" data-company-panel="contacts" role="tabpanel" aria-labelledby="company-tab-contacts" {% if selected_tab != 'contacts' %}hidden{% endif %}>{% include '_company_contacts.html' %}</section>
   <section id="company-panel-registry" class="ca-tab-panel" data-company-panel="registry" role="tabpanel" aria-labelledby="company-tab-registry" {% if selected_tab != 'registry' %}hidden{% endif %}>{% include '_company_profile_registry.html' %}</section>
   <section id="company-panel-students" class="ca-tab-panel" data-company-panel="students" role="tabpanel" aria-labelledby="company-tab-students" {% if selected_tab != 'students' %}hidden{% endif %}>{% include '_company_profile_students.html' %}</section>
   <section id="company-panel-access" class="ca-tab-panel" data-company-panel="access" role="tabpanel" aria-labelledby="company-tab-access" {% if selected_tab != 'access' %}hidden{% endif %}>{% include '_company_profile_access.html' %}</section>

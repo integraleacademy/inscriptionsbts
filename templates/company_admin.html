@@ -6,7 +6,7 @@
 <div class="ca-workspace">
   <header class="ca-page-heading">
     <div><p class="ca-eyebrow">RELATIONS ENTREPRISES</p><h1>Vos entreprises <em>partenaires.</em></h1><p>Les bons contacts. Un suivi clair. Des alternants bien accompagnés.</p></div>
-    <div class="ca-heading-actions"><a class="ca-button secondary" href="{{ url_for('company_login') }}" target="_blank" rel="noopener">{{ icon('globe') }}<span>Voir l’espace entreprise</span></a><a class="ca-button primary" href="{{ url_for('admin_companies', view='create') }}">{{ icon('plus') }}<span>Ajouter une entreprise</span></a></div>
+    <div class="ca-heading-actions"><a class="ca-button secondary" href="{{ url_for('admin_company_mailings') }}">{{ icon('mail') }}<span>Historique des envois</span></a><a class="ca-button secondary" href="{{ url_for('company_login') }}" target="_blank" rel="noopener">{{ icon('globe') }}<span>Voir l’espace entreprise</span></a><a class="ca-button primary" href="{{ url_for('admin_companies', view='create') }}">{{ icon('plus') }}<span>Ajouter une entreprise</span></a></div>
   </header>
   <section class="ca-metrics" aria-label="Votre réseau en chiffres">
     <article><span class="ca-metric-icon">{{ icon('briefcase') }}</span><div><span>Entreprises partenaires</span><strong>{{ stats.total }}</strong></div></article>
@@ -15,26 +15,44 @@
   </section>
   <section class="ca-card ca-directory" aria-labelledby="company-directory-heading">
     <div class="ca-card-heading"><div><h2 id="company-directory-heading">Votre réseau d’entreprises <span class="ca-count">{{ result_count }}</span></h2><p>Retrouvez une entreprise, son contact ou ses alternants.</p></div><a class="ca-text-link" href="{{ url_for('admin_attendance') }}">{{ icon('clock') }}<span>Absences et retards</span></a></div>
-    <form method="get" class="ca-toolbar" role="search" aria-label="Rechercher une entreprise">
+    <form method="get" class="ca-toolbar ca-portfolio-filters" role="search" aria-label="Rechercher une entreprise">
       <label class="ca-search"><span class="ca-visually-hidden">Nom, contact, ville ou SIRET</span>{{ icon('search') }}<input type="search" name="q" value="{{ query }}" maxlength="200" placeholder="Nom, contact, ville ou SIRET…" autocomplete="off"></label>
-      <label><span class="ca-visually-hidden">État de l’accès</span><select name="access">{% for value,label in [('all','Tous les accès'),('active','Accès activé'),('awaiting','À activer'),('pending','À inviter'),('invited','Invitation envoyée'),('disabled','Accès désactivé')] %}<option value="{{ value }}" {% if access == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
-      <label><span class="ca-visually-hidden">Trier les entreprises</span><select name="order">{% for value,label in [('name','Nom : A à Z'),('name_desc','Nom : Z à A'),('students','Nombre d’alternants')] %}<option value="{{ value }}" {% if order == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+      <label class="ca-filter-field ca-activity"><span>Secteur d’activité</span><input type="search" name="activity" list="company-activities" value="{{ activity }}" placeholder="Activité ou code APE" maxlength="300"></label>
+      <datalist id="company-activities">{% for value in activity_options %}<option value="{{ value }}">{% endfor %}</datalist>
+      <label class="ca-filter-field ca-area"><span>Secteur géographique</span><input type="search" name="area" list="company-areas" value="{{ area }}" placeholder="Ville, code postal, département ou région" maxlength="180"></label>
+      <datalist id="company-areas">{% for value in areas %}<option value="{{ value }}">{% endfor %}{% for value in cities %}<option value="{{ value }}">{% endfor %}</datalist>
+      <label class="ca-access"><span class="ca-visually-hidden">État de l’accès</span><select name="access">{% for value,label in [('all','Tous les accès'),('active','Accès activé'),('awaiting','À activer'),('pending','À inviter'),('invited','Invitation envoyée'),('disabled','Accès désactivé')] %}<option value="{{ value }}" {% if access == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+      <label class="ca-order"><span class="ca-visually-hidden">Trier les entreprises</span><select name="order">{% for value,label in [('name','Nom : A à Z'),('name_desc','Nom : Z à A'),('students','Nombre d’alternants')] %}<option value="{{ value }}" {% if order == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
       <button class="ca-button secondary" type="submit">Rechercher</button>
     </form>
-    {% if query or access != 'all' or order != 'name' %}<div class="ca-filter-summary"><span>{{ result_count }} résultat{{ 's' if result_count != 1 else '' }}{% if query %} pour « {{ query }} »{% endif %}</span><a class="ca-text-link" href="{{ url_for('admin_companies') }}">Effacer les filtres</a></div>{% endif %}
+    {% if query or activity or area or access != 'all' or order != 'name' %}<div class="ca-filter-summary"><span>{{ result_count }} résultat{{ 's' if result_count != 1 else '' }}{% if query %} pour « {{ query }} »{% endif %}</span><a class="ca-text-link" href="{{ url_for('admin_companies') }}">Effacer les filtres</a></div>{% endif %}
+    {% if stats.total %}
+    <form id="company-selection" class="ca-selection" method="post" action="{{ url_for('admin_company_compose') }}" data-selection-key="{{ csrf_token }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <strong data-selection-count aria-live="polite">Sélection d’entreprises</strong>
+      <div class="ca-actions">
+        {% if page_count > 1 %}<button type="button" class="ca-text-link" data-select-results hidden>Sélectionner les {{ result_count }} résultats</button>{% endif %}
+        <button type="button" class="ca-text-link" data-clear-selection hidden>Effacer la sélection</button>
+        <button class="ca-button primary" type="submit">{{ icon('mail') }} Préparer un e-mail groupé</button>
+      </div>
+    </form>
+    <script type="application/json" id="company-result-ids">{{ result_ids|tojson }}</script>
+    {% endif %}
     {% if companies %}
-    <div class="ca-table-wrap"><table class="ca-table"><thead><tr><th>Entreprise</th><th>Votre contact</th><th>Alternants</th><th>Accès à l’espace</th><th><span class="ca-visually-hidden">Ouvrir la fiche</span></th></tr></thead><tbody>
+    <div class="ca-table-wrap"><table class="ca-table"><thead><tr><th class="ca-check-cell"><input type="checkbox" data-select-page aria-label="Sélectionner toutes les entreprises de cette page"></th><th>Entreprise</th><th>Votre contact</th><th>Alternants</th><th>Accès à l’espace</th><th><span class="ca-visually-hidden">Ouvrir la fiche</span></th></tr></thead><tbody>
       {% for company in companies %}<tr>
-        <td class="ca-company-cell"><div class="ca-company-identity"><span class="ca-avatar" aria-hidden="true">{{ company.initials }}</span><div><a class="ca-company-name" href="{{ url_for('admin_company_detail', company_id=company.id) }}">{{ company.name }}</a><span class="ca-cell-detail">{{ company.city or ('SIRET ' ~ company.siret if company.siret else 'Coordonnées à compléter') }}</span></div></div></td>
-        <td data-label="Contact"><strong class="ca-cell-name">{{ company.contact }}</strong><span class="ca-cell-detail">{{ company.email }}</span></td>
+        <td class="ca-check-cell" data-label="Sélection"><input type="checkbox" name="company_id" form="company-selection" value="{{ company.id }}" aria-label="Sélectionner {{ company.name }}"></td>
+        <td class="ca-company-cell"><div class="ca-company-identity"><span class="ca-avatar" aria-hidden="true">{{ company.initials }}</span><div><a class="ca-company-name" href="{{ url_for('admin_company_detail', company_id=company.id) }}">{{ company.name }}</a><span class="ca-cell-detail">{{ [company.postal_code, company.city]|select|join(' ') or ('SIRET ' ~ company.siret if company.siret else 'Coordonnées à compléter') }}</span>{% if company.activity_label or company.activity_code %}<span class="ca-cell-detail">{{ company.activity_label or company.activity_code }}</span>{% endif %}</div></div></td>
+        <td data-label="Contact"><strong class="ca-cell-name">{{ company.contact }}</strong><a class="ca-cell-detail" href="mailto:{{ company.email }}">{{ company.email }}</a><a class="ca-text-link" href="{{ url_for('admin_company_detail', company_id=company.id, tab='contacts') }}">{{ company.extra_contacts + 1 }} interlocuteur{{ 's' if company.extra_contacts else '' }}</a></td>
         <td data-label="Alternants"><span class="ca-student-count">{{ company.student_count }}</span></td>
         <td data-label="Accès">{{ access_badge(company) }}</td>
         <td class="ca-table-action"><a class="ca-button row-action" href="{{ url_for('admin_company_detail', company_id=company.id) }}"><span>Voir la fiche</span>{{ icon('arrow') }}</a></td>
       </tr>{% endfor %}
     </tbody></table></div>
-    <footer class="ca-list-footer"><span>{{ first_result }}–{{ last_result }} sur {{ result_count }} entreprise{{ 's' if result_count != 1 else '' }}</span>{% if page_count > 1 %}<nav class="ca-pagination" aria-label="Pages des entreprises">{% if current_page > 1 %}<a class="ca-button secondary" href="{{ url_for('admin_companies', q=query, access=access, order=order, page=current_page-1) }}">Page précédente</a>{% endif %}<span>{{ current_page }} / {{ page_count }}</span>{% if current_page < page_count %}<a class="ca-button secondary" href="{{ url_for('admin_companies', q=query, access=access, order=order, page=current_page+1) }}">Page suivante</a>{% endif %}</nav>{% endif %}</footer>
+    <footer class="ca-list-footer"><span>{{ first_result }}–{{ last_result }} sur {{ result_count }} entreprise{{ 's' if result_count != 1 else '' }}</span>{% if page_count > 1 %}<nav class="ca-pagination" aria-label="Pages des entreprises">{% if current_page > 1 %}<a class="ca-button secondary" href="{{ url_for('admin_companies', q=query, activity=activity, area=area, access=access, order=order, page=current_page-1) }}">Page précédente</a>{% endif %}<span>{{ current_page }} / {{ page_count }}</span>{% if current_page < page_count %}<a class="ca-button secondary" href="{{ url_for('admin_companies', q=query, activity=activity, area=area, access=access, order=order, page=current_page+1) }}">Page suivante</a>{% endif %}</nav>{% endif %}</footer>
     {% elif stats.total %}<div class="ca-empty">{{ icon('search') }}<h3>Aucune entreprise ne correspond.</h3><p>Essayez un autre nom ou retirez les filtres.</p><a class="ca-button secondary" href="{{ url_for('admin_companies') }}">Afficher toutes les entreprises</a></div>
     {% else %}<div class="ca-empty">{{ icon('briefcase') }}<h3>Votre réseau commence ici.</h3><p>Ajoutez une entreprise avec son SIRET, puis rattachez ses alternants.</p><a class="ca-button primary" href="{{ url_for('admin_companies', view='create') }}">{{ icon('plus') }}<span>Ajouter votre première entreprise</span></a></div>{% endif %}
   </section>
 </div>
+<script src="{{ url_for('static', filename='js/company-selection.js') }}?v=1" defer></script>
 {% endblock %}

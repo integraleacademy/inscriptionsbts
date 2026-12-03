@@ -6,7 +6,7 @@ import fcntl
 import tempfile
 from datetime import datetime, timedelta
 from training_programs import BTS_LABELS as BTS_PROGRAMS, SECURITY, catalog, is_professional_title, program_name
-from admission_options import PROFILE_GROUPS, profile_fields
+from admission_options import DISCOVERY_SOURCES, PROFILE_GROUPS, discovery_source, profile_fields
 from security_intake import age_on, dossier_fields as security_identity_fields, today as paris_today
 from place_search import register_place_search
 from candidate_access import register_candidate_access, get_authenticated_student
@@ -439,7 +439,7 @@ def protect_parcoursup_routes():
 # 🔧 Rendre la fonction now() accessible dans les templates Jinja
 @app.context_processor
 def inject_now():
-    return {'now': datetime.utcnow, 'server_now': datetime.utcnow().isoformat() + 'Z', 'admission_year': ADMISSION_YEAR, 'opening_iso': OPENS_AT.isoformat(), 'opening_label': OPENING_LABEL, 'candidate_year': candidate_year, 'selected_year': request.args.get('rentree', str(ADMISSION_YEAR)), 'profile_groups': PROFILE_GROUPS}
+    return {'now': datetime.utcnow, 'server_now': datetime.utcnow().isoformat() + 'Z', 'admission_year': ADMISSION_YEAR, 'opening_iso': OPENS_AT.isoformat(), 'opening_label': OPENING_LABEL, 'candidate_year': candidate_year, 'selected_year': request.args.get('rentree', str(ADMISSION_YEAR)), 'profile_groups': PROFILE_GROUPS, 'discovery_sources': DISCOVERY_SOURCES}
 
 # 🕓 Filtre Jinja pour convertir une chaîne ISO en datetime
 from datetime import datetime
@@ -753,7 +753,7 @@ def ensure_schema():
     cols = [r[1] for r in cur.fetchall()]
 
     expected_cols = [
-        "nationalite", "raison_aps", "diplome_obtenu", "fichiers_autres", "infos_parcours_securite",
+        "nationalite", "raison_aps", "diplome_obtenu", "fichiers_autres", "infos_parcours_securite", "discovery_source",
         "projet_qualites", "projet_motivation", "projet_recherche", "projet_travail",
         "verif_docs", "nouveau_doc", "replace_token", "replace_token_exp", "replace_meta",
         "label_ypareo", "label_carte_etudiante",
@@ -1120,7 +1120,8 @@ register_promotions(app, db, require_admin)
 register_trainer_access(app, db, lambda *args, **kwargs: send_mail(*args, copy_admin=False, **kwargs), require_admin, upload_dir=lambda: UPLOAD_DIR)
 register_planning(app, db, require_admin)
 register_planning_portal(app, db)
-register_company_portal(app, db, lambda *args, **kwargs: send_mail(*args, copy_admin=False, **kwargs), require_admin)
+register_company_portal(app, db, lambda *args, **kwargs: send_mail(*args, copy_admin=False, **kwargs), require_admin,
+                        upload_dir=lambda: UPLOAD_DIR)
 register_trainer_availability(app, db, lambda *args, **kwargs: send_mail(*args, copy_admin=False, **kwargs))
 register_admin_trainer_planning(app, db, require_admin)
 register_planning_sync(app, db, require_admin)
@@ -1312,6 +1313,7 @@ def validate_application(form, files, *, title_code=None):
         return "Précisez la solution envisagée pour la formation APS."
     try:
         profile_fields(form)
+        discovery_source(form)
     except ValueError as exc:
         return str(exc)
     if form.get("consent") != "1":
@@ -1368,6 +1370,7 @@ def guided_application_fields(form):
                   mos_parcours=form.get("mos_parcours", "") if form.get("bts") == "MOS" else "",
                   aps_souhaitee=aps, label_aps=aps, raison_aps=form.get("raison_aps", "") if form.get("bts") == "MOS" else "",
                   aps_session="Calendrier 2027 à confirmer avec l’équipe" if aps else "", souhaite_accompagnement="")
+    fields["discovery_source"] = discovery_source(form)
     fields.update(profile_fields(form))
     return fields
 
@@ -1385,6 +1388,7 @@ def guided_uploads(candidate_id, existing=None, written=None):
 
 def security_dossier_fields(form, files):
     answers = security_identity_fields(form)
+    answers["discovery_source"] = discovery_source(form)
     valid, message = validate_nir(answers["num_secu"], form["birth_date"], answers["sexe"])
     if not valid:
         raise ValueError(message)
@@ -1680,9 +1684,11 @@ def admin_candidate_emails(cid):
 def admin_candidate_information(cid):
     if not require_admin(): abort(403)
     data = request.get_json(silent=True) or {}
-    fields = {"nom", "prenom", "email", "tel", "bts", "mode", "adresse", "cp", "ville", "sexe", "date_naissance", "ville_naissance", "cp_naissance", "pays_naissance", "nationalite", "num_secu", "resp_nom", "resp_prenom", "resp_email", "resp_tel", "diplome_obtenu", "baccalaureat", "bac_type", "bac_autre", "entreprise_trouvee", "recherches_commencees", "cherche_idf", "souhaite_accompagnement"}
+    fields = {"nom", "prenom", "email", "tel", "bts", "mode", "adresse", "cp", "ville", "sexe", "date_naissance", "ville_naissance", "cp_naissance", "pays_naissance", "nationalite", "num_secu", "resp_nom", "resp_prenom", "resp_email", "resp_tel", "diplome_obtenu", "baccalaureat", "bac_type", "bac_autre", "entreprise_trouvee", "recherches_commencees", "cherche_idf", "souhaite_accompagnement", "discovery_source"}
     changes = {key: str(value or "").strip() for key, value in data.items() if key in fields}
     normalize_candidate_names(changes)
+    if changes.get("discovery_source") and changes["discovery_source"] not in DISCOVERY_SOURCES:
+        return jsonify(ok=False, error="Choisissez une origine de candidature dans la liste."), 400
     if not changes: return jsonify(ok=False, error="Aucune modification à enregistrer."), 400
     with closing(db()) as conn:
         ensure_promotions_schema(conn)

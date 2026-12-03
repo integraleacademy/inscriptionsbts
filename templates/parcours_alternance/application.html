@@ -42,6 +42,7 @@
   {{ entry('num_secu', 'Numéro de sécurité sociale', 24, 'Recopie les 15 caractères, clé comprise, depuis ta carte Vitale ou ton attestation de droits.') }}
 </section>
 <section class="question" data-field="email" hidden><p class="eyebrow">POUR GARDER LE CONTACT</p><h1 tabindex="-1"><label for="email">Quelle est ton<br><em>adresse e-mail ?</em></label></h1><p class="hint">Tu recevras la confirmation de ta candidature à cette adresse. Vérifie-la bien.</p><input class="answer-input" id="email" name="email" type="email" autocomplete="email" placeholder="toi@exemple.fr" maxlength="254" required></section>
+<section class="question" data-field="discovery_source" hidden><h1 tabindex="-1">Comment as-tu connu<br><em>Intégrale Academy ?</em></h1><label><span class="sr-only">Comment as-tu connu Intégrale Academy ?</span>{% include '_discovery_select.html' %}</label></section>
 <section class="question" data-field="phone" hidden><p class="eyebrow">POUR ÉCHANGER AVEC TOI</p><h1 tabindex="-1"><label for="phone">Sur quel numéro<br><em>peut-on t’appeler ?</em></label></h1><input class="answer-input" id="phone" name="phone" type="tel" autocomplete="tel" placeholder="06 12 34 56 78" maxlength="25" required></section>
 <section class="question" data-field="address" data-fields hidden>
   <p class="eyebrow">TES COORDONNÉES</p><h1 tabindex="-1">Quelle est ton <em>adresse postale ?</em></h1>
@@ -91,5 +92,5 @@
 <div class="form-bottom">Intégrale Academy · Parcours sécurité en alternance 2027 · <a href="tel:+33487830615">04 87 83 06 15</a></div>
 </main></div>
 <script src="{{ url_for('static',filename='js/admission-validation.js') }}?v=4" defer></script>
-<script src="{{ url_for('static',filename='parcours-alternance/application.js') }}?v=3" defer></script>
+<script src="{{ url_for('static',filename='parcours-alternance/application.js') }}?v=4" defer></script>
 {% endblock %}
