@@ -702,13 +702,17 @@ def test_jpeg_filename_containing_mpo_photo_is_supported(client, tmp_path):
     assert response.status_code == 200 and response.mimetype == 'image/jpeg'
 
 
-def test_student_portal_labels_and_password_links(client):
+def test_confirmed_candidate_link_leads_to_student_login(client, monkeypatch):
+    monkeypatch.setattr(application.app, 'secret_key', 'candidate-login-test-only')
     seed(2027, 'student-preview')
     page = client.get('/espace/student-preview')
     assert page.status_code == 200
-    assert 'ESPACE ÉTUDIANT' in page.text
-    assert '/espace/mot-de-passe-oublie' in page.text
-    assert 'espace candidat' not in page.text.lower()
+    from bs4 import BeautifulSoup
+    candidate = BeautifulSoup(page.data, 'html.parser')
+    assert 'Ton espace candidat' in candidate.get_text()
+    link = candidate.select_one('.admission-student-link')
+    assert link.get_text(strip=True) == 'Accéder à mon espace étudiant'
+    assert '/espace/mot-de-passe-oublie' in client.get(link['href']).text
     assert 'googletagmanager.com' not in page.text
     assert 'cdn.brevo.com' not in page.text
 

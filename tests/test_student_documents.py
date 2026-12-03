@@ -65,7 +65,7 @@ def test_documents_are_easy_to_find_and_link_only_to_own_private_routes(document
     assert 'Alice DUPONT' in page.text and 'MARTIN' not in page.text
     assert '/admin/' not in str(soup.select_one('.sw-school-documents'))
     assert not soup.select('iframe')
-    home = documents.get('/espace/alice')
+    home = documents.get('/espace/mon-dossier', follow_redirects=True)
     assert home.status_code == 200
     assert BeautifulSoup(home.text, 'html.parser').select_one('.sw-home-documents a')['href'] == PAGE
 

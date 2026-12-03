@@ -194,8 +194,6 @@
   function setStatus(value) {
     const select = $('#candidate-status');
     if (select) { select.value = value; select.dataset.current = value; }
-    const candidatePortal = $('[data-candidate-portal]');
-    if (candidatePortal) candidatePortal.hidden = JSON.parse(candidatePortal.dataset.enrolledStatuses).includes(value);
   }
   if(sheet){
     window.addEventListener('hashchange',()=>tab(location.hash.slice(1)||'informations',false));

@@ -144,10 +144,12 @@ def test_candidate_button_shows_the_admissions_view_even_with_a_student_login(sc
         conn.execute("UPDATE candidats SET slug_public=NULL WHERE id='alice'")
     actual = page(school.get(url))
     assert actual.select_one('.candidate-portal').get_text(strip=True) == public.get_text(strip=True)
-    assert 'TON ESPACE CANDIDAT' in actual.get_text() and not actual.select_one('.student-portal-nav')
+    assert 'Ton espace candidat' in actual.get_text() and not actual.select_one('.student-portal-nav')
     for view in (public, signed_in, actual):
         assert not view.select_one('.portal-today, .portal-account, .portal-return, .student-portal-nav, [data-planning-sync-url]')
+        assert not view.select_one('.admission-student-link')
         banner = view.select_one('.candidate-adviser')
+        assert banner.find_next_sibling() is None
         assert banner.h2.get_text(strip=True) == 'Aurélie BAYARD-CHAUSSEZ'
         assert 'Responsable des BTS' in banner.get_text()
         assert {link['href'] for link in banner.select('a[href]')} == {
@@ -157,7 +159,7 @@ def test_candidate_button_shows_the_admissions_view_even_with_a_student_login(sc
     assert actual.select_one('a[href="/admin/candidat/alice"]')
     student_preview = page(open_from_sheet(school, 'alice'))
     assert student_preview.select_one('.portal-today') and not student_preview.select_one('.candidate-adviser')
-    assert page(school.get('/admin/candidat/bob')).select_one('a[data-candidate-portal][hidden]')
+    assert page(school.get('/admin/candidat/bob')).select_one('a[data-candidate-portal]:not([hidden])')
     with school.session_transaction() as state:
         assert state['admin_ok'] and state['_student_auth'] == identity
     with application.db() as conn:
@@ -169,9 +171,12 @@ def test_candidate_button_shows_the_admissions_view_even_with_a_student_login(sc
     # Confirmation switches the same account and public link to the student experience.
     with application.db() as conn:
         conn.execute("UPDATE candidats SET statut='confirmee',slug_public='alice' WHERE id='alice'")
-    student = page(school.get('/espace/alice'))
+    candidate = page(school.get('/espace/alice'))
+    student = page(school.get(candidate.select_one('.admission-student-link')['href'], follow_redirects=True))
     assert student.select_one('.student-portal-nav') and student.select_one('.portal-today')
     assert not student.select_one('.candidate-adviser')
     visitor = page(application.app.test_client().get('/espace/alice'))
-    assert visitor.select_one('.portal-today') and visitor.select_one('.portal-account') and visitor.select_one('.portal-return')
-    assert not visitor.select_one('.candidate-adviser')
+    assert visitor.select_one('.admission-student-link')['href'] == '/espace/connexion'
+    preview = page(school.get(url))
+    preview_link = preview.select_one('.admission-student-link')['href']
+    assert page(school.get(preview_link, follow_redirects=True)).select_one('.student-workspace')
