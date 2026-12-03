@@ -204,7 +204,8 @@ def register_company_portal(app, db_connect, send_mail, require_admin, upload_di
         return session['_company_csrf']
 
     def check_csrf():
-        value, expected = request.form.get('csrf_token', ''), session.get('_company_csrf', '')
+        value = request.headers.get('X-CSRF-Token', '') if request.is_json else request.form.get('csrf_token', '')
+        expected = session.get('_company_csrf', '')
         if not expected or not hmac.compare_digest(value.encode(), expected.encode()):
             abort(400, 'La page a expiré. Rechargez-la avant de réessayer.')
 

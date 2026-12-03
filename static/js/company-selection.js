@@ -12,18 +12,6 @@
     } catch { /* The directory also works when browser storage is disabled. */ }
   }
 
-  const recipients = document.querySelectorAll('input[name="recipient"]');
-  const recipientCount = document.querySelector('[data-recipient-count]');
-  if (recipientCount) {
-    function updateRecipients() {
-      const addresses = new Set([...recipients].filter(r => r.checked).map(r => r.dataset.email));
-      recipientCount.textContent = addresses.size + (addresses.size > 1 ? ' adresses en CCI' : ' adresse en CCI');
-      recipientCount.closest('form').querySelector('[type="submit"]').disabled = !addresses.size;
-    }
-    recipients.forEach(input => input.addEventListener('change', updateRecipients));
-    updateRecipients();
-  }
-
   const form = document.getElementById('company-selection');
   if (!form) return;
   const key = selectionKey(form.dataset.selectionKey);

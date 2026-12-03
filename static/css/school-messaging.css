@@ -34,3 +34,21 @@
 .message-accent-field { margin:0 0 22px; }
 .message-accent-field small { color:#6b7a90; font-size:11px; font-weight:400; line-height:1.5; }
 .message-accent-field input { font-family:Georgia,serif!important; font-style:italic!important; font-size:18px!important; color:#008b79!important; }
+
+.company-messaging { width:100%; box-sizing:border-box; }
+.company-messaging .company-message-audience .ca-recipient-list { display:grid; grid-template-columns:1fr; max-height:52vh; overflow:auto; padding:4px; }
+.company-messaging .company-message-audience .ca-recipient { flex-direction:row; align-items:start; }
+.company-message-audience .ca-recipient input { flex:none; margin-top:3px; }
+.company-message-audience [data-recipient-count] { margin:12px 0 24px; }
+.company-messaging .message-editor h2 { margin-bottom:0; }
+.company-messaging #rediger-message { scroll-margin-top:100px; }
+.company-preview-actions { display:flex; flex-wrap:wrap; gap:10px; }
+.company-messaging .message-preview .campus-heading p { overflow-wrap:anywhere; }
+.company-preview-details h3 { margin:0 0 5px; font-size:15px; }
+.company-preview-details p { margin:0 0 22px; overflow-wrap:anywhere; }
+.company-preview-details .message-recipient { overflow-wrap:anywhere; }
+.company-admin-page .company-history-frame { display:block; box-sizing:border-box; width:100%; height:clamp(440px,76vh,1180px); border:1px solid #dfe6ef; border-radius:12px; background:#eef2f7; }
+@media(max-width:580px) {
+  .company-preview-details { margin-top:24px; }
+  .company-messaging .campus-card { min-width:0; }
+}
