@@ -4,11 +4,11 @@ import base64
 from pathlib import Path
 from urllib.parse import urlencode
 
-from branded_email import _environment, academy_logo_url
-from school_email import BTS_ADVISER
+from branded_email import SECURITY_COVER, render_branded_email
+from school_email import SENDERS
 
 
-ADVISER = {**BTS_ADVISER, 'role': 'Chargée des relations clients'}
+ADVISER = SENDERS['aurelie']
 BROCHURE_PATH = Path(__file__).parent / 'assets' / 'brochures' / 'parcours-securite-alternance.pdf'
 BROCHURE_NAME = 'Brochure_Parcours_securite_en_alternance.pdf'
 
@@ -36,12 +36,11 @@ def validation_notice(first, *, reminder=False, sms=False):
         return (f'Intégrale Academy · Bonjour {first}, ta candidature au parcours sécurité en alternance est validée. '
                 f'Contacte Aurélie pour un entretien : {ADVISER["phone"]} ou {ADVISER["mobile"]}. '
                 'Retrouve ses coordonnées dans le mail reçu.')
-    logo = academy_logo_url()
-    return _environment.get_template('emails/security_validation.html').render(
-        first=first, adviser=ADVISER, reminder=reminder,
-        email_title='Programmons ton entretien.' if reminder else 'Ta candidature est validée.',
-        logo_url=logo, hero_url=logo.rsplit('/', 1)[0] + '/emails/security-journey.jpg',
-        avatar_url=logo.rsplit('/', 1)[0] + '/' + ADVISER['avatar'],
-        contact_url='mailto:' + ADVISER['email'] + '?' + urlencode({
+    return render_branded_email(
+        'Programmons ton entretien.' if reminder else 'Ta candidature est validée.',
+        template='emails/security_validation.html', first=first, reminder=reminder, sender=ADVISER,
+        eyebrow='Admissions', accent_title='Parcours sécurité en alternance', cover=SECURITY_COVER,
+        preview_text='Rencontre Aurélie pour préparer la suite. Ta brochure est jointe à ce mail.',
+        closing='À très bientôt,', contact_url='mailto:' + ADVISER['email'] + '?' + urlencode({
             'subject': 'Entretien – Parcours sécurité en alternance',
         }))

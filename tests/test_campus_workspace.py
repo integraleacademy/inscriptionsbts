@@ -146,7 +146,7 @@ def test_sms_selection_invalid_and_failure_not_retried(campus,monkeypatch):
     assert c.post('/admin/messagerie/apercu',json=payload).status_code==400
 
 
-@pytest.mark.parametrize('sender_id,name',[('clement','Clément VAILLANT'),('aurelie','Aurélie CHAUSSEZ')])
+@pytest.mark.parametrize('sender_id,name',[('clement','Clément VAILLANT'),('aurelie','Aurélie BAYARD-CHAUSSEZ')])
 @pytest.mark.parametrize('layout',['crm','letter'])
 def test_sender_signature_preview_and_actual_delivery_share_frozen_identity(campus,monkeypatch,sender_id,name,layout):
     from school_email import SENDERS
@@ -195,8 +195,11 @@ def test_old_message_preview_migration_preserves_original_sender(campus):
         conn.execute("INSERT INTO school_message_recipients(message_id,recipient,name,kind,updated_at) VALUES('legacy','example@example.test','EXEMPLE Alex','Entreprise',?)",(time.time(),))
     preview=c.get('/admin/messagerie/legacy').json
     assert preview['sender']=={} and preview['html']=='<p>Ancien aperçu</p>'
-    assert c.post('/admin/messagerie/legacy/envoyer',json={'confirm':True},headers=h).json['ok']
-    assert sent[0][2]=={'copy_admin':False}
+    refreshed=c.post('/admin/messagerie/legacy/envoyer',json={'confirm':True},headers=h).json
+    assert refreshed['requires_confirmation'] and refreshed['sender']=={} and not sent
+    assert 'L’équipe Intégrale Academy' in refreshed['html'] and 'class="form-mail"' in refreshed['html']
+    assert c.post('/admin/messagerie/'+refreshed['id']+'/envoyer',json={'confirm':True},headers=h).json['ok']
+    assert sent[0][1][2]==refreshed['html'] and sent[0][2]=={'copy_admin':False}
 
 
 def test_student_access_mail_preserves_password_and_previews(campus):

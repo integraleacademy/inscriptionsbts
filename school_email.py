@@ -1,7 +1,7 @@
 """CRM-inspired school mail layouts and the two authorized sender identities."""
 from html import escape
 
-from branded_email import _absolute_url, _environment, academy_logo_url, style_email_content
+from branded_email import BTS_COVER, COMPANY_COVER, FORM_MARKER, render_branded_email
 from person_names import person_name
 from urllib.parse import urlsplit
 
@@ -12,32 +12,25 @@ SENDERS = {
     'clement': dict(id='clement', name=person_name('VAILLANT', 'Clément'), role='Directeur · Intégrale Academy',
                     email='clement@integraleacademy.com', phone='04 22 47 07 68',
                     phone_link='+33422470768', avatar='messaging/clement.png'),
-    'aurelie': dict(id='aurelie', name=person_name('CHAUSSEZ', 'Aurélie'), role='Responsable des BTS · Relations clients',
+    'aurelie': dict(id='aurelie', name='Aurélie BAYARD-CHAUSSEZ', role='Chargée des relations clients',
                     email='aurelie@integraleacademy.com', phone='04 87 83 06 15',
-                    phone_link='+33487830615', avatar='messaging/aurelie.png'),
+                    phone_link='+33487830615', avatar='messaging/aurelie.png',
+                    mobile='07 69 39 04 57', mobile_link='+33769390457'),
 }
-BTS_ADVISER = {
-    **SENDERS['aurelie'],
-    'name': 'Aurélie BAYARD-CHAUSSEZ',
-    'role': 'Responsable des BTS',
-    'mobile': '07 69 39 04 57',
-    'mobile_link': '+33769390457',
-}
+BTS_ADVISER = {**SENDERS['aurelie'], 'role': 'Responsable des BTS'}
 LAYOUTS = {'crm': 'Signature CRM', 'letter': 'Courrier personnel'}
 DEFAULT_ACCENT = 'On avance avec vous.'
 
 
 BTS_LAYOUT = 'bts'
-BTS_MARKER = '<body data-academy-email="v1" data-bts-mail="aurelie"'
+BTS_MARKER = '<body data-academy-email="v1" data-bts-mail="aurelie" ' + FORM_MARKER
 
 
 def render_bts_email(title, content_html, *, eyebrow='BTS · Admissions', accent_title='',
-                     preview_text='', action_url=None, action_label=None, security_note=''):
-    return _environment.get_template('emails/bts.html').render(
-        title=title, section=eyebrow, accent_title=accent_title, preview_text=preview_text,
-        content=style_email_content(content_html, bts=True), sender=BTS_ADVISER,
-        static_root=academy_logo_url().rsplit('/', 1)[0], security_note=security_note,
-        action_url=_absolute_url(action_url) if action_url else None, action_label=action_label)
+                     preview_text='', action_url=None, action_label=None, security_note='', **context):
+    return render_branded_email(title, content_html, eyebrow=eyebrow, accent_title=accent_title,
+                                preview_text=preview_text, action_url=action_url, action_label=action_label,
+                                security_note=security_note, sender=BTS_ADVISER, bts=True, cover=BTS_COVER, **context)
 
 
 def email_options(data, *, bts=False):
@@ -46,7 +39,7 @@ def email_options(data, *, bts=False):
         ('sender_id', 'clement'), ('layout', 'crm'), ('accent_title', DEFAULT_ACCENT),
         ('action_url', ''), ('action_label', ''))}
     if not isinstance(options['sender_id'], str) or options['sender_id'] not in SENDERS:
-        raise ValueError('Choisissez Clément VAILLANT ou Aurélie CHAUSSEZ comme expéditeur.')
+        raise ValueError('Choisissez Clément VAILLANT ou Aurélie BAYARD-CHAUSSEZ comme expéditeur.')
     if not isinstance(options['layout'], str) or (options['layout'] not in LAYOUTS and not (bts and options['layout'] == BTS_LAYOUT)):
         raise ValueError('Choisissez une présentation proposée.')
     accent = options['accent_title']
@@ -71,25 +64,26 @@ def email_options(data, *, bts=False):
     return options
 
 
+def message_paragraphs(body):
+    return ''.join('<p>' + '<br>'.join(escape(p).split('\n')) + '</p>' for p in body.split('\n\n'))
+
+
 def render_school_email(subject, body, sender_id='clement', layout='crm', *, action_url='', action_label='', accent_title=DEFAULT_ACCENT, security_note='', eyebrow=None):
     if not isinstance(sender_id, str) or sender_id not in SENDERS:
-        raise ValueError('Choisissez Clément VAILLANT ou Aurélie CHAUSSEZ comme expéditeur.')
+        raise ValueError('Choisissez Clément VAILLANT ou Aurélie BAYARD-CHAUSSEZ comme expéditeur.')
     if not isinstance(layout, str) or layout not in (*LAYOUTS, BTS_LAYOUT):
         raise ValueError('Choisissez une présentation proposée.')
     if not isinstance(accent_title, str) or len(accent_title)>120 or any(ord(c)<32 for c in accent_title):
         raise ValueError('La phrase en italique doit tenir sur une ligne de 120 caractères maximum.')
+    content = message_paragraphs(body)
+    options = dict(accent_title=accent_title.strip(), preview_text=body.replace('\n', ' ')[:160],
+                   action_url=action_url, action_label=action_label, security_note=security_note)
     if layout == BTS_LAYOUT:
-        content = ''.join('<p>' + '<br>'.join(escape(p).split('\n')) + '</p>' for p in body.split('\n\n'))
-        return render_bts_email(subject, content, eyebrow='BTS · Scolarité', accent_title=accent_title.strip(),
-                                preview_text=body.replace('\n', ' ')[:160], action_url=action_url,
-                                action_label=action_label, security_note=security_note), dict(BTS_ADVISER)
+        return render_bts_email(subject, content, eyebrow=eyebrow or 'BTS · Scolarité', **options), dict(BTS_ADVISER)
     sender = dict(SENDERS[sender_id])
-    logo = academy_logo_url()
-    html = _environment.get_template('school_email.html').render(
-        subject=subject, paragraphs=body.split('\n\n'), preview_text=body.replace('\n', ' ')[:160],
-        sender=sender, layout=layout, logo_url=logo, accent_title=accent_title.strip(),
-        avatar_url=logo.rsplit('/', 1)[0] + '/' + sender['avatar'],
-        action_url=action_url, action_label=action_label, security_note=security_note, eyebrow=eyebrow)
+    html = render_branded_email(subject, content, eyebrow=eyebrow or 'Vie de l’école',
+                                sender=sender, letter=layout == 'letter',
+                                cover=COMPANY_COVER if eyebrow == 'RELATIONS ENTREPRISES' else None, **options)
     return html, sender
 
 

@@ -1,0 +1,49 @@
+{# Table-based components from the CRM's automatic training emails. #}
+{% macro button(label, url, secondary=false, centered=false) -%}
+<table role="presentation" {% if centered %}align="center"{% endif %} cellpadding="0" cellspacing="0" border="0" style="max-width:100%;margin:9px {{ 'auto' if centered else '0' }} 0"><tr>
+  <td align="center" bgcolor="{{ '#ffffff' if secondary else accent }}" style="border:1px solid {{ accent }};border-radius:25px;mso-padding-alt:11px 19px">
+    <a href="{{ url }}" style="display:block;padding:11px 19px;color:{{ accent if secondary else '#ffffff' }};font:700 15px/20px Arial,Helvetica,sans-serif;text-align:center;text-decoration:none;mso-padding-alt:0">{{ label }}</a>
+  </td>
+</tr></table>
+{%- endmacro %}
+
+{% macro heading(lead, tail, large=false) -%}
+<h2 class="{{ 'feature-title' if large else 'spread-heading' }}" style="margin:0;color:#192b39;font:700 {{ '33px/36px' if large else '21px/25px' }} Arial,Helvetica,sans-serif;letter-spacing:-.6px">{{ lead }}{% if tail %} <em style="font-family:Georgia,'Times New Roman',serif;font-weight:400;font-style:italic">{{ tail }}</em>{% endif %}</h2>
+{%- endmacro %}
+
+{% macro section(lead, tail, tone='standard') -%}
+{% if tone == 'action' %}
+<tr><td class="inset action-section" bgcolor="{{ tint }}" style="padding:21px 30px;background-color:{{ tint }};border-top:4px solid {{ accent }};color:#293844;font:15px/23px Arial,Helvetica,sans-serif">
+  {{ heading(lead, tail, true) }}<div style="margin-top:10px">{{ caller() }}</div>
+</td></tr>
+{% else %}
+<tr><td class="inset {{ 'dossier-section' if tone == 'dossier' else 'spread' }}" bgcolor="{{ tint if tone == 'dossier' else '#ffffff' }}" style="padding:{{ '16px' if tone == 'dossier' else '0' }} 30px">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;{% if tone != 'dossier' %}border-top:1px solid #ced9df{% endif %}"><tr>
+    <td class="spread-title" width="185" valign="{{ 'middle' if tone == 'dossier' else 'top' }}" style="width:185px;padding:{{ '0 18px 0 0' if tone == 'dossier' else '19px 18px 18px 0' }}">{{ heading(lead, tail) }}</td>
+    <td class="spread-copy" valign="{{ 'middle' if tone == 'dossier' else 'top' }}" style="padding:{{ '0' if tone == 'dossier' else '19px 0 18px' }};color:#293844;font:15px/22px Arial,Helvetica,sans-serif">{{ caller() }}</td>
+  </tr></table>
+</td></tr>
+{% endif %}
+{%- endmacro %}
+
+{% macro dossier(description, url='', label='Télécharger le dossier de présentation') -%}
+{% call section('📄 Dossier', 'de présentation', 'dossier') %}
+  <p style="margin:0{% if url %} 0 12px{% endif %}">{{ description }}</p>
+  {% if url %}{{ button(label, url) }}{% endif %}
+{% endcall %}
+{%- endmacro %}
+
+{% macro signature(person, static_root) -%}
+<table role="presentation" class="email-signature" align="left" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%"><tr>
+  <td class="signature-portrait" valign="top" width="60" style="width:60px;padding-right:13px">
+    <img src="{{ static_root }}/{{ person.avatar }}" width="56" height="56" alt="{{ person.name }}" style="display:block;width:56px;height:56px;border:2px solid #e6ebf2;border-radius:50%;object-fit:cover;background:#ffffff">
+  </td>
+  <td class="email-signature-details" align="left" valign="top" style="color:#516078;font:13px/20px Arial,Helvetica,sans-serif">
+    <strong style="font-size:15px;color:#172033">{{ person.name }}</strong><br>
+    {{ person.role }}{% if 'Intégrale Academy' not in person.role %} – Intégrale Academy{% endif %}<br>
+    <a href="tel:{{ person.phone_link }}" style="display:inline-block;color:#102c5c;font-weight:700;text-decoration:none">{{ person.phone }}</a>{% if person.email %} · <a href="mailto:{{ person.email }}" style="display:inline-block;white-space:nowrap;color:#102c5c;text-decoration:none">{{ person.email }}</a>{% endif %}<br>
+    {% if person.mobile %}<a href="tel:{{ person.mobile_link }}" style="color:#102c5c;text-decoration:none">{{ person.mobile }}</a> · Portable<br>{% endif %}
+    54 chemin du Carreou – 83480 Puget-sur-Argens
+  </td>
+</tr></table>
+{%- endmacro %}

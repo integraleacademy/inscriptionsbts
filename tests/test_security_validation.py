@@ -24,8 +24,8 @@ def candidate(**values):
 def test_validation_has_real_clickable_contacts_and_safe_personalization():
     html = mail_html('candidature_validee', program_code=SECURITY, prenom='Camille &lt;img src=x onerror=alert(1)&gt;')
     soup = BeautifulSoup(html, 'html.parser')
-    assert soup.h1.get_text(' ', strip=True) == 'Parcours sécurité en alternance'
-    assert 'Ta candidature est validée.' in soup.select_one('.mail-title').text
+    assert soup.h1.em.text == 'Parcours sécurité en alternance'
+    assert 'Ta candidature est validée.' in soup.h1.text
     assert soup.select_one('a[href="tel:+33487830615"]').text == '04 87 83 06 15'
     assert soup.select_one('a[href="tel:+33769390457"]').text == '07 69 39 04 57'
     assert soup.select_one('a[href="mailto:aurelie@integraleacademy.com"]')
@@ -36,10 +36,10 @@ def test_validation_has_real_clickable_contacts_and_safe_personalization():
     assert 'entretien' in email_plain_text(html)
     assert ADVISER['email'] in email_plain_text(html)
     assert 'Confirmer mon inscription' not in html and '/confirm-inscription' not in html
-    assert 'Fais le premier pas vers ton futur métier' in soup.text
+    assert 'Merci de votre confiance' in soup.select_one('.email-footer').text
     assert 'Votre parcours, notre engagement.' not in soup.text
     for detail in ('Ton projet et tes motivations', 'Ton organisation et tes disponibilités',
-                   'Les prochaines démarches', 'APS', 'A3P', 'SSIAP 1', 'TA BROCHURE EN PIÈCE JOINTE'):
+                   'Les prochaines démarches', 'APS', 'A3P', 'SSIAP 1', 'Ta brochure en pièce jointe'):
         assert detail in soup.text
 
 

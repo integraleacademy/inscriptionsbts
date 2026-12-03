@@ -6,7 +6,7 @@ from person_names import first_name, last_name
 from html import escape
 from campaign import ADMISSION_YEAR, candidate_year
 import unicodedata
-from branded_email import render_branded_email
+from branded_email import _environment, academy_logo_url, render_branded_email, style_email_content
 from school_email import render_bts_email
 from training_programs import BTS_LABELS as PROGRAM_LABELS, SECURITY, is_professional_title
 from utils import BTS_LABELS
@@ -20,536 +20,24 @@ def _normalize_mode_text(value: str) -> str:
         if unicodedata.category(c) != "Mn"
     )
 
-def admission_templates(*, archived_receipt=False, **kwargs):
+def admission_templates(**kwargs):
     """The source for both BTS deliveries and the administration catalogue."""
     rentree = kwargs.get("rentree_annee") or (candidate_year(kwargs) if kwargs.get("numero_dossier") else ADMISSION_YEAR)
     # === Variables de base ===
     prenom = escape(first_name(kwargs.get("prenom")))
     lien_espace = escape(kwargs.get("lien_espace", "#") or "#")
-    lien_confirmation = escape(kwargs.get("lien_confirmation", "#") or "#")
 
     # --- Mapping BTS (AUTO) ---
     bts_raw = (kwargs.get("bts_label", "") or "").strip().upper()
     bts_label = escape(BTS_LABELS.get(bts_raw, bts_raw))
 
-    # 🔹 Variables pour le récap
-    numero_dossier   = escape(kwargs.get("numero_dossier", "") or "")
-    form_nom         = escape(last_name(kwargs.get("form_nom")))
-    form_prenom      = escape(first_name(kwargs.get("form_prenom")))
-    form_email       = escape(kwargs.get("form_email", "") or "")
-    form_tel         = escape(kwargs.get("form_tel", "") or "")
-    form_mode_label_raw = escape(kwargs.get("form_mode_label", "") or "")
-    mode = _normalize_mode_text(form_mode_label_raw)
-
-    if "pres" in mode:
-        form_mode_label = "En présentiel à Puget-sur-Argens (Var – 83)"
-    elif "dist" in mode:
-        form_mode_label = "100% en ligne à distance en visioconférence ZOOM"
-    else:
-        form_mode_label = form_mode_label_raw
-
-
-
-
-    if archived_receipt:
-        commission_info = """Notre commission d'admission se réunit toutes les semaines et traite les dossiers par ordre d'arrivée.
-        Vous recevrez donc une réponse (<strong>avis Favorable</strong> ou <strong>avis Défavorable</strong>) dans un délai maximum de
-        <strong>10 à 15 jours</strong>. La réponse sera envoyée par <strong>mail</strong> et par <strong>SMS</strong>."""
-    else:
-        commission_info = (
-            "Notre commission d’admission se réunit un mercredi sur deux. "
-            "La date de passage de votre dossier est indiquée dans votre espace candidat."
-        )
-
+    mode = _normalize_mode_text(kwargs.get("form_mode_label", ""))
     # === Contenu des modèles ===
     templates = {
- "accuse_reception": {
-    "title": "Accusé de réception de votre candidature",
-    "content": f"""
-        <p>Bonjour {prenom},</p>
-
-        <!-- ✉️ INTRO SELON PRÉSENTIEL / DISTANCIEL -->
-        <p>
-        Nous avons bien reçu votre candidature concernant notre <strong>{bts_label}</strong> en alternance,
-        {"<strong>en présentiel (Puget sur Argens, Var)</strong>" if "présentiel" in form_mode_label.lower() or "puget" in form_mode_label.lower() else "<strong>100% en ligne à distance en visioconférence ZOOM</strong>"}.
-        Nous vous confirmons que votre candidature a bien été prise en compte et que nous allons étudier
-        votre dossier dans les prochains jours.
-        </p>
-
-        <p>
-        {commission_info}
-        </p>
-
-        <!-- 🧾 RÉCAP DU DOSSIER -->
-        <table width="100%" cellpadding="0" cellspacing="0"
-            style="background:#fef8e1;border:1px solid #f5dd9b;border-radius:10px;padding:14px 18px;margin:18px 0;">
-          <tr>
-            <td style="font-weight:600;padding-bottom:8px;font-size:15px;">
-              📄 Récapitulatif de votre candidature :
-            </td>
-          </tr>
-          <tr>
-            <td style="padding-left:4px;font-size:14px;line-height:1.6;">
-              <div><strong>Numéro de dossier :</strong> {numero_dossier}</div>
-              <div><strong>Prénom :</strong> {form_prenom}</div>
-              <div><strong>Nom :</strong> {form_nom}</div>
-              <div><strong>Email :</strong> {form_email}</div>
-              <div><strong>Téléphone :</strong> {form_tel}</div>
-              <div><strong>Formation :</strong> {bts_label}</div>
-              <div><strong>Mode :</strong> {form_mode_label}</div>
-            </td>
-          </tr>
-        </table>
-
-        <!-- 🔗 REDIRECTION UNIQUE -->
-        <p style="margin-top:15px;margin-bottom:6px;font-weight:600;font-size:15px;">
-          📌 Suivez les étapes de votre inscription directement depuis votre Espace Candidat :
-        </p>
-
-        <p style="text-align:center;margin-top:0;">
-            <a href="{lien_espace}" class="btn">🔑 Ouvrir mon espace étudiant</a>
-        </p>
-    """
-        +
-
-        # === BLOC DISTANCIEL SI MODE DISTANCE ===
-        (
-        """
-        <div style="background:#f3f7ff;border-left:4px solid #2b6cff;padding:18px;margin-top:28px;border-radius:10px;">
-          <h3 style="margin:0 0 10px 0;color:#2b6cff;">💻 Comment se déroule la formation 100% en ligne à distance ?</h3>
-
-          <p style="margin:0 0 10px 0;">
-          <strong>ÉCOLE 100 % en ligne :</strong><br>
-          Cette formation se déroule entièrement en visio-conférence (ZOOM) avec des formateurs expérimentés.
-          Les étudiants suivent un emploi du temps fixe, se connectent à des horaires précis et interagissent en temps réel.
-          </p>
-
-          <p style="margin:0 0 10px 0;">Ce n’est pas une plateforme e-learning : tout se déroule en direct comme dans une vraie classe.</p>
-
-          <p style="margin:0 0 10px 0;">Deux années entièrement à distance (aucun déplacement). Les devoirs sont transmis via l’espace étudiant.</p>
-
-          <p style="margin:0 0 10px 0;">L’examen final se déroule dans un lycée public.</p>
-
-          <p style="margin:0;"><strong>ENTREPRISE :</strong><br> En présentiel dans l’entreprise (alternance).</p>
-        </div>
-        """
-        if "distance" in form_mode_label.lower() or "en ligne" in form_mode_label.lower() or "dist" in form_mode_label.lower()
-        else ""
-        )
-        +
-
-        """
-<!-- ❓ FAQ COMPACTE – VERSION TEXTES DE CLÉMENT -->
-<div style="margin-top:32px;padding:18px;background:#fafafa;border-radius:10px;border:1px solid #eee;">
-  <h3 style="margin-top:0;color:#444;">❓ Questions fréquentes</h3>
-
-  <p><strong>J'ai des questions est-il possible d'échanger avec vous ?</strong><br>
-  Bien sûr, nous serons ravis de répondre à toutes vos questions lors d'un rendez-vous téléphonique.
-  Pour réserver un rendez-vous téléphonique vous pouvez nous contacter au
-  <strong>04 22 47 07 68</strong>.</p>
-
-  <p><strong>Dois-je obligatoirement signer un contrat d'apprentissage avant septembre {rentree} ?</strong><br>
-  Vous aurez jusqu’au mois de <strong>décembre {rentree}</strong> pour trouver une entreprise d’accueil et signer
-  un contrat d’apprentissage. Pas d'inquiétude : la plupart des contrats d’apprentissage se concrétisent
-  après la rentrée entre septembre et novembre. Vous pourrez donc commencer les cours au mois de septembre,
-  même si vous n'avez pas encore signé de contrat d'apprentissage.</p>
-
-  <p><strong>Avez-vous un réseau d'entreprises partenaires ?</strong><br>
-  En effet, nous travaillons avec un réseau d'entreprises partenaires et nous pourrons vous mettre en relation
-  selon votre profil et votre situation géographique. Dès que votre inscription aura été validée,
-  nous vous accompagnerons dans la recherche d'une entreprise pour la signature de votre contrat
-  d'apprentissage.</p>
-
-  <p><strong>La formation est-elle payante ?</strong><br>
-  La formation est totalement gratuite pour les apprentis. Elle est prise en charge par l'État lors de
-  la signature du contrat d'apprentissage avec l'entreprise.</p>
-
-  <p><strong>Quels sont les prérequis ?</strong><br>
-  Vous devez être titulaire d'un <strong>baccalauréat</strong> ou un autre diplôme de niveau 4.</p>
-
-  <p><strong>Quels sont vos agréments officiels ?</strong><br>
-  Notre Centre de Formation des Apprentis (CFA) est agréé par le Ministère de l'Éducation Nationale
-  (UAI Paris : 0756548K - UAI Côte d'Azur : 0831774C) et par le Préfet de la Région PACA
-  (NDA 93830600283). Nous sommes certifiés QUALIOPI, le label qui atteste de la qualité des formations
-  proposées. Découvrez tous nos agréments en
-  <a href="https://www.integraleacademy.com/ecole" style="color:#f4c45a;">cliquant-ici</a>.</p>
-
-  <p><strong>Vos diplômes sont-ils reconnus par l'État ?</strong><br>
-  Les diplômes que nous proposons (Brevet de Technicien Supérieur BTS) sont des diplômes officiels délivrés
-  par le Ministère de l'Éducation Nationale. L'examen se déroulera en fin de 2ème année dans un lycée public.</p>
-</div>
-
-
-
-<div style="margin-top:28px;padding:14px 18px;border-radius:10px;
-            background:#fff3d6;border:1px solid #f4c45a;">
-  <p style="margin:0;font-size:15px;color:#000;text-align:center;">
-    📘 Découvrez notre BTS en détails — 
-    <a href="https://www.integraleacademy.com/dossiersbts"
-       style="color:#000;font-weight:600;text-decoration:underline;">
-       télécharger le dossier de présentation
-    </a>
-  </p>
-</div>
-
-
-
-<!-- 🆘 ASSISTANCE – VERSION ÉPURÉE & PROPRE -->
-<div style="margin-top:28px;padding:18px;border-radius:10px;
-            background:#f8faff;border:1px solid #dce6f5;text-align:center;">
-
-  <p style="margin:0 0 12px 0;font-size:15px;color:#444;">
-    Vous avez des questions ?  
-    Appelez-nous au <strong>04 22 47 07 68</strong><br>
-    ou contactez l’assistance :
-  </p>
-
-  <a href="https://assistance-alw9.onrender.com/"
-     style="display:inline-block;background:#000;color:#fff;
-            padding:10px 18px;border-radius:8px;font-weight:600;
-            text-decoration:none;font-size:15px;">
-    🆘 Contacter l’assistance
-  </a>
-</div>
-
-
-
-    """
-},
-
-
-
-
-   "candidature_validee": {
-    "title": "Votre candidature est validée",
-    "content": f"""
-        <p>Bonjour {prenom},</p>
-
-        <!-- ✉️ INTRO SELON PRÉSENTIEL / DISTANCIEL -->
-        <p>
-        🎉 <strong>J'ai une bonne nouvelle !</strong><br>
-        Je fais suite à votre candidature concernant notre <strong>{bts_label}</strong> en alternance,
-        {"<strong>en présentiel (Puget sur Argens, Var)</strong>" if "présentiel" in form_mode_label.lower() or "puget" in form_mode_label.lower() else "<strong>en 100% en ligne à distance en visioconférence ZOOM</strong>"}.
-        <br><br>
-        Après avoir étudié votre dossier, j'ai le plaisir de vous informer que <strong>notre commission a décidé de donner un AVIS FAVORABLE ✅</strong> à votre demande d'admission au sein de notre école Intégrale Academy. <br> 
-        Il ne vous reste plus qu'à confirmer votre inscription pour intégrer notre école.<br> 
-        </p>
-
-        <!-- 🔔 MISE AU POINT IMPORTANTE -->
-        <div style="background:#fff7d6;padding:18px;border-radius:10px;border:1px solid #f5e2a0;font-size:15px;line-height:1.5;margin-top:20px;">
-            <p style="margin:0 0 8px 0;">
-                📍 <strong>Prochaine étape :</strong>
-            </p>
-
-            <p style="margin:0 0 12px 0;">
-                                Votre candidature a été validée, mais <a href="{lien_confirmation}" style="color:#000;text-decoration:underline;font-weight:600;">votre inscription n’est pas encore confirmée</a>.<br>
-                Pour intégrer notre école, vous devez confirmer votre inscription en cliquant sur le bouton ci-dessous :
-            </p>
-
-            <div style="text-align:center;margin-top:18px;">
-                                <a href="{lien_confirmation}" class="btn"
-                style="display:inline-block;background:#f4c45a;color:#000;padding:12px 22px;border-radius:8px;
-                        font-weight:600;text-decoration:none;font-size:15px;">
-                    ✨ Confirmer mon inscription
-                </a>
-            </div>
-        </div>
-
-        <!-- 🧾 RÉCAP DU DOSSIER -->
-        <table width="100%" cellpadding="0" cellspacing="0"
-            style="background:#fef8e1;border:1px solid #f5dd9b;border-radius:10px;padding:14px 18px;margin:22px 0;">
-          <tr>
-            <td style="font-weight:600;padding-bottom:8px;font-size:15px;">
-              📄 Récapitulatif de votre candidature :
-            </td>
-          </tr>
-          <tr>
-            <td style="padding-left:4px;font-size:14px;line-height:1.6;">
-              <div><strong>Numéro de dossier :</strong> {numero_dossier}</div>
-              <div><strong>Prénom :</strong> {form_prenom}</div>
-              <div><strong>Nom :</strong> {form_nom}</div>
-              <div><strong>Email :</strong> {form_email}</div>
-              <div><strong>Téléphone :</strong> {form_tel}</div>
-              <div><strong>Formation :</strong> {bts_label}</div>
-              <div><strong>Mode :</strong> {form_mode_label}</div>
-            </td>
-          </tr>
-        </table>
-
-        <!-- 🔗 REDIRECTION UNIQUE -->
-        <p style="margin-top:15px;margin-bottom:6px;font-weight:600;font-size:15px;">
-          📌 Suivez les étapes de votre inscription directement depuis votre Espace Candidat :
-        </p>
-
-        <p style="text-align:center;margin-top:0;">
-            <a href="{lien_espace}" class="btn">🔑 Ouvrir mon espace étudiant</a>
-        </p>
-    """
-    +
-
-    # === BLOC DISTANCIEL SI MODE DISTANCE ===
-    (
-    """
-    <div style="background:#f3f7ff;border-left:4px solid #2b6cff;padding:18px;margin-top:28px;border-radius:10px;">
-      <h3 style="margin:0 0 10px 0;color:#2b6cff;">💻 Comment se déroule la formation 100% en ligne à distance ?</h3>
-
-      <p style="margin:0 0 10px 0;">
-      <strong>ÉCOLE 100 % en ligne :</strong><br>
-      Cette formation se déroule entièrement en visio-conférence (ZOOM) avec des formateurs expérimentés.
-      Les étudiants suivent un emploi du temps fixe, se connectent à des horaires précis et interagissent en temps réel.
-      </p>
-
-      <p style="margin:0 0 10px 0;">Ce n’est pas une plateforme e-learning : tout se déroule en direct comme dans une vraie classe.</p>
-
-      <p style="margin:0 0 10px 0;">Deux années entièrement à distance (aucun déplacement). Les devoirs sont transmis via l’espace étudiant.</p>
-
-      <p style="margin:0 0 10px 0;">L’examen final se déroule dans un lycée public.</p>
-
-      <p style="margin:0;"><strong>ENTREPRISE :</strong><br> En présentiel dans l’entreprise (alternance).</p>
-    </div>
-    """
-    if "distance" in form_mode_label.lower() or "en ligne" in form_mode_label.lower() or "dist" in form_mode_label.lower()
-    else ""
-    )
-    +
-
-    """
-<!-- ❓ FAQ COMPACTE – VERSION TEXTES DE CLÉMENT -->
-<div style="margin-top:32px;padding:18px;background:#fafafa;border-radius:10px;border:1px solid #eee;">
-  <h3 style="margin-top:0;color:#444;">❓ Questions fréquentes</h3>
-
-  <p><strong>J'ai des questions est-il possible d'échanger avec vous ?</strong><br>
-  Bien sûr, nous serons ravis de répondre à toutes vos questions lors d'un rendez-vous téléphonique.
-  Pour réserver un rendez-vous téléphonique vous pouvez nous contacter au
-  <strong>04 22 47 07 68</strong>.</p>
-
-  <p><strong>Dois-je obligatoirement signer un contrat d'apprentissage avant septembre {rentree} ?</strong><br>
-  Vous aurez jusqu’au mois de <strong>décembre {rentree}</strong> pour trouver une entreprise d’accueil et signer
-  un contrat d’apprentissage. Pas d'inquiétude : la plupart des contrats d’apprentissage se concrétisent
-  après la rentrée entre septembre et novembre. Vous pourrez donc commencer les cours au mois de septembre,
-  même si vous n'avez pas encore signé de contrat d'apprentissage.</p>
-
-  <p><strong>Avez-vous un réseau d'entreprises partenaires ?</strong><br>
-  En effet, nous travaillons avec un réseau d'entreprises partenaires et nous pourrons vous mettre en relation
-  selon votre profil et votre situation géographique. Dès que votre inscription aura été validée,
-  nous vous accompagnerons dans la recherche d'une entreprise pour la signature de votre contrat
-  d'apprentissage.</p>
-
-  <p><strong>La formation est-elle payante ?</strong><br>
-  La formation est totalement gratuite pour les apprentis. Elle est prise en charge par l'État lors de
-  la signature du contrat d'apprentissage avec l'entreprise.</p>
-
-  <p><strong>Quels sont les prérequis ?</strong><br>
-  Vous devez être titulaire d'un <strong>baccalauréat</strong> ou un autre diplôme de niveau 4.</p>
-
-  <p><strong>Quels sont vos agréments officiels ?</strong><br>
-  Notre Centre de Formation des Apprentis (CFA) est agréé par le Ministère de l'Éducation Nationale
-  (UAI Paris : 0756548K - UAI Côte d'Azur : 0831774C) et par le Préfet de la Région PACA
-  (NDA 93830600283). Nous sommes certifiés QUALIOPI, le label qui atteste de la qualité des formations
-  proposées. Découvrez tous nos agréments en
-  <a href="https://www.integraleacademy.com/ecole" style="color:#f4c45a;">cliquant-ici</a>.</p>
-
-  <p><strong>Vos diplômes sont-ils reconnus par l'État ?</strong><br>
-  Les diplômes que nous proposons (Brevet de Technicien Supérieur BTS) sont des diplômes officiels délivrés
-  par le Ministère de l'Éducation Nationale. L'examen se déroulera en fin de 2ème année dans un lycée public.</p>
-</div>
-
-<div style="margin-top:28px;padding:14px 18px;border-radius:10px;
-            background:#fff3d6;border:1px solid #f4c45a;">
-  <p style="margin:0;font-size:15px;color:#000;text-align:center;">
-    📘 Découvrez notre BTS en détails — 
-    <a href="https://www.integraleacademy.com/dossiersbts"
-       style="color:#000;font-weight:600;text-decoration:underline;">
-       télécharger le dossier de présentation
-    </a>
-  </p>
-</div>
-
-<div style="margin-top:28px;padding:18px;border-radius:10px;
-            background:#f8faff;border:1px solid #dce6f5;text-align:center;">
-
-  <p style="margin:0 0 12px 0;font-size:15px;color:#444;">
-    Vous avez des questions ?  
-    Appelez-nous au <strong>04 22 47 07 68</strong><br>
-    ou contactez l’assistance :
-  </p>
-
-  <a href="https://assistance-alw9.onrender.com/"
-     style="display:inline-block;background:#000;color:#fff;
-            padding:10px 18px;border-radius:8px;font-weight:600;
-            text-decoration:none;font-size:15px;">
-    🆘 Contacter l’assistance
-  </a>
-</div>
-
-<p style="margin-top:30px;">
-    À très bientôt,
-</p>
-    """
-}, 
-
-"inscription_confirmee": {
-    "title": "Inscription confirmée BTS en alternance",
-    "content": f"""
-
-<p>Bonjour {prenom},</p>
-
-<p style="line-height:1.6;">
-    Nous vous remercions d'avoir confirmé votre inscription. 
-    🎉 C'est désormais <strong>officiel</strong> : vous êtes inscrit(e) en  
-    <strong>{bts_label}</strong> en alternance,<br>
-    {"<strong>en présentiel (Puget sur Argens, Var)</strong>" if "présentiel" in form_mode_label.lower() or "puget" in form_mode_label.lower() else "<strong>100% en ligne à distance en visioconférence ZOOM</strong>"}.
-</p>
-
-<!-- 🔔 BLOC PROCHAINE ÉTAPE -->
-<div style="background:#fff9e6;padding:20px;border-radius:12px;
-            border:1px solid #f1d28b;margin:25px 0;">
-    
-    <p style="margin:0 0 10px 0;font-size:16px;font-weight:700;color:#6a4d00;">
-        📍 Prochaine étape :
-    </p>
-
-    <p style="margin:0;line-height:1.6;">
-        Vous allez recevoir prochainement par courrier  
-        <strong>votre carte étudiante</strong> ainsi que  
-        <strong>votre certificat de scolarité</strong>. N'hésitez pas à nous contacter au 04 22 47 07 68 si vous avez la moindre question.
-    </p>
-</div>
-
-<!-- 🧾 RÉCAP DU DOSSIER -->
-<table width="100%" cellpadding="0" cellspacing="0"
-    style="background:#fef8e1;border:1px solid #f5dd9b;border-radius:10px;padding:14px 18px;margin:22px 0;">
-  <tr>
-    <td style="font-weight:600;padding-bottom:8px;font-size:15px;">
-      📄 Récapitulatif de votre candidature :
-    </td>
-  </tr>
-  <tr>
-    <td style="padding-left:4px;font-size:14px;line-height:1.6;">
-      <div><strong>Numéro de dossier :</strong> {numero_dossier}</div>
-      <div><strong>Prénom :</strong> {form_prenom}</div>
-      <div><strong>Nom :</strong> {form_nom}</div>
-      <div><strong>Email :</strong> {form_email}</div>
-      <div><strong>Téléphone :</strong> {form_tel}</div>
-      <div><strong>Formation :</strong> {bts_label}</div>
-      <div><strong>Mode :</strong> {form_mode_label}</div>
-    </td>
-  </tr>
-</table>
-
-<!-- 🔗 REDIRECTION UNIQUE -->
-<p style="margin-top:15px;margin-bottom:6px;font-weight:600;font-size:15px;">
-  📌 Suivez les étapes de votre inscription directement depuis votre Espace Candidat :
-</p>
-
-<p style="text-align:center;margin-top:0;">
-    <a href="{lien_espace}" class="btn">🔑 Ouvrir mon espace étudiant</a>
-</p>
-    """
-    +
-
-    # === BLOC DISTANCIEL SI MODE DISTANCE ===
-    (
-    """
-    <div style="background:#f3f7ff;border-left:4px solid #2b6cff;padding:18px;margin-top:28px;border-radius:10px;">
-      <h3 style="margin:0 0 10px 0;color:#2b6cff;">💻 Comment se déroule la formation 100% en ligne à distance ?</h3>
-
-      <p style="margin:0 0 10px 0;">
-      <strong>ÉCOLE 100 % en ligne :</strong><br>
-      Cette formation se déroule entièrement en visio-conférence (ZOOM) avec des formateurs expérimentés.
-      Les étudiants suivent un emploi du temps fixe, se connectent à des horaires précis et interagissent en temps réel.
-      </p>
-
-      <p style="margin:0 0 10px 0;">Ce n’est pas une plateforme e-learning : tout se déroule en direct comme dans une vraie classe.</p>
-
-      <p style="margin:0 0 10px 0;">Deux années entièrement à distance (aucun déplacement). Les devoirs sont transmis via l’espace étudiant.</p>
-
-      <p style="margin:0 0 10px 0;">L’examen final se déroule dans un lycée public.</p>
-
-      <p style="margin:0;"><strong>ENTREPRISE :</strong><br> En présentiel dans l’entreprise (alternance).</p>
-    </div>
-    """
-    if "distance" in form_mode_label.lower() or "en ligne" in form_mode_label.lower() or "dist" in form_mode_label.lower()
-    else ""
-    )
-    +
-
-    """
-<!-- ❓ FAQ COMPACTE – VERSION TEXTES DE CLÉMENT -->
-<div style="margin-top:32px;padding:18px;background:#fafafa;border-radius:10px;border:1px solid #eee;">
-  <h3 style="margin-top:0;color:#444;">❓ Questions fréquentes</h3>
-
-  <p><strong>J'ai des questions est-il possible d'échanger avec vous ?</strong><br>
-  Bien sûr, nous serons ravis de répondre à toutes vos questions lors d'un rendez-vous téléphonique.
-  Pour réserver un rendez-vous téléphonique vous pouvez nous contacter au
-  <strong>04 22 47 07 68</strong>.</p>
-
-  <p><strong>Dois-je obligatoirement signer un contrat d'apprentissage avant septembre {rentree} ?</strong><br>
-  Vous aurez jusqu’au mois de <strong>décembre {rentree}</strong> pour trouver une entreprise d’accueil et signer
-  un contrat d'apprentissage. Pas d'inquiétude : la plupart des contrats d’apprentissage se concrétisent
-  après la rentrée entre septembre et novembre. Vous pourrez donc commencer les cours au mois de septembre,
-  même si vous n'avez pas encore signé de contrat d'apprentissage.</p>
-
-  <p><strong>Avez-vous un réseau d'entreprises partenaires ?</strong><br>
-  En effet, nous travaillons avec un réseau d'entreprises partenaires et nous pourrons vous mettre en relation
-  selon votre profil et votre situation géographique. Dès que votre inscription aura été validée,
-  nous vous accompagnerons dans la recherche d'une entreprise pour la signature de votre contrat
-  d'apprentissage.</p>
-
-  <p><strong>La formation est-elle payante ?</strong><br>
-  La formation est totalement gratuite pour les apprentis. Elle est prise en charge par l'État lors de
-  la signature du contrat d'apprentissage avec l'entreprise.</p>
-
-  <p><strong>Quels sont les prérequis ?</strong><br>
-  Vous devez être titulaire d'un <strong>baccalauréat</strong> ou un autre diplôme de niveau 4.</p>
-
-  <p><strong>Quels sont vos agréments officiels ?</strong><br>
-  Notre Centre de Formation des Apprentis (CFA) est agréé par le Ministère de l'Éducation Nationale
-  (UAI Paris : 0756548K - UAI Côte d'Azur : 0831774C) et par le Préfet de la Région PACA
-  (NDA 93830600283). Nous sommes certifiés QUALIOPI, le label qui atteste de la qualité des formations
-  proposées. Découvrez tous nos agréments en
-  <a href="https://www.integraleacademy.com/ecole" style="color:#f4c45a;">cliquant-ici</a>.</p>
-
-  <p><strong>Vos diplômes sont-ils reconnus par l'État ?</strong><br>
-  Les diplômes que nous proposons (Brevet de Technicien Supérieur BTS) sont des diplômes officiels délivrés
-  par le Ministère de l'Éducation Nationale. L'examen se déroulera en fin de 2ème année dans un lycée public.</p>
-</div>
-
-<div style="margin-top:28px;padding:14px 18px;border-radius:10px;
-            background:#fff3d6;border:1px solid #f4c45a;">
-  <p style="margin:0;font-size:15px;color:#000;text-align:center;">
-    📘 Découvrez notre BTS en détails — 
-    <a href="https://www.integraleacademy.com/dossiersbts"
-       style="color:#000;font-weight:600;text-decoration:underline;">
-       télécharger le dossier de présentation
-    </a>
-  </p>
-</div>
-
-<div style="margin-top:28px;padding:18px;border-radius:10px;
-            background:#f8faff;border:1px solid #dce6f5;text-align:center;">
-
-  <p style="margin:0 0 12px 0;font-size:15px;color:#444;">
-    Vous avez des questions ?  
-    Appelez-nous au <strong>04 22 47 07 68</strong><br>
-    ou contactez l’assistance :
-  </p>
-
-  <a href="https://assistance-alw9.onrender.com/"
-     style="display:inline-block;background:#000;color:#fff;
-            padding:10px 18px;border-radius:8px;font-weight:600;
-            text-decoration:none;font-size:15px;">
-    🆘 Contacter l’assistance
-  </a>
-</div>
-
-<p style="margin-top:30px;">
-    À très bientôt,
-</p>
-    """
-},
-
-
+        'accuse_reception': {'title': 'Accusé de réception de votre candidature', 'template': 'emails/bts_admission.html'},
+        'candidature_validee': {'title': 'Votre candidature est validée', 'template': 'emails/bts_admission.html'},
+        'inscription_confirmee': {'title': 'Inscription confirmée BTS en alternance', 'template': 'emails/bts_admission.html'},
+        'relance_candidature_validee': {'title': 'Votre candidature est validée', 'template': 'emails/bts_admission.html'},
         "reconfirmation": {
             "title": "Reconfirmation d’inscription",
             "content": f"""
@@ -746,10 +234,6 @@ def admission_templates(*, archived_receipt=False, **kwargs):
                   </ul>
                 </div>
 
-                <p style="margin-top:20px;margin-bottom:6px;">
-                  💬 Besoin d’aide pour finaliser votre dossier ?<br>
-                  Contactez-nous au <strong>04 22 47 07 68</strong>.
-                </p>
 
                 <p style="margin-top:24px;">À très bientôt,</p>
             """
@@ -815,10 +299,6 @@ def admission_templates(*, archived_receipt=False, **kwargs):
                   </ul>
                 </div>
 
-                <p style="margin-top:20px;margin-bottom:6px;">
-                  💬 Besoin d’aide pour finaliser votre dossier ?<br>
-                  Contactez-nous au <strong>04 22 47 07 68</strong>.
-                </p>
 
                 <p style="margin-top:24px;">À très bientôt,</p>
             """
@@ -841,171 +321,6 @@ def admission_templates(*, archived_receipt=False, **kwargs):
         # =====================================================
         # 🔔 RELANCES (mail + SMS)
         # =====================================================
-  "relance_candidature_validee": {
-    "title": "Votre candidature est validée",
-    "content": f"""
-        <p>Bonjour {prenom},</p>
-
-        <!-- ✉️ INTRO SELON PRÉSENTIEL / DISTANCIEL -->
-     <p>
-    🔄 Je reviens vers vous suite à mon précédent mail.<br>
-    Vous n'avez pas encore confirmé votre inscription pour intégrer notre <strong>{bts_label}</strong> 🎓.<br>
-    Nous avons un nombre limité de places : si vous souhaitez intégrer notre école, pensez à confirmer votre inscription ⚠️.
-</p>
-
-
-        <!-- 🔔 MISE AU POINT IMPORTANTE -->
-        <div style="background:#fff7d6;padding:18px;border-radius:10px;border:1px solid #f5e2a0;font-size:15px;line-height:1.5;margin-top:20px;">
-            <p style="margin:0 0 8px 0;">
-                📍 <strong>Prochaine étape :</strong>
-            </p>
-
-            <p style="margin:0 0 12px 0;">
-                                Votre candidature a été validée, mais <a href="{lien_confirmation}" style="color:#000;text-decoration:underline;font-weight:600;">votre inscription n’est pas encore confirmée</a>.<br>
-                Pour intégrer notre école, vous devez confirmer votre inscription en cliquant sur le bouton ci-dessous :
-            </p>
-
-            <div style="text-align:center;margin-top:18px;">
-                                <a href="{lien_confirmation}" class="btn"
-                style="display:inline-block;background:#f4c45a;color:#000;padding:12px 22px;border-radius:8px;
-                        font-weight:600;text-decoration:none;font-size:15px;">
-                    ✨ Confirmer mon inscription
-                </a>
-            </div>
-        </div>
-
-        <!-- 🧾 RÉCAP DU DOSSIER -->
-        <table width="100%" cellpadding="0" cellspacing="0"
-            style="background:#fef8e1;border:1px solid #f5dd9b;border-radius:10px;padding:14px 18px;margin:22px 0;">
-          <tr>
-            <td style="font-weight:600;padding-bottom:8px;font-size:15px;">
-              📄 Récapitulatif de votre candidature :
-            </td>
-          </tr>
-          <tr>
-            <td style="padding-left:4px;font-size:14px;line-height:1.6;">
-              <div><strong>Numéro de dossier :</strong> {numero_dossier}</div>
-              <div><strong>Prénom :</strong> {form_prenom}</div>
-              <div><strong>Nom :</strong> {form_nom}</div>
-              <div><strong>Email :</strong> {form_email}</div>
-              <div><strong>Téléphone :</strong> {form_tel}</div>
-              <div><strong>Formation :</strong> {bts_label}</div>
-              <div><strong>Mode :</strong> {form_mode_label}</div>
-            </td>
-          </tr>
-        </table>
-
-        <!-- 🔗 REDIRECTION UNIQUE -->
-        <p style="margin-top:15px;margin-bottom:6px;font-weight:600;font-size:15px;">
-          📌 Suivez les étapes de votre inscription directement depuis votre Espace Candidat :
-        </p>
-
-        <p style="text-align:center;margin-top:0;">
-            <a href="{lien_espace}" class="btn">🔑 Ouvrir mon espace étudiant</a>
-        </p>
-    """
-    +
-
-    # === BLOC DISTANCIEL SI MODE DISTANCE ===
-    (
-    """
-    <div style="background:#f3f7ff;border-left:4px solid #2b6cff;padding:18px;margin-top:28px;border-radius:10px;">
-      <h3 style="margin:0 0 10px 0;color:#2b6cff;">💻 Comment se déroule la formation 100% en ligne à distance ?</h3>
-
-      <p style="margin:0 0 10px 0;">
-      <strong>ÉCOLE 100 % en ligne :</strong><br>
-      Cette formation se déroule entièrement en visio-conférence (ZOOM) avec des formateurs expérimentés.
-      Les étudiants suivent un emploi du temps fixe, se connectent à des horaires précis et interagissent en temps réel.
-      </p>
-
-      <p style="margin:0 0 10px 0;">Ce n’est pas une plateforme e-learning : tout se déroule en direct comme dans une vraie classe.</p>
-
-      <p style="margin:0 0 10px 0;">Deux années entièrement à distance (aucun déplacement). Les devoirs sont transmis via l’espace étudiant.</p>
-
-      <p style="margin:0 0 10px 0;">L’examen final se déroule dans un lycée public.</p>
-
-      <p style="margin:0;"><strong>ENTREPRISE :</strong><br> En présentiel dans l’entreprise (alternance).</p>
-    </div>
-    """
-    if "distance" in form_mode_label.lower() or "en ligne" in form_mode_label.lower() or "dist" in form_mode_label.lower()
-    else ""
-    )
-    +
-
-    """
-<!-- ❓ FAQ COMPACTE – VERSION TEXTES DE CLÉMENT -->
-<div style="margin-top:32px;padding:18px;background:#fafafa;border-radius:10px;border:1px solid #eee;">
-  <h3 style="margin-top:0;color:#444;">❓ Questions fréquentes</h3>
-
-  <p><strong>J'ai des questions est-il possible d'échanger avec vous ?</strong><br>
-  Bien sûr, nous serons ravis de répondre à toutes vos questions lors d'un rendez-vous téléphonique.
-  Pour réserver un rendez-vous téléphonique vous pouvez nous contacter au
-  <strong>04 22 47 07 68</strong>.</p>
-
-  <p><strong>Dois-je obligatoirement signer un contrat d'apprentissage avant septembre {rentree} ?</strong><br>
-  Vous aurez jusqu’au mois de <strong>décembre {rentree}</strong> pour trouver une entreprise d’accueil et signer
-  un contrat d’apprentissage. Pas d'inquiétude : la plupart des contrats d’apprentissage se concrétisent
-  après la rentrée entre septembre et novembre. Vous pourrez donc commencer les cours au mois de septembre,
-  même si vous n'avez pas encore signé de contrat d'apprentissage.</p>
-
-  <p><strong>Avez-vous un réseau d'entreprises partenaires ?</strong><br>
-  En effet, nous travaillons avec un réseau d'entreprises partenaires et nous pourrons vous mettre en relation
-  selon votre profil et votre situation géographique. Dès que votre inscription aura été validée,
-  nous vous accompagnerons dans la recherche d'une entreprise pour la signature de votre contrat
-  d'apprentissage.</p>
-
-  <p><strong>La formation est-elle payante ?</strong><br>
-  La formation est totalement gratuite pour les apprentis. Elle est prise en charge par l'État lors de
-  la signature du contrat d'apprentissage avec l'entreprise.</p>
-
-  <p><strong>Quels sont les prérequis ?</strong><br>
-  Vous devez être titulaire d'un <strong>baccalauréat</strong> ou un autre diplôme de niveau 4.</p>
-
-  <p><strong>Quels sont vos agréments officiels ?</strong><br>
-  Notre Centre de Formation des Apprentis (CFA) est agréé par le Ministère de l'Éducation Nationale
-  (UAI Paris : 0756548K - UAI Côte d'Azur : 0831774C) et par le Préfet de la Région PACA
-  (NDA 93830600283). Nous sommes certifiés QUALIOPI, le label qui atteste de la qualité des formations
-  proposées. Découvrez tous nos agréments en
-  <a href="https://www.integraleacademy.com/ecole" style="color:#f4c45a;">cliquant-ici</a>.</p>
-
-  <p><strong>Vos diplômes sont-ils reconnus par l'État ?</strong><br>
-  Les diplômes que nous proposons (Brevet de Technicien Supérieur BTS) sont des diplômes officiels délivrés
-  par le Ministère de l'Éducation Nationale. L'examen se déroulera en fin de 2ème année dans un lycée public.</p>
-</div>
-
-<div style="margin-top:28px;padding:14px 18px;border-radius:10px;
-            background:#fff3d6;border:1px solid #f4c45a;">
-  <p style="margin:0;font-size:15px;color:#000;text-align:center;">
-    📘 Découvrez notre BTS en détails — 
-    <a href="https://www.integraleacademy.com/dossiersbts"
-       style="color:#000;font-weight:600;text-decoration:underline;">
-       télécharger le dossier de présentation
-    </a>
-  </p>
-</div>
-
-<div style="margin-top:28px;padding:18px;border-radius:10px;
-            background:#f8faff;border:1px solid #dce6f5;text-align:center;">
-
-  <p style="margin:0 0 12px 0;font-size:15px;color:#444;">
-    Vous avez des questions ?  
-    Appelez-nous au <strong>04 22 47 07 68</strong><br>
-    ou contactez l’assistance :
-  </p>
-
-  <a href="https://assistance-alw9.onrender.com/"
-     style="display:inline-block;background:#000;color:#fff;
-            padding:10px 18px;border-radius:8px;font-weight:600;
-            text-decoration:none;font-size:15px;">
-    🆘 Contacter l’assistance
-  </a>
-</div>
-
-<p style="margin-top:30px;">
-    À très bientôt,
-</p>
-    """
-}, 
         "relance_reconfirmation": {
             "title": "Relance – Reconfirmez votre inscription à Intégrale Academy",
             "content": f"""
@@ -1028,7 +343,7 @@ def admission_templates(*, archived_receipt=False, **kwargs):
                 <p style="text-align:center;margin:25px 0;">
                     <a href="{lien_espace}" class="btn">📎 Envoyer mes nouvelles pièces</a>
                 </p>
-                <p>Notre équipe reste disponible si besoin d’aide.</p>
+
             """
         },
 
@@ -1103,9 +418,7 @@ def admission_templates(*, archived_receipt=False, **kwargs):
                     </p>
                 </div>
 
-                <p>
-                    Je reste à votre disposition si vous avez la moindre question.
-                </p>
+
             """
         },
 
@@ -1127,7 +440,7 @@ def admission_templates(*, archived_receipt=False, **kwargs):
                 <p style="margin-top:20px;">
                   Ce dossier est prêt à être transmis à votre contact au Pôle Alternance.
                 </p>
-                <p>Bonne journée ☀️<br><b>L’équipe Intégrale Academy</b></p>
+                <p>Bonne journée,</p>
             """
         }
     }  # 👈 FIN du dictionnaire templates
@@ -1143,27 +456,57 @@ def admission_templates(*, archived_receipt=False, **kwargs):
             <p>À très bientôt,</p>
         """
 
-    receipt_closing = 'À très bientôt,'
-    if archived_receipt:
-        receipt_closing += '<br>\n<strong>L’équipe Intégrale Academy</strong>'
-    templates['accuse_reception']['content'] += '<p style="margin-top:30px;">' + receipt_closing + '</p>'
-    for template in templates.values():
-        template['content'] = template['content'].replace('{rentree}', str(rentree))
     return templates
+
+
+def _admission_details(values, *, historical=False):
+    mode_text = values.get('form_mode_label') or ''
+    mode = _normalize_mode_text(mode_text)
+    onsite = 'pres' in mode or 'puget' in mode
+    distance = 'dist' in mode or 'ligne' in mode
+    mode_label = ('En présentiel à Puget-sur-Argens (Var – 83)' if onsite else
+                  '100% en ligne à distance en visioconférence ZOOM' if distance else mode_text)
+    raw_course = (values.get('bts_label') or '').strip()
+    if historical:
+        course = BTS_LABELS.get(raw_course.upper(), raw_course.upper())
+    else:
+        course = PROGRAM_LABELS.get(values.get('program_code') or raw_course, raw_course)
+    return dict(first=first_name(values.get('prenom')), form_first=first_name(values.get('form_prenom')),
+                last=last_name(values.get('form_nom')), email=values.get('form_email') or '',
+                phone=values.get('form_tel') or '', number=values.get('numero_dossier') or '',
+                course=course, mode_label=mode_label, distance=distance,
+                introduction_mode='en présentiel (Puget sur Argens, Var)' if onsite else '100% en ligne à distance en visioconférence ZOOM',
+                year=values.get('rentree_annee') or (candidate_year(values) if values.get('numero_dossier') else ADMISSION_YEAR),
+                portal_url=(None if historical else values.get('lien_candidat')) or values.get('lien_espace') or '#',
+                confirmation_url=values.get('lien_confirmation') or '#')
+
+
+def _archived_receipt(title, values):
+    content = _environment.get_template('emails/archive/receipt.html').render(**_admission_details(values, historical=True))
+    return _environment.get_template('email_base.html').render(
+        email_title=title, email_content=style_email_content(content, archived=True),
+        preview_text=title, official_logo_url=academy_logo_url())
 
 
 def mail_html(template_name, *, details_html='', archived_receipt=False, **kwargs):
     from formation_messages import NOTICES, notice
     program = kwargs.get('program_code')
-    if (program == SECURITY or is_professional_title(program)) and template_name in NOTICES:
-        return notice(template_name, program, first_name(kwargs.get('prenom')), kwargs.get('lien_espace'),
+    if (program == SECURITY or is_professional_title(program)) and (template_name in NOTICES or template_name == 'reconfirmation_demandee'):
+        space = (kwargs.get('lien_candidat') if template_name in ('reconfirmation_validee', 'inscription_confirmee') else None) or kwargs.get('lien_espace')
+        return notice(template_name, program, first_name(kwargs.get('prenom')), space,
                       kwargs.get('lien_confirmation'), details_html=details_html)
-    tpl = admission_templates(archived_receipt=archived_receipt, **kwargs).get(template_name)
+    tpl = admission_templates(**kwargs).get(template_name)
     if not tpl:
         return f'<p>Modèle inconnu : {escape(template_name)}</p>'
+    if archived_receipt and template_name == 'accuse_reception':
+        return _archived_receipt(tpl['title'], kwargs)
+    if 'template' in tpl:
+        data = _admission_details(kwargs)
+        return render_bts_email(tpl['title'], details_html, template=tpl['template'],
+                                stage=template_name, accent_title=data['course'], closing='Je vous souhaite une excellente journée,', **data)
     content = tpl['content'] + details_html
-    if archived_receipt or template_name == 'pole_alternance':
-        return render_branded_email(tpl['title'], content)
+    if template_name == 'pole_alternance':
+        return render_branded_email(tpl['title'], content, eyebrow='Pôle Alternance')
     section = 'BTS · Parcoursup' if template_name.startswith('parcoursup') else 'BTS · Admissions'
     course = PROGRAM_LABELS.get(program or kwargs.get('bts_label'), kwargs.get('bts_label') or '')
     return render_bts_email(tpl['title'], content, eyebrow=section, accent_title=course)

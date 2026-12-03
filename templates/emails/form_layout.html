@@ -1,0 +1,74 @@
+{% from 'emails/form_components.html' import button, section, signature with context -%}
+<!doctype html>
+<html lang="fr"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light">
+<title>{{ title }}</title>
+<style>
+  body {margin:0;padding:0}
+  table,td {mso-table-lspace:0pt;mso-table-rspace:0pt}
+  @media only screen and (max-width:600px) {
+    .outer {padding:0!important}
+    .inset {padding-left:22px!important;padding-right:22px!important}
+    .cover-title,.cover-title em {font-size:38px!important;line-height:40px!important}
+    .spread-title,.spread-copy {display:block!important;width:auto!important}
+    .spread-title {padding:16px 0 5px!important}.spread-copy {padding:0 0 15px!important}
+    .feature-title {font-size:29px!important;line-height:32px!important}
+  }
+  @media only screen and (max-width:380px) {
+    .inset {padding-left:16px!important;padding-right:16px!important}
+    .cover-title,.cover-title em {font-size:32px!important;line-height:35px!important}
+    .academy-wordmark {font-size:13px!important}.mast-course {font-size:9px!important;letter-spacing:.5px!important}
+    .signature-portrait {width:48px!important;padding-right:8px!important}.signature-portrait img {width:44px!important;height:44px!important}
+  }
+  @media only screen and (max-width:300px) {
+    .signature-panel {padding-left:12px!important;padding-right:12px!important}
+    .email-signature-details {font-size:12px!important}
+    .signature-portrait {width:40px!important;padding-right:6px!important}.signature-portrait img {width:36px!important;height:36px!important}
+  }
+</style></head>
+<body data-academy-email="v1"{% if bts %} data-bts-mail="aurelie"{% endif %} data-mail-design="formulaire"{% if not bts and sender.id == 'aurelie' %} data-admissions-mail="aurelie"{% endif %} bgcolor="#e9edf0" style="margin:0;padding:0;background:#e9edf0;color:#172634;font-family:Arial,Helvetica,sans-serif;-webkit-text-size-adjust:100%">
+<div aria-hidden="true" style="display:none!important;visibility:hidden;mso-hide:all;overflow:hidden;max-height:0;max-width:0;opacity:0;font-size:1px;line-height:1px">{{ preview_text or title }}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#e9edf0" style="width:100%;table-layout:fixed"><tr><td class="outer" align="center" style="padding:24px 10px 32px">
+<!--[if mso]><table role="presentation" width="660" align="center" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
+<table role="presentation" class="form-mail" align="center" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:660px;table-layout:fixed;background-color:#ffffff">
+  <tr><td class="inset" bgcolor="#111c28" style="padding:16px 30px 0">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-bottom:1px solid #40505e"><tr>
+      <td style="padding:0 10px 12px 0"><span class="academy-wordmark" style="display:inline-block;color:#ffffff;font:800 16px/20px Arial,Helvetica,sans-serif;letter-spacing:.5px;white-space:nowrap">INTÉGRALE <span style="color:#f2c46b">ACADEMY</span></span></td>
+      <td class="mast-course" align="right" style="padding-bottom:12px;color:#ffcfb4;font:700 10px/14px Arial,Helvetica,sans-serif;letter-spacing:1.2px;text-transform:uppercase">{{ eyebrow }}</td>
+    </tr></table>
+  </td></tr>
+  <tr><td class="inset email-hero" align="left" bgcolor="#111c28" style="padding:22px 30px 20px;overflow-wrap:anywhere">
+    <h1 class="cover-title email-title" style="margin:0;color:#ffffff;font:800 48px/49px Arial,Helvetica,sans-serif;letter-spacing:-2px">{{ title }}{% if accent_title and not letter %}<br>
+      <em class="email-accent" style="color:#ffcfb4;font:italic 42px/46px Georgia,'Times New Roman',serif;letter-spacing:-1.6px">{{ accent_title }}</em>{% endif %}</h1>
+  </td></tr>
+  {% if cover %}<tr><td bgcolor="#111c28" style="padding:0;font-size:0;line-height:0;border-bottom:3px solid {{ accent }}">
+    <img class="cover-art" src="{{ static_root }}/{{ cover[0] }}" width="660" alt="{{ cover[1] }}" style="display:block;width:100%;max-width:660px;height:auto;border:0">
+  </td></tr>{% endif %}
+  {% if letter and accent_title %}<tr><td class="inset" bgcolor="{{ tint }}" style="padding:13px 30px;border-bottom:3px solid {{ accent }}">
+    <em class="email-accent" style="color:#182b38;font:italic 20px/25px Georgia,'Times New Roman',serif">{{ accent_title }}</em>
+  </td></tr>{% endif %}
+  <tr><td class="inset email-message" align="left" style="padding:22px 30px 14px;color:#25333d;font:16px/24px Arial,Helvetica,sans-serif;overflow-wrap:anywhere">
+    {% block message %}{{ content|safe }}{% endblock %}
+    {% if security_note and not action_url %}<p style="margin:16px 0 0;border-left:3px solid {{ accent }};padding:3px 0 3px 11px;color:#334450;font:italic 16px/23px Georgia,serif">{{ security_note }}</p>{% endif %}
+  </td></tr>
+  {% if action_url and action_label %}
+    {% call section('📌 Prochaine', 'étape', 'action') %}
+      {% if security_note %}<p style="margin:0 0 12px">{{ security_note }}</p>{% endif %}
+      {{ button(action_label, action_url, secondary=true, centered=true) }}
+    {% endcall %}
+  {% endif %}
+  {% block sections %}{% endblock %}
+  <tr><td class="inset signature-panel" bgcolor="#ffffff" style="padding:22px 30px;color:#293844;font:16px/24px Arial,Helvetica,sans-serif;overflow-wrap:anywhere">
+    {% if closing %}<p style="margin:0 0 12px">{{ closing }}</p>{% endif %}
+    {{ signature(sender, static_root) }}
+  </td></tr>
+  <tr><td class="inset email-footer" align="left" bgcolor="#111c28" style="border-top:3px solid {{ accent }};padding:15px 30px;color:#cbd4db;font:11px/17px Arial,Helvetica,sans-serif">
+    © Intégrale Academy — Merci de votre confiance 💛<br>
+    SIREN 840 899 884 - NDA 93830600283<br>
+    Certification Nationale QUALIOPI : n°03169 en date du 21/10/2024<br>
+    UAI Côte d’Azur 0831774C - UAI Paris 0756548K<br>
+    <a href="https://www.integraleacademy.com" style="color:#cbd4db;text-decoration:none">integraleacademy.com</a>
+  </td></tr>
+</table>
+<!--[if mso]></td></tr></table><![endif]-->
+</td></tr></table></body></html>

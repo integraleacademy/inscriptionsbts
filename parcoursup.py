@@ -8,7 +8,8 @@ from datetime import datetime
 from flask import Blueprint, render_template, request, jsonify, redirect, url_for, flash, send_file, session
 from werkzeug.utils import secure_filename
 from utils import send_mail, send_sms_brevo
-from branded_email import brand_existing_email
+from branded_email import BRAND_MARKER
+from school_email import render_bts_email
 from email_archive import preview_html
 from mail_templates import mail_html
 from sms_templates import sms_text
@@ -674,7 +675,8 @@ def _ocr_extract_from_image(file_storage):
 
 
 def _send_parcoursup_email(cur, cid, kind, email, subject, markup, when, **extra):
-    markup = brand_existing_email(subject, markup)
+    if BRAND_MARKER not in markup:
+        markup = render_bts_email(subject, markup, eyebrow='BTS · Parcoursup')
     provider = send_mail(email, subject, markup)
     if provider:
         cur.execute("""INSERT OR IGNORE INTO parcoursup_email_copies(person_id,message_id,html) VALUES(?,?,?)""",
@@ -1431,9 +1433,9 @@ def relancer_individuel(cid):
     now = datetime.now().isoformat()
 
     try:
-        # 🔗 Lien espace candidat (affiché dans le mail et SMS)
+        # This invitation precedes the creation of a dossier and its private slug.
         base_url = os.getenv("BASE_URL", "https://inscriptionsbts.onrender.com").rstrip("/")
-        lien_espace = f"{base_url}/espace/{cid}"
+        lien_espace = f"{base_url}/"
 
         # 📬 Génération des contenus depuis les templates
         mail_body = mail_html("parcoursup_relance", prenom=prenom, bts_label=formation, lien_espace=lien_espace)

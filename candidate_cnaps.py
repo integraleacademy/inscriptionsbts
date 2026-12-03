@@ -17,7 +17,7 @@ from datetime import datetime
 import requests
 from flask import abort, jsonify, request, session
 
-from branded_email import _environment, academy_logo_url
+from branded_email import SECURITY_COVER, render_branded_email
 from security_admission import ADVISER
 from security_intake import today as paris_today
 from training_programs import SECURITY
@@ -43,10 +43,10 @@ def collection_email(row):
         raise ValueError('Cette collecte est réservée au parcours sécurité en alternance.')
     first = str(row.get('prenom') or '').strip()
     subject = 'Ton autorisation d’entrée en formation · Ministère de l’intérieur (CNAPS)'
-    logo = academy_logo_url()
-    return subject, _environment.get_template('emails/security_cnaps_collection.html').render(
-        first=first, subject=subject, adviser=ADVISER,
-        logo_url=logo, avatar_url=logo.rsplit('/', 1)[0] + '/' + ADVISER['avatar'],
+    return subject, render_branded_email(
+        'Ton autorisation d’entrée en formation', template='emails/security_cnaps_collection.html',
+        first=first, sender=ADVISER, eyebrow='Parcours sécurité en alternance',
+        accent_title='Ministère de l’intérieur (CNAPS)', cover=SECURITY_COVER, closing='À bientôt,',
         collection_url=COLLECTION_URL,
         official_information_url=(
             'https://www.cnaps.interieur.gouv.fr/Demarches-en-ligne/'
