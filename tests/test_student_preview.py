@@ -119,3 +119,35 @@ def test_preview_matches_a_login_and_preserves_existing_student_session(school):
         assert tuple(account) == (1, 1)
     assert not page(application.app.test_client().get('/espace/bob')).select_one('.student-portal-nav')
     assert student.get('/admin/candidat/unknown/espace', follow_redirects=True).status_code == 404
+
+
+def test_candidate_button_shows_the_admissions_view_even_with_a_student_login(school):
+    auth(school)
+    with application.db() as conn:
+        conn.execute("UPDATE candidats SET statut='preinscription' WHERE id='alice'")
+    sheet = page(school.get('/admin/candidat/alice'))
+    button = sheet.select_one('a[data-candidate-portal]:not([hidden])')
+    assert button.get_text(strip=True) == 'Espace candidat'
+    url = button['href']
+    public = page(school.get('/espace/alice')).select_one('.candidate-portal')
+    with application.db() as conn:
+        ensure_account_schema(conn)
+        conn.execute("INSERT INTO student_accounts VALUES('account','hash',0,1,0,0)")
+        conn.execute("INSERT INTO student_account_members VALUES('alice','account')")
+        conn.execute("UPDATE candidats SET slug_public=NULL WHERE id='alice'")
+    with school.session_transaction() as state:
+        identity = dict(account_id='account', candidate_id='alice', version=1, expires_at=4102444800)
+        state['_student_auth'] = identity
+    actual = page(school.get(url))
+    assert actual.select_one('.candidate-portal').get_text(strip=True) == public.get_text(strip=True)
+    assert 'TON ESPACE CANDIDAT' in actual.get_text() and not actual.select_one('.student-portal-nav')
+    assert actual.select_one('a[href="/admin/candidat/alice"]')
+    assert 'Ton planning' in page(open_from_sheet(school, 'alice')).get_text()
+    assert page(school.get('/admin/candidat/bob')).select_one('a[data-candidate-portal][hidden]')
+    with school.session_transaction() as state:
+        assert state['admin_ok'] and state['_student_auth'] == identity
+    with application.db() as conn:
+        assert conn.execute("SELECT slug_public FROM candidats WHERE id='alice'").fetchone()[0] is None
+    assert school.post(url).status_code == 405
+    assert school.get(url.replace('/alice', '/unknown')).status_code == 404
+    assert application.app.test_client().get(url).status_code == 403

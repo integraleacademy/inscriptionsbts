@@ -147,3 +147,23 @@ body.academy-ui.candidate-sheet-page .sheet-information-extras .sheet-key-dates 
 .photo-zoom-buttons .btn { flex:1; font-size:19px; padding:3px; min-height:32px; }
 .photo-crop-tools .photo-crop-hint { margin:-6px 0 2px; }
 @media(max-width:580px) { .photo-zoom-buttons { grid-column:1/-1; } }
+
+/* Candidate mail reader */
+#email-history .sent-mail-count { margin: 0 0 12px; color: #53647b; font-size: .9rem; }
+.sent-mail-list { display: grid; gap: 12px; }
+.sent-mail { min-width: 0; overflow: hidden; border: 1px solid #dce3ec; border-radius: 12px; background: #fff; }
+.sent-mail summary { display: flex; align-items: center; gap: 12px; padding: 16px; cursor: pointer; list-style: none; }
+.sent-mail summary::-webkit-details-marker { display: none; }
+.sent-mail summary:focus-visible { outline: 2px solid #3269da; outline-offset: -3px; }
+.sent-mail-icon { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 9px; background: #edf2ff; color: #345fae; }
+.sent-mail-icon svg, .sent-mail-chevron { width: 18px; height: 18px; }
+.sent-mail-heading { display: grid; gap: 3px; min-width: 0; overflow-wrap: anywhere; color: #526179; font-size: .85rem; line-height: 1.5; }
+.sent-mail-heading strong { color: #17243b; font-size: 1rem; }
+.sent-mail-chevron { flex: none; margin-left: auto; }
+.sent-mail[open] .sent-mail-chevron { transform: rotate(180deg); }
+.sent-mail-content { border-top: 1px solid #dce3ec; }
+.sent-mail-expand { display: block; width: fit-content; margin: 9px 14px 9px auto; font-size: .85rem; font-weight: 600; }
+.sent-mail iframe { display: block; width: 100%; height: clamp(340px, 70vh, 840px); border: 0; background: #f3f5f8; }
+#email-history .sent-mail-content p, .sent-mail-text { margin: 12px 16px; }
+.sent-mail-text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 1rem; line-height: 1.65; }
+.sheet-header-actions [data-candidate-portal][hidden] { display: none; }

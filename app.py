@@ -13,7 +13,9 @@ from candidate_access import register_candidate_access, get_authenticated_studen
 from candidate_messages import register_candidate_messages
 from candidate_photos import photo_response, register_candidate_photos
 from formation_intake import admission_titles, open_title_promotions, ensure_schema as ensure_formation_schema, register_formation_intake
-from candidate_email_history import archived_body, history as candidate_email_history
+from branded_email import brand_existing_email
+from candidate_email_history import email_preview, history as candidate_email_history
+from email_archive import archived_body, preview_html
 from candidate_csv_import import register_candidate_import
 from candidate_creation import register_candidate_creation
 from candidate_project import project_context, register_candidate_project
@@ -771,6 +773,8 @@ def ensure_schema():
             print(f"🧱 Ajout automatique de la colonne {col} dans 'candidats'")
             cur.execute(f"ALTER TABLE candidats ADD COLUMN {col} TEXT DEFAULT ''")
 
+    if "email_html" not in {r[1] for r in cur.execute("PRAGMA table_info(logs)")}:
+        cur.execute("ALTER TABLE logs ADD COLUMN email_html TEXT")
     conn.commit()
     conn.close()
 
@@ -840,18 +844,19 @@ with app.app_context():
     ensure_logs_cid_column()
 
 
-def log_event(candidat, type_, payload_dict):
+def log_event(candidat, type_, payload_dict, email_html=None):
     cid = candidat["id"] if isinstance(candidat, dict) else candidat
     nd = candidat.get("numero_dossier","") if isinstance(candidat, dict) else ""
     payload = json.dumps(payload_dict, ensure_ascii=False)
+    archived_html = preview_html(email_html) if email_html and type_ == "MAIL_ENVOYE" else None
     attempt = 0
     while attempt < 5:
         try:
             conn = db()
             cur = conn.cursor()
             cur.execute(
-                "INSERT INTO logs (id, candidat_id, numero_dossier, type, payload, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-                (str(uuid.uuid4()), cid, nd, type_, payload, datetime.now().isoformat())
+                "INSERT INTO logs (id, candidat_id, numero_dossier, type, payload, created_at, email_html) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (str(uuid.uuid4()), cid, nd, type_, payload, datetime.now().isoformat(), archived_html)
             )
             conn.commit()
             conn.close()
@@ -871,10 +876,11 @@ def log_event(candidat, type_, payload_dict):
 
 def send_dossier_mail(row, subject, html, kind):
     recipient = row.get('email', '')
+    html = brand_existing_email(subject, html)
     provider = send_mail(recipient, subject, html)
     log_event(row, 'MAIL_ENVOYE' if provider else 'MESSAGE_ECHEC',
               dict(type=kind, canal='email', destinataire=recipient, objet=subject,
-                   message=archived_body(html), message_id=str(provider or '')))
+                   message=archived_body(html), message_id=str(provider or '')), html)
 
 
 def get_counter_for_today(conn):
@@ -1659,7 +1665,7 @@ def admin_candidate_sheet(cid):
         row['date_naissance'] = birth_date.isoformat()
     return render_template(
         'candidate_sheet.html', **school_context, row=row, statuts=STATUTS, year=year,
-        candidate_age=age, current_promotion=current_promotion, available_promotions=available_promotions,
+        candidate_age=age, enrolled_statuses=ENROLLED, current_promotion=current_promotion, available_promotions=available_promotions,
         candidate_photo_url=url_for('admin_candidate_photo', cid=cid) if parse_list(row.get('fichiers_photo')) else None,
         student_card_dates=student_card_dates(row),
         title=person_name(row.get('nom'), row.get('prenom')) + ' · Plateforme de gestion des BTS',
@@ -1675,8 +1681,27 @@ def admin_candidate_emails(cid):
         if not row:
             abort(404)
         messages = candidate_email_history(conn, row)
-    response = app.make_response(render_template('_candidate_email_history.html', messages=messages))
+    response = app.make_response(render_template('_candidate_email_history.html', messages=messages, cid=cid))
     response.headers['Cache-Control'] = 'private, no-store'
+    return response
+
+
+@app.get('/admin/candidat/<cid>/emails/<key>')
+def admin_candidate_email_preview(cid, key):
+    if not require_admin():
+        abort(403)
+    with closing(db()) as conn:
+        row = get_candidat(conn, cid)
+        document = email_preview(conn, row, key) if row else None
+    if document is None:
+        abort(404)
+    response = app.make_response(document)
+    response.headers.update({
+        'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; "
+                                   "base-uri 'none'; form-action 'none'; frame-ancestors 'self'",
+    })
+    response.vary.add('Cookie')
     return response
 
 
@@ -2983,7 +3008,22 @@ def espace_candidat(slug):
     if not row:
         abort(404)
 
-    row = dict(row)
+    return render_candidate_portal(dict(row), slug=slug)
+
+
+@app.get('/consultation-candidat/<cid>')
+def admin_candidate_portal(cid):
+    if not require_admin():
+        abort(403)
+    with closing(db()) as conn:
+        row = get_candidat(conn, cid)
+    if not row:
+        abort(404)
+    g.student_portal_path = '/espace/mon-dossier'
+    return render_candidate_portal(row, admissions_preview=True)
+
+
+def render_candidate_portal(row, slug=None, admissions_preview=False):
     statut = (row.get("statut") or "").lower()
     commentaire = row.get("commentaires") or ""
 
@@ -3013,7 +3053,7 @@ def espace_candidat(slug):
 
     portal_today = dict(role='student', requires_login=True,
                         planning_url=url_for('candidate_login'), today_label='')
-    identity = get_authenticated_student(app, db)
+    identity = None if admissions_preview else get_authenticated_student(app, db)
     student_overview = None
     if identity and identity['candidate_id'] == row['id']:
         with closing(db()) as planning_conn:
@@ -3024,9 +3064,11 @@ def espace_candidat(slug):
     if parse_list(row.get('fichiers_photo')):
         photo_url = (url_for('candidate_photo', slug=slug) if slug is not None
                      else url_for('admin_candidate_photo', cid=row['id']))
+    portal_label = 'candidat' if student_overview is None and statut not in ENROLLED else 'étudiant'
     response = app.make_response(render_template(
         "espace_candidat.html",
-        title="Mon espace étudiant · Intégrale Academy",
+        title=f"Mon espace {portal_label} · Intégrale Academy",
+        portal_label=portal_label, student_session=identity, admissions_preview=admissions_preview,
         row=row,
         portal_today=portal_today,
         student_overview=student_overview,
@@ -3676,7 +3718,7 @@ register_gestionstagiaires_api(app, db, UPLOAD_DIR)
 render_title_journey = register_formation_intake(
     app, db, lambda *args, **kwargs: send_mail(*args, **kwargs), require_admin,
     validate_application, guided_application_fields, security_dossier_fields, attach_formation_dossier,
-    save_application_draft, admissions_available, lambda: UPLOAD_DIR)
+    save_application_draft, admissions_available, lambda: UPLOAD_DIR, log_event)
 
 if __name__ == "__main__":
     # Render starts this file with Werkzeug's reloader. Start in the serving

@@ -359,7 +359,7 @@ def register_candidate_access(app, db_connect, send_mail, log_event=None):
                     delivered=False
                 if delivered and log_event:
                     log_event(people[0]['id'], 'MAIL_ENVOYE', dict(destinataire=address, objet='Réinitialiser ton mot de passe · Espace étudiant',
-                              message='Un lien personnel de réinitialisation valable 30 minutes a été envoyé.'))
+                              message='Un lien personnel de réinitialisation valable 30 minutes a été envoyé.'), html)
                 if delivered is False:
                     with closing(db_connect()) as conn:
                         conn.execute('UPDATE student_password_resets SET consumed=1 WHERE token_hash=?',(token_hash,))

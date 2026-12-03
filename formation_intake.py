@@ -16,7 +16,9 @@ from campaign import campaign_is_open
 from flask import abort, jsonify, redirect, render_template, request, session, url_for
 from itsdangerous import BadData, URLSafeTimedSerializer
 
+from branded_email import brand_existing_email
 from candidate_creation import insert_candidate
+from email_archive import archived_body
 from promotions import assign_candidate_promotion
 from security_intake import PUBLIC_URL, SITUATIONS, SLOTS, TIMELINE, YEAR, today, validate
 from training_programs import SECURITY, professional_titles, program_name
@@ -95,7 +97,7 @@ def expire_submissions(conn, cutoff, upload_dir):
 
 def register_formation_intake(app, connect, send_mail, require_admin, validate_application, title_fields,
                               security_fields, attach_formation_dossier,
-                              save_application_draft, admissions_available, upload_dir):
+                              save_application_draft, admissions_available, upload_dir, log_event):
     app.extensions['formation_connect'] = connect
     tokens = URLSafeTimedSerializer(app.secret_key, salt='formation-intake-v1')
 
@@ -190,11 +192,15 @@ def register_formation_intake(app, connect, send_mail, require_admin, validate_a
         content = app.jinja_env.get_template('formation_receipt.html').render(row=dict(row), staff=staff,
                     program=program_name(row['bts']), security=row['bts']==SECURITY, public_url=PUBLIC_URL,
                     admin_url='https://inscriptionsbts.onrender.com/admin/candidat/'+cid)
+        content = brand_existing_email(subject, content)
         sent = send_mail('clement@integraleacademy.com' if staff else row['email'], subject, content,
                          copy_admin=False, reply_to=row['email'] if staff else 'aurelie@integraleacademy.com')
         if sent:
             with closing(connect()) as conn, conn:
                 conn.execute('UPDATE formation_receipts SET sent=1 WHERE candidate_id=? AND recipient=?', (cid,recipient))
+            if not staff:
+                log_event(cid, 'MAIL_ENVOYE', dict(type='formation_recue', destinataire=row['email'],
+                          objet=subject, message=archived_body(content), message_id=str(sent)), content)
 
     def receipt(conn, cid):
         row = conn.execute("""SELECT c.numero_dossier,r.sent FROM candidats c LEFT JOIN formation_receipts r
