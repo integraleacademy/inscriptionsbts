@@ -1,9 +1,14 @@
-{% if staff %}
-<p>{{ row.prenom }} {{ row.nom }} a déposé une candidature pour la formation <strong>{{ program }}</strong>.</p>
-<p><a href="{{ admin_url }}">Ouvrir la fiche de candidature {{ row.numero_dossier }}</a></p>
-{% else %}
-<p>Bonjour {{ row.prenom }},</p><p>Nous avons reçu votre candidature pour la formation <strong>{{ program }}</strong>. Votre numéro de dossier est <strong>{{ row.numero_dossier }}</strong>.</p>
-<p>L’équipe va étudier votre dossier et vous recontacter pour la suite de l’admission.</p>
-{% if not security %}<p><a href="https://inscriptionsbts.onrender.com/espace/connexion">Accéder à votre espace candidat</a></p>{% endif %}
-{% if security %}<p>Pour préparer votre échange avec Aurélie, vous pouvez <a href="{{ public_url }}/brochure">consulter la brochure du parcours</a> ou appeler le 04 87 83 06 15 ou le 07 69 39 04 57.</p>{% endif %}
-{% endif %}
+{% extends 'emails/form_layout.html' %}
+{% from 'emails/form_components.html' import dossier with context %}
+{% block message %}
+  {% if staff %}
+    <p style="margin:0">{{ row.prenom }} {{ row.nom }} a déposé une candidature pour la formation <strong>{{ program }}</strong>. Son numéro de dossier est <strong>{{ row.numero_dossier }}</strong>.</p>
+  {% else %}
+    <p style="margin:0 0 12px;color:#172c3a;font:italic 26px/30px Georgia,serif">Bonjour{% if row.prenom %} {{ row.prenom }}{% endif %},</p>
+    <p style="margin:0 0 12px">Nous avons reçu votre candidature pour la formation <strong>{{ program }}</strong>. Votre numéro de dossier est <strong>{{ row.numero_dossier }}</strong>.</p>
+    <p style="margin:0">Notre équipe va étudier votre dossier et vous recontacter pour la suite de l’admission.</p>
+  {% endif %}
+{% endblock %}
+{% block sections %}
+  {% if security and not staff %}{{ dossier('Pour préparer votre échange avec Aurélie, vous pouvez consulter la brochure du parcours sécurité en alternance.', brochure_url) }}{% endif %}
+{% endblock %}

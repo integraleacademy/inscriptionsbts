@@ -3,6 +3,7 @@ import hashlib
 import hmac
 import io
 import json
+import os
 import re
 import secrets
 import tempfile
@@ -111,6 +112,21 @@ def student_access_body(email):
             'Mot de passe oublié ? Cliquez sur « Mot de passe oublié » sur la page de connexion.\n\nÀ très bientôt,')
 
 
+def access_mail(row):
+    from admission_journey import confirmed_enrollment
+    from utils import candidate_dossier_url
+    from branded_email import DEFAULT_BASE
+    if confirmed_enrollment(row.get('statut'), row.get('date_confirmee'), row.get('date_reconfirmee')):
+        return dict(space='étudiant', subject=STUDENT_ACCESS_SUBJECT, body=student_access_body(row.get('email') or ''),
+                    action_url=os.getenv('BASE_URL', DEFAULT_BASE).rstrip('/') + '/espace/connexion',
+                    action_label='Me connecter', security_note=STUDENT_ACCESS_NOTE)
+    return dict(space='candidat', subject='Votre espace candidat Intégrale Academy',
+                body='Bonjour,\n\nRetrouvez votre dossier de candidature et suivez les étapes de votre admission depuis votre espace candidat.\n\nÀ très bientôt,',
+                action_url=candidate_dossier_url(row.get('slug_public')),
+                action_label='Ouvrir mon espace candidat', security_note='Ce lien est personnel. Conservez-le pour retrouver votre dossier.')
+
+
+
 def _payload(row, data):
     kind = data.get('type')
     if not isinstance(kind, str) or kind not in {'email', 'sms'}:
@@ -133,11 +149,11 @@ def _payload(row, data):
         envelope['email_options'] = email_options(data, bts=bts)
         envelope['sender'] = dict(BTS_ADVISER if bts else SENDERS[envelope['email_options']['sender_id']])
     if data.get('template') == 'student_access' and kind == 'email':
-        from branded_email import DEFAULT_BASE
-        import os
-        envelope['template'] = 'student_access'
-        envelope['email_options']['action_url'] = os.getenv('BASE_URL', DEFAULT_BASE).rstrip('/') + '/espace/connexion'
-        envelope['email_options']['action_label'] = 'Accéder à mon espace étudiant'
+        access = access_mail(row)
+        envelope.update(template='student_access', security_note=access['security_note'])
+        envelope['email_options'].update(action_url=access['action_url'], action_label=access['action_label'])
+    if kind == 'email':
+        envelope['html'] = _email_html(envelope)
     # A changed composer submission must be reviewed again even when its BTS identity is fixed.
     reviewed = dict(envelope, requested_sender=data.get('sender_id'), requested_layout=data.get('layout')) if kind == 'email' and bts else envelope
     digest = _hash(json.dumps(reviewed, sort_keys=True, ensure_ascii=False))
@@ -147,7 +163,7 @@ def _payload(row, data):
 def _email_html(envelope):
     access = envelope.get('template') == 'student_access'
     return render_school_email(envelope['subject'], envelope['body'], **envelope['email_options'],
-        security_note=STUDENT_ACCESS_NOTE if access else '')[0]
+        security_note=envelope.get('security_note', STUDENT_ACCESS_NOTE) if access else '')[0]
 
 
 
@@ -157,8 +173,7 @@ def register_candidate_messages(app, db_connect, send_mail, send_sms, log_event)
     def _message_context():
         return {'candidate_message_csrf': _csrf_token, 'message_senders': SENDERS.values(),
                 'message_layouts': LAYOUTS, 'message_default_accent': DEFAULT_ACCENT,
-                'is_bts_program': is_bts_program, 'bts_adviser': BTS_ADVISER, 'student_access_body': student_access_body,
-                'student_access_subject': STUDENT_ACCESS_SUBJECT}
+                'is_bts_program': is_bts_program, 'bts_adviser': BTS_ADVISER, 'access_mail': access_mail}
 
     def prepare(cid):
         if not session.get('admin_ok'):
@@ -205,7 +220,7 @@ def register_candidate_messages(app, db_connect, send_mail, send_sms, log_event)
                          (_hash(token), cid, _hash(_csrf_token()), digest, now + PREVIEW_TTL, 'ready', None, now))
             conn.commit()
         return jsonify(ok=True, recipient=envelope['recipient'], subject=envelope['subject'],
-                       body=envelope['body'], html=_email_html(envelope) if envelope['type'] == 'email' else '',
+                       body=envelope['body'], html=envelope.get('html', ''),
                        attachments=[name for name, _ in attachments], sender=envelope.get('sender', {}), preview_token=token)
 
     @app.post('/admin/candidat/<cid>/message')
@@ -246,7 +261,7 @@ def register_candidate_messages(app, db_connect, send_mail, send_sms, log_event)
                         path.write_bytes(content)
                         paths.append(str(path))
                     sender = envelope['sender']
-                    email_html = _email_html(envelope)
+                    email_html = envelope['html']
                     provider_id = send_mail(envelope['recipient'], envelope['subject'], email_html, attachments=paths,
                         sender_email=sender['email'], sender_name=sender['name']+' · Intégrale Academy', reply_to=sender['email'])
             else:

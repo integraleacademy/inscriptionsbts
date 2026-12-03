@@ -15,12 +15,11 @@ def test_access_email_brand_is_inline_readable_and_safe(monkeypatch):
         eyebrow='ESPACE FORMATEUR', accent_title='À vous de jouer.',
         action_url=link, action_label='Activer <mon espace>', security_note='Valable 72 heures & une seule fois.')
     assert html.count(BRAND_MARKER)==1
-    assert 'https://school.example.test/static/academy-official-logo.png' in html
-    assert 'width="240" height="72"' in html
-    assert 'background:#202a26' in html
-    assert 'Georgia' in html and 'font-style:italic' in html
-    assert 'role="presentation"' in html and 'width="600"' in html
-    assert 'mso-padding-alt:16px 25px' in html
+    assert 'https://school.example.test/static/emails/equipe-pedagogique.jpg' in html
+    assert 'class="academy-wordmark"' in html and 'bgcolor="#111c28"' in html
+    assert 'Georgia' in html and 'font:italic' in html
+    assert 'role="presentation"' in html and 'width="660"' in html
+    assert 'mso-padding-alt:11px 19px' in html
     assert '<script>' not in html and '&lt;script&gt;' in html
     assert 'Activer &lt;mon espace&gt;' in html
     assert link in unescape(html)
@@ -33,7 +32,7 @@ def test_wrapper_is_idempotent_and_preserves_existing_signed_links():
     assert brand_existing_email('Confirmation',once)==once
     assert once.count(BRAND_MARKER)==1
     assert 'https://school.example.test/confirm?token=abc&sig=123' in unescape(once)
-    assert 'mso-padding-alt:15px 23px' in once
+    assert 'border-radius:25px' in once
 
 
 def test_legacy_document_does_not_nest_html_or_duplicate_old_logo():
@@ -145,10 +144,10 @@ def test_school_email_has_readable_body_side_by_side_signature_and_complete_crm_
     html,sender=render_school_email('Votre semaine','Bonjour,\n\nLes informations de la semaine.','clement',layout,
         accent_title='Ensemble, à vos côtés.',action_url='https://school.example.test/espace',action_label='Mon espace')
     soup=BeautifulSoup(html,'html.parser')
-    assert soup.select_one('.email-hero')['align']=='center'
-    assert soup.select_one('.email-title').parent['align']=='center'
+    assert soup.select_one('.email-hero')['bgcolor']=='#111c28'
+    assert soup.select_one('.email-title').parent['align']=='left'
     assert soup.select_one('.email-message')['align']=='left'
-    assert soup.select_one('.email-accent em').text=='Ensemble, à vos côtés.'
+    assert soup.select_one('em.email-accent').text=='Ensemble, à vos côtés.'
     assert 'Georgia' in soup.select_one('.email-accent')['style']
     assert soup.find('a',string=lambda s:s and 'Mon espace' in s).find_parent('table')['align']=='center'
     signature=soup.select_one('.email-signature')
@@ -157,10 +156,8 @@ def test_school_email_has_readable_body_side_by_side_signature_and_complete_crm_
     assert signature.select_one('.email-signature-details')['align']=='left'
     assert 'border-radius:50%' in signature.img['style']
     footer=soup.select_one('.email-footer')
-    assert footer['align']=='center'
-    for detail in ['Faites le premier pas vers votre futur métier','142 rue de Rivoli','840 899 884','93830600283',
-                   '03169 du 21/10/2024','0831774C','0756548K','FOR-083-2027-02-08-20200755135',
-                   '1487614/2020/SST-01/O/07','La déclaration d’activité ne vaut pas agrément de l’État.']:
+    assert footer['align']=='left' and footer['bgcolor']=='#111c28'
+    for detail in ['Merci de votre confiance', '840 899 884', '93830600283', '03169', '21/10/2024', '0831774C', '0756548K']:
         assert detail in footer.get_text()
     assert footer.a['href']=='https://www.integraleacademy.com'
 

@@ -38,7 +38,8 @@ def test_sent_copy_keeps_layout_after_dossier_changes(client, monkeypatch):
     document = BeautifulSoup(response.data, 'html.parser')
     sent = BeautifulSoup(delivered[0], 'html.parser')
     assert [tag.get('style') for tag in document.select('td')] == [tag.get('style') for tag in sent.select('td')]
-    assert document.select_one('h1').get_text() == 'Mon dossier'
+    assert document.select_one('h1').get_text(strip=True) == sent.select_one('h1').get_text(strip=True)
+    assert document.title.text == 'Mon dossier'
     assert document.select_one('img[src$="/messaging/aurelie.png"]')
     assert 'Bonjour Camille' in document.get_text() and 'Nouveau' not in document.get_text()
     assert '/espace/personnel' not in copy and not document.select('a[href]')
@@ -150,7 +151,8 @@ def test_group_and_parcoursup_keep_their_own_sent_designs(client, monkeypatch):
         parcoursup._send_parcoursup_email(conn.cursor(), 'pc', 'mail', 'camille@example.test', 'Candidature Parcoursup',
                                          '<p>Votre premier courrier.</p>', '2026-12-01')
     response = client.get(reader(client, 'camille'))
-    assert 'Votre premier courrier.' in response.text and 'email-inner' in response.text
+    assert 'Votre premier courrier.' in response.text and 'form-mail' in response.text
+    assert 'Aurélie BAYARD-CHAUSSEZ' in response.text
     with application.db() as conn:
         conn.execute("DELETE FROM parcoursup_candidats WHERE id='pc'")
         assert not conn.execute('SELECT 1 FROM parcoursup_email_copies').fetchone()

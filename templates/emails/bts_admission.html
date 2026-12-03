@@ -1,0 +1,62 @@
+{% extends 'emails/form_layout.html' %}
+{% from 'emails/form_components.html' import button, dossier, section with context %}
+
+{% block message %}
+  <p style="margin:0 0 12px;color:#172c3a;font:italic 26px/30px Georgia,serif">Bonjour{% if first %} {{ first }}{% endif %},</p>
+  {% if stage == 'accuse_reception' %}
+    <p style="margin:0 0 12px">Nous avons bien reçu votre candidature concernant notre <strong>{{ course }}</strong> en alternance, <strong>{{ introduction_mode }}</strong>. Nous vous confirmons que votre candidature a bien été prise en compte et que nous allons étudier votre dossier dans les prochains jours.</p>
+    <p style="margin:0">Notre commission d’admission se réunit toutes les semaines et traite les dossiers par ordre d’arrivée. Vous recevrez donc une réponse (<strong>avis favorable</strong> ou <strong>avis défavorable</strong>) dans un délai maximum de <strong>10 à 15 jours</strong>. La réponse sera envoyée par <strong>mail</strong> et par <strong>SMS</strong>.</p>
+  {% elif stage == 'candidature_validee' %}
+    <p style="margin:0 0 12px">🎉 <strong>J’ai une bonne nouvelle !</strong> Je fais suite à votre candidature concernant notre <strong>{{ course }}</strong> en alternance, <strong>{{ introduction_mode }}</strong>. Après avoir étudié votre dossier, j’ai le plaisir de vous informer que notre commission a décidé de donner un <strong>avis favorable</strong> à votre demande d’admission au sein de notre école Intégrale Academy.</p>
+  {% elif stage == 'relance_candidature_validee' %}
+    <p style="margin:0 0 12px">Je reviens vers vous à la suite de mon précédent mail. Vous n’avez pas encore confirmé votre inscription pour intégrer notre <strong>{{ course }}</strong> en alternance. Nous avons un nombre limité de places. Si vous souhaitez intégrer notre école, pensez à confirmer votre inscription.</p>
+  {% else %}
+    <p style="margin:0 0 12px">Je vous remercie d’avoir confirmé votre inscription. Vous êtes désormais inscrit(e) au <strong>{{ course }}</strong> en alternance, <strong>{{ introduction_mode }}</strong>.</p>
+  {% endif %}
+{% endblock %}
+
+{% block sections %}
+  {% if stage in ('candidature_validee', 'relance_candidature_validee') %}
+    {% call section('📌 Prochaine', 'étape', 'action') %}
+      <p style="margin:0 0 12px">Votre candidature a été validée. Pour intégrer notre école, vous devez maintenant confirmer votre inscription en cliquant sur le bouton ci-dessous.</p>
+      {{ button('Confirmer mon inscription', confirmation_url, secondary=true, centered=true) }}
+    {% endcall %}
+  {% elif stage == 'inscription_confirmee' %}
+    {% call section('📌 Prochaine', 'étape', 'action') %}
+      <p style="margin:0">Vous recevrez prochainement par courrier votre <strong>carte étudiante</strong> et votre <strong>certificat de scolarité</strong>.</p>
+    {% endcall %}
+  {% endif %}
+  {% call section('Votre', 'candidature') %}
+    <p style="margin:0 0 12px"><strong>Numéro de dossier</strong> · {{ number }}<br>
+      <strong>Prénom</strong> · {{ form_first }}<br><strong>Nom</strong> · {{ last }}<br>
+      <strong>E-mail</strong> · {{ email }}<br><strong>Téléphone</strong> · {{ phone }}<br>
+      <strong>Formation</strong> · {{ course }}<br><strong>Modalité</strong> · {{ mode_label }}</p>
+    <p style="margin:0 0 8px">Suivez les étapes de votre inscription depuis votre espace candidat.</p>
+    {{ button('Ouvrir mon espace candidat', portal_url) }}
+  {% endcall %}
+
+  {{ dossier('Vous pouvez consulter le dossier complet de présentation de votre BTS en alternance.', 'https://www.integraleacademy.com/dossiersbts') }}
+
+  {% if distance %}
+    {% call section('💻 Formation', 'à distance') %}
+      <p style="margin:0 0 12px"><strong>École 100 % en ligne</strong><br>Cette formation se déroule entièrement en visioconférence sur Zoom avec des formateurs expérimentés. Les étudiants suivent un emploi du temps fixe, se connectent à des horaires précis et interagissent en temps réel. Tout se déroule en direct comme dans une vraie classe.</p>
+      <p style="margin:0">Les deux années de cours se déroulent entièrement à distance. Les devoirs sont transmis en ligne. L’examen final se déroule dans un lycée public.<br><strong>Entreprise</strong> · En présentiel dans l’entreprise (alternance).</p>
+    {% endcall %}
+  {% endif %}
+
+  {% call section('Questions', 'fréquentes') %}
+    <p style="margin:0 0 12px"><strong>Dois-je signer un contrat d’apprentissage avant septembre {{ year }} ?</strong><br>
+      Vous aurez jusqu’au mois de <strong>décembre {{ year }}</strong> pour trouver une entreprise d’accueil et signer un contrat d’apprentissage. Pas d’inquiétude, la plupart des contrats d’apprentissage se concrétisent après la rentrée entre septembre et novembre. Vous pourrez donc commencer les cours au mois de septembre, même si vous n’avez pas encore signé de contrat d’apprentissage.</p>
+    <p style="margin:0 0 12px"><strong>Avez-vous un réseau d’entreprises partenaires ?</strong><br>
+      Nous travaillons avec un réseau d’entreprises partenaires et nous pourrons vous mettre en relation selon votre profil et votre situation géographique. Dès que votre inscription aura été validée, nous vous accompagnerons dans la recherche d’une entreprise pour la signature de votre contrat d’apprentissage.</p>
+    <p style="margin:0 0 12px"><strong>La formation est-elle payante ?</strong><br>
+      La formation est totalement gratuite pour les apprentis. Elle est prise en charge par l’État lors de la signature du contrat d’apprentissage avec l’entreprise.</p>
+    <p style="margin:0 0 12px"><strong>Quels sont les prérequis ?</strong><br>
+      Vous devez être titulaire du baccalauréat ou d’un autre diplôme de niveau 4.</p>
+    <p style="margin:0 0 12px"><strong>Quels sont vos agréments officiels ?</strong><br>
+      Notre Centre de Formation des Apprentis (CFA) est agréé par le Ministère de l’Éducation nationale (UAI Paris 0756548K et UAI Côte d’Azur 0831774C) et par le Préfet de la Région PACA (NDA 93830600283). Nous sommes certifiés QUALIOPI, le label qui atteste de la qualité des formations proposées. <a href="https://www.integraleacademy.com/ecole" style="color:{{ accent }};font-weight:700">Consulter les agréments de l’école</a>.</p>
+    <p style="margin:0"><strong>Les diplômes sont-ils reconnus par l’État ?</strong><br>
+      Le brevet de technicien supérieur (BTS) est un diplôme délivré par le ministère de l’Éducation nationale. L’examen se déroule en fin de deuxième année dans un lycée public.</p>
+  {% endcall %}
+  {% if content %}<tr><td class="inset" style="padding:0 30px;color:#25333d;font:16px/24px Arial,Helvetica,sans-serif">{{ content|safe }}</td></tr>{% endif %}
+{% endblock %}

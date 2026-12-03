@@ -42,7 +42,7 @@ Notre commission d’admission étudiera votre dossier dans un délai de
 </p>
 
 <p style="text-align:center;margin-top:0;">
-  <a href="{{ lien_espace }}" class="btn">🔑 Ouvrir mon espace étudiant</a>
+  <a href="{{ lien_espace }}" class="btn">🔑 Ouvrir mon espace candidat</a>
 </p>
 
 {% if "distance" in form_mode_label.lower() or "ligne" in form_mode_label.lower() or "dist" in form_mode_label.lower() %}
@@ -63,8 +63,6 @@ Notre commission d’admission étudiera votre dossier dans un délai de
 <div style="margin-top:32px;padding:18px;background:#fafafa;border-radius:10px;border:1px solid #eee;">
   <h3 style="margin-top:0;color:#444;">❓ Questions fréquentes</h3>
 
-  <p><strong>Échanger avec nous ?</strong><br>
-  Oui ! Appelez-nous au <strong>04 22 47 07 68</strong>.</p>
 
   <p><strong>Signer un contrat avant septembre ?</strong><br>
   Vous avez jusqu’à <strong>décembre {{ rentree_annee|default(admission_year) }}</strong>.</p>

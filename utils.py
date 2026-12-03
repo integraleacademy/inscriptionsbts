@@ -1,5 +1,6 @@
 import os, secrets, hmac, hashlib, ssl, smtplib
 from datetime import datetime
+from urllib.parse import quote
 from training_programs import program_name
 from campaign import ADMISSION_YEAR, candidate_year
 from email.mime.text import MIMEText
@@ -10,7 +11,7 @@ import requests
 import sib_api_v3_sdk
 import base64
 from sib_api_v3_sdk.rest import ApiException
-from branded_email import brand_existing_email, email_plain_text
+from branded_email import DEFAULT_BASE, brand_existing_email, email_plain_text
 from school_email import BTS_MARKER, BTS_ADVISER
 
 
@@ -41,7 +42,7 @@ def send_mail(to, subject, html, attachments=None, *, copy_admin=True,
     → + copie automatique à gestion@integraleacademy.com
     """
     html = brand_existing_email(subject, html)
-    if BTS_MARKER in html:
+    if BTS_MARKER in html or 'data-admissions-mail="aurelie"' in html:
         sender_email = sender_email or BTS_ADVISER['email']
         sender_name = sender_name or BTS_ADVISER['name'] + ' · Intégrale Academy'
         reply_to = reply_to or BTS_ADVISER['email']
@@ -256,17 +257,21 @@ def send_mail_gmail(to, subject, html):
         print("❌ Erreur Gmail SMTP:", e)
         return False
 
+def candidate_dossier_url(slug):
+    base = os.getenv('BASE_URL', DEFAULT_BASE).rstrip('/')
+    return (base + '/espace/' + quote(slug, safe='') if slug else
+            base + '/espace/mon-dossier')
+
+
 def get_mail_context(row, lien_espace=None, lien_confirmation=None):
     """
     Retourne un dictionnaire standard, SANS importer app.py.
     Le vrai nom du BTS sera ajouté dans app.py juste après l'appel.
     """
 
-    BASE_URL = os.getenv("BASE_URL", "https://inscriptionsbts.onrender.com").rstrip("/")
-
     slug = row.get("slug_public")
     if not lien_espace:
-        lien_espace = f"{BASE_URL}/espace/{slug}"
+        lien_espace = candidate_dossier_url(slug)
 
     # 👉 On ne mappe PAS ici (sinon boucle d’import)
     bts_code = (row.get("bts") or "").strip().upper()
@@ -283,5 +288,6 @@ def get_mail_context(row, lien_espace=None, lien_confirmation=None):
         "form_mode_label": row.get("mode", ""),
         "bts_label": BTS_LABELS.get(bts_code, program_name(bts_code)),
         "lien_espace": lien_espace,
+        "lien_candidat": candidate_dossier_url(slug),
         "lien_confirmation": lien_confirmation or "",
     }

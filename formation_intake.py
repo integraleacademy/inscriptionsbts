@@ -16,7 +16,9 @@ from campaign import campaign_is_open
 from flask import abort, jsonify, redirect, render_template, request, session, url_for
 from itsdangerous import BadData, URLSafeTimedSerializer
 
-from branded_email import brand_existing_email
+from branded_email import DEFAULT_BASE, SECURITY_COVER, TITLE_COVER, render_branded_email
+from school_email import SENDERS
+from utils import candidate_dossier_url
 from candidate_creation import insert_candidate
 from email_archive import archived_body
 from promotions import assign_candidate_promotion
@@ -97,10 +99,18 @@ def expire_submissions(conn, cutoff, upload_dir):
 
 def formation_receipt_email(row, staff):
     subject = 'Nouvelle candidature · ' + program_name(row['bts']) if staff else 'Ta candidature est bien reçue · Intégrale Academy'
-    content = render_template('formation_receipt.html', row=dict(row), staff=staff,
-                program=program_name(row['bts']), security=row['bts']==SECURITY, public_url=PUBLIC_URL,
-                admin_url='https://inscriptionsbts.onrender.com/admin/candidat/'+row['id'])
-    return subject, brand_existing_email(subject, content)
+    security = row['bts'] == SECURITY
+    program = program_name(row['bts'])
+    action_url = (os.getenv('BASE_URL', DEFAULT_BASE).rstrip('/') + '/admin/candidat/' + row['id'] if staff else
+                  candidate_dossier_url(row.get('slug_public')))
+    content = render_branded_email(
+        subject if staff else 'Votre candidature est bien reçue', template='formation_receipt.html',
+        row=row, program=program, security=security, staff=staff, brochure_url=PUBLIC_URL + '/brochure',
+        eyebrow='Admissions · Équipe' if staff else 'Admissions', accent_title='' if staff else program,
+        cover=SECURITY_COVER if security else TITLE_COVER, sender=None if staff else SENDERS['aurelie'],
+        closing='' if staff else 'Je vous souhaite une excellente journée,',
+        action_url=action_url, action_label='Ouvrir la fiche de candidature' if staff else 'Ouvrir mon espace candidat')
+    return subject, content
 
 
 def register_formation_intake(app, connect, send_mail, require_admin, validate_application, title_fields,
