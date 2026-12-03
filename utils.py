@@ -259,7 +259,7 @@ def send_mail_gmail(to, subject, html):
 
 def candidate_dossier_url(slug):
     base = os.getenv('BASE_URL', DEFAULT_BASE).rstrip('/')
-    return (base + '/espace/' + quote(slug, safe='') + '?vue=candidature' if slug else
+    return (base + '/espace/' + quote(slug, safe='') if slug else
             base + '/espace/mon-dossier')
 
 

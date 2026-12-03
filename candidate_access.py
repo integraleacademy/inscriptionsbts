@@ -295,7 +295,7 @@ def register_candidate_access(app, db_connect, send_mail, log_event=None):
                 conn.execute('UPDATE candidats SET slug_public=? WHERE id=? AND (slug_public IS NULL OR slug_public=?)', (slug,person['candidate_id'],''))
                 conn.commit()
                 slug = conn.execute('SELECT slug_public FROM candidats WHERE id=?',(person['candidate_id'],)).fetchone()[0]
-        return safe_redirect('espace_candidat', slug=slug)
+        return safe_redirect('espace_candidat', slug=slug, vue='etudiant')
 
     @app.route('/espace/mot-de-passe', methods=['GET', 'POST'])
     def student_change_password():

@@ -1,69 +1,101 @@
-{% from 'person_names.html' import person_name, first_name, last_name, person_initials %}
 {% extends "base.html" %}
+{% from 'person_names.html' import first_name, person_initials %}
 {% from 'ui_icons.html' import icon %}
-{% block body_class %}espace-candidat candidate-portal-page{% endblock %}
+{% block body_class %}{% if is_student_space %}espace-candidat candidate-portal-page{% else %}admission-portal-page{% endif %}{% endblock %}
 {% block page_styles %}
-  {% if not is_student_space %}<link rel="stylesheet" href="{{ url_for('static', filename='css/candidate-adviser.css') }}">{% endif %}
+  {% if not is_student_space %}<link rel="stylesheet" href="{{ url_for('static', filename='css/candidate-portal.css') }}">{% endif %}
 {% endblock %}
 {% block content %}
 {% set year = candidate_year(row) %}
-{% set labels = {'preinscription':'Candidature reçue','validee':'Candidature validée','confirmee':'Inscription confirmée','reconf_en_cours':'Reconfirmation attendue','reconfirmee':'Rentrée confirmée','docs_non_conformes':'Documents à compléter','annulee':'Inscription annulée','rentree':'Bienvenue à l’école'} %}
-{% set steps = [
-('Candidature reçue','Ton dossier a été transmis à notre commission d’admission.',true),
-('Étude de ton dossier','Notre équipe vérifie tes informations et étudie ton projet.',statut in ['validee','confirmee','reconf_en_cours','reconfirmee','rentree']),
-('Confirmation de ton inscription','Après un avis favorable, tu confirmes ton choix depuis le lien reçu par e-mail.',statut in ['confirmee','reconf_en_cours','reconfirmee','rentree']),
-('Reconfirmation avant la rentrée','Avant la rentrée ' ~ year ~ ', nous te demanderons de confirmer que tu souhaites toujours nous rejoindre.',statut in ['reconfirmee','rentree']),
-('Bienvenue à Intégrale Academy','Les informations pratiques pour ton premier jour te seront communiquées par l’école.',statut == 'rentree')
-] %}
-{% set journey = namespace(done=0) %}
-{% for title,description,done in steps %}{% if done and statut != 'annulee' %}{% set journey.done = journey.done + 1 %}{% endif %}{% endfor %}
-{% if student_session and student_session.candidate_id == row.id %}
-{% include 'student_home.html' %}
+{% set labels = {'preinscription':'Candidature reçue','validee':'Candidature validée','confirmee':'Inscription confirmée','reconf_en_cours':'Reconfirmation attendue','reconfirmee':'Inscription reconfirmée','docs_non_conformes':'Documents à compléter','annulee':'Inscription annulée','rentree':'Bienvenue à l’école'} %}
+{% if is_student_space %}
+  {% include 'student_home.html' %}
 {% else %}
-<div class="candidate-portal">
-  <div class="portal-topline">
-    <span>{{ icon('shield') }} TON ESPACE {{ portal_label|upper }}</span>
-    {% if is_student_space %}<a href="{{ url_for('candidate_login') }}">Me connecter</a>{% endif %}
-  </div>
-  <section class="candidate-heading"><div><p class="eyebrow">INTÉGRALE ACADEMY · RENTRÉE {{ year }}</p><h1>Bonjour {{ first_name(row.prenom) }}<span>.</span></h1><p>Bienvenue dans ton espace {{ portal_label }}. <strong>Ton parcours à Intégrale Academy commence ici.</strong></p></div><span class="candidate-avatar candidate-portrait"><span aria-hidden="true">{{ person_initials(row.nom,row.prenom) }}</span>{% if candidate_photo_url %}<img data-candidate-photo src="{{ candidate_photo_url }}" alt="Ta photo d’identité">{% endif %}</span></section>
-  {% if is_student_space %}
-    {% include "_portal_today.html" %}
-  {% else %}
-    <section class="candidate-adviser" aria-labelledby="candidate-adviser-name">
-      <div class="candidate-adviser-identity">
-        <img src="{{ url_for('static', filename='admissions/aurelie.webp') }}" width="88" height="88" alt="">
-        <div>
-          <p class="candidate-adviser-role">{{ adviser.role }}</p>
-          <h2 id="candidate-adviser-name">{{ adviser.name }}</h2>
-          <p class="candidate-adviser-hours">{{ icon('clock') }} Du lundi au vendredi, de 8 h à 16 h</p>
-        </div>
-      </div>
-      <div class="candidate-adviser-links">
-        {% for symbol, label, value, href in [
-          ('phone', 'Ligne directe', adviser.phone, 'tel:' ~ adviser.phone_link),
-          ('phone', 'Portable professionnel', adviser.mobile, 'tel:' ~ adviser.mobile_link),
-          ('mail', 'E-mail', adviser.email, 'mailto:' ~ adviser.email),
-          ('chat', 'WhatsApp de l’école', '07 44 30 45 27', 'https://wa.me/33744304527')
-        ] %}
-          <a href="{{ href }}">
-            {{ icon(symbol) }}<span><small>{{ label }}</small><strong>{{ value }}</strong></span>
-          </a>
-        {% endfor %}
-      </div>
-    </section>
-  {% endif %}
+<div class="candidate-portal admission-portal">
+  <header class="admission-cover">
+    <div class="admission-cover-copy">
+      <p class="admission-section-label">Ton espace candidat</p>
+      <h1>Bonjour <em>{{ first_name(row.prenom) }}</em></h1>
+      <p class="admission-intro">{{ explication_statut }}</p>
+      <p class="admission-intake">{{ icon('calendar') }} Rentrée septembre {{ year }}</p>
+      {% if student_url %}
+        <a class="admission-student-link" href="{{ student_url }}">Accéder à mon espace étudiant {{ icon('arrow') }}</a>
+      {% endif %}
+    </div>
+    <div class="admission-cover-photo"><img src="{{ url_for('static', filename='admissions/accueil-campus.webp') }}" width="1600" height="805" alt="Accueil du campus Intégrale Academy"></div>
+  </header>
 
-  <div class="candidate-grid">
-    <section class="candidate-status portal-status-{{ statut }}"><div class="portal-status-top"><span class="candidate-status-label"><i aria-hidden="true"></i>{{ labels.get(statut, 'Dossier en cours') }}</span>{{ icon('spark') }}</div><h2>{% if statut == 'preinscription' %}C’est reçu.<br><em>À nous de jouer.</em>{% elif statut == 'validee' %}Bonne nouvelle,<br><em>tu passes à la suite.</em>{% elif statut in ['confirmee','reconfirmee','rentree'] %}Ta place se prépare.<br><em>L’aventure commence.</em>{% elif statut == 'docs_non_conformes' %}Un dernier effort.<br><em>On y est presque.</em>{% elif statut == 'annulee' %}Faisons le point<br><em>sur ton projet.</em>{% else %}La prochaine étape<br><em>t’attend.</em>{% endif %}</h2><p>{{ explication_statut }}</p>{% if statut in ['validee','reconf_en_cours','docs_non_conformes'] %}<div class="candidate-next">{{ icon('mail') }}<p><b>Ta prochaine action</b>Consulte ton e-mail : tu y trouveras le lien personnel pour {% if statut == 'docs_non_conformes' %}envoyer les documents demandés{% elif statut == 'validee' %}confirmer ton inscription{% else %}reconfirmer ta présence{% endif %}.</p></div>{% endif %}<div class="candidate-intake"><span>TA PROCHAINE RENTRÉE</span><strong>septembre {{ year }}</strong><span class="portal-intake-symbol" aria-hidden="true">{{ icon('book') }}</span></div></section>
-    <section class="candidate-details"><div class="portal-section-title"><span class="portal-section-icon">{{ icon('file') }}</span><div><p class="eyebrow">TOUT SIMPLEMENT</p><h2>Ton dossier.</h2></div></div><div class="portal-course"><span>TA FORMATION</span><b>{{ program_name(row.bts) }}</b><p>{{ row.bts_label }}</p></div><dl><div><dt>Numéro de dossier</dt><dd>{{ row.numero_dossier or 'En cours d’attribution' }}</dd></div><div><dt>Format choisi</dt><dd>{% if row.mode == 'presentiel' %}À l’école · Puget-sur-Argens{% else %}100 % en ligne · Cours en direct{% endif %}</dd></div><div><dt>Ton adresse e-mail</dt><dd>{{ row.email }}</dd></div></dl><p>{{ icon('shield') }} Ton espace {{ portal_label }} rassemble les informations utiles à ton parcours.</p></section>
+  <div class="admission-columns">
+    <section class="admission-journey" aria-labelledby="admission-journey-title">
+      <header class="admission-card-heading">
+        <h2 id="admission-journey-title">Ton parcours d’admission</h2>
+        <span class="admission-count" aria-label="{{ journey.completed }} étapes terminées sur 6"><b>{{ journey.completed }}</b> / 6</span>
+      </header>
+      <ol class="admission-timeline">
+        {% for step in journey.steps %}
+        <li class="admission-step is-{{ step.state }}" data-step="{{ step.key }}"{% if step.state == 'active' %} aria-current="step"{% endif %}>
+          <span class="admission-step-point" aria-hidden="true">{% if step.state == 'done' %}{{ icon('check') }}{% else %}<i></i>{% endif %}</span>
+          <div class="admission-step-copy">
+            <h3>{{ step.title }}</h3>
+            {% if step.state != 'pending' %}<span class="admission-step-state">{{ 'Terminée' if step.state == 'done' else 'En cours' }}</span>{% endif %}
+          </div>
+          <div class="admission-step-date">
+            {% if step.day %}
+              {% if step.prefix %}<small>{{ step.prefix }}</small>{% endif %}
+              <time datetime="{{ step.day.isoformat() }}">{{ step.day.strftime('%d/%m/%Y') }}</time>
+            {% else %}
+              <span>{{ 'Date non renseignée' if step.state == 'done' else 'Date à venir' }}</span>
+            {% endif %}
+          </div>
+        </li>
+        {% endfor %}
+      </ol>
+    </section>
+
+    <aside class="admission-summary">
+      <section class="admission-file" aria-labelledby="admission-file-title">
+        <header class="admission-card-heading">
+          <h2 id="admission-file-title">Ton dossier</h2>
+          <span class="admission-portrait candidate-portrait"><span aria-hidden="true">{{ person_initials(row.nom, row.prenom) }}</span>{% if candidate_photo_url %}<img data-candidate-photo src="{{ candidate_photo_url }}" alt="Ta photo d’identité">{% endif %}</span>
+        </header>
+        <div class="admission-program">
+          <p>Formation demandée</p>
+          <h3>{{ row.bts_label or 'Formation à préciser' }}</h3>
+        </div>
+        <dl class="admission-facts">
+          <div><dt>Statut</dt><dd><span class="admission-status">{{ labels.get(statut, 'Dossier en cours') }}</span></dd></div>
+          <div><dt>Numéro de dossier</dt><dd>{{ row.numero_dossier or 'En cours d’attribution' }}</dd></div>
+          <div><dt>Format</dt><dd>{% if row.mode == 'presentiel' %}En présentiel · Puget-sur-Argens{% elif row.mode and 'dist' in row.mode|lower %}À distance · Cours en direct{% else %}{{ row.mode or 'À préciser' }}{% endif %}</dd></div>
+          <div><dt>Ton e-mail</dt><dd>{{ row.email or 'À renseigner' }}</dd></div>
+        </dl>
+      </section>
+      {% if commentaire %}
+      <section class="admission-message">
+        {{ icon('chat') }}<div><h2>Un message de l’équipe</h2><p>{{ commentaire }}</p></div>
+      </section>
+      {% endif %}
+    </aside>
   </div>
-  {% if commentaire %}<section class="candidate-message"><span class="portal-section-icon">{{ icon('chat') }}</span><div><p class="eyebrow">UN MESSAGE DE NOTRE ÉQUIPE</p><p>{{ commentaire }}</p></div></section>{% endif %}
-  <section class="candidate-journey"><div class="portal-journey-heading"><div><p class="eyebrow">CHAQUE ÉTAPE COMPTE</p><h2>Du premier clic<br><em>au premier jour.</em></h2></div><div class="portal-progress-summary"><b>{{ journey.done }} <span>/ 5</span></b><span>étapes validées</span></div></div><div class="portal-progress-track" role="progressbar" aria-label="Étapes validées" aria-valuemin="0" aria-valuemax="5" aria-valuenow="{{ journey.done }}"><span style="width:{{ journey.done * 20 }}%"></span></div><ol>{% for title,description,done in steps %}<li class="{{ 'complete' if done and statut != 'annulee' else '' }}"><span>{{ icon('check') if done and statut != 'annulee' else '%02d'|format(loop.index) }}</span><div><h3>{{ title }}</h3><p>{{ description }}</p></div>{% if done and statut != 'annulee' %}<small>Validé</small>{% endif %}</li>{% endfor %}</ol></section>
-  {% if is_student_space %}
-  <section class="portal-account"><span class="portal-section-icon">{{ icon('shield') }}</span><div><p class="eyebrow">MES ACCÈS</p><h2>Ton espace, ton mot de passe.</h2><p>À ta première connexion, utilise ton nom de famille et ta date de naissance au format JJMMAAAA. Choisis ensuite ton mot de passe personnel.</p></div><div class="portal-account-actions"><a class="button" href="{{ url_for('candidate_login') }}">Me connecter à mon espace</a><a class="portal-recovery" href="{{ url_for('student_forgot_password') }}">Mot de passe oublié ?</a></div></section>
-  <section class="portal-return"><span class="portal-section-icon">{{ icon('clock') }}</span><div><h2>Ton espace reste accessible.</h2><p>Reviens quand tu veux retrouver tes informations et le suivi de ton parcours.</p></div><a class="button" href="/espace/connexion">Accéder à la page de connexion</a></section>
-  <section class="admission-help"><div><p class="eyebrow">ON RESTE À TES CÔTÉS</p><h2>Une question ? <em>On en parle.</em></h2><p>Notre équipe est là pour t’accompagner.</p></div><a class="button button-dark" href="tel:+33422470768">{{ icon('phone') }} 04 22 47 07 68</a></section>
-  {% endif %}
+
+  <section class="candidate-adviser" aria-labelledby="candidate-adviser-name">
+    <header class="admission-contact-head">
+      <div class="admission-contact-person">
+        <img src="{{ url_for('static', filename='admissions/aurelie.webp') }}" width="72" height="72" alt="" loading="lazy">
+        <div><p class="admission-section-label">{{ adviser.role }}</p><h2 id="candidate-adviser-name">{{ adviser.name }}</h2></div>
+      </div>
+      <p class="admission-contact-hours">{{ icon('clock') }} Du lundi au vendredi, de 8 h à 16 h</p>
+    </header>
+    <address class="admission-contact-links">
+      {% for symbol, label, value, href in [
+        ('phone', 'Ligne directe', adviser.phone, 'tel:' ~ adviser.phone_link),
+        ('phone', 'Portable professionnel', adviser.mobile, 'tel:' ~ adviser.mobile_link),
+        ('mail', 'E-mail', adviser.email, 'mailto:' ~ adviser.email),
+        ('chat', 'WhatsApp de l’école', '07 44 30 45 27', 'https://wa.me/33744304527')
+      ] %}
+      <a href="{{ href }}"><span class="admission-contact-label">{{ icon(symbol) }} {{ label }}</span><strong>{{ value }}</strong></a>
+      {% endfor %}
+    </address>
+  </section>
 </div>
 {% endif %}
 {% endblock %}

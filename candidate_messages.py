@@ -113,10 +113,10 @@ def student_access_body(email):
 
 
 def access_mail(row):
-    from campus_admin import ENROLLED
+    from admission_journey import confirmed_enrollment
     from utils import candidate_dossier_url
     from branded_email import DEFAULT_BASE
-    if row.get('statut') in ENROLLED:
+    if confirmed_enrollment(row.get('statut'), row.get('date_confirmee'), row.get('date_reconfirmee')):
         return dict(space='étudiant', subject=STUDENT_ACCESS_SUBJECT, body=student_access_body(row.get('email') or ''),
                     action_url=os.getenv('BASE_URL', DEFAULT_BASE).rstrip('/') + '/espace/connexion',
                     action_label='Me connecter', security_note=STUDENT_ACCESS_NOTE)

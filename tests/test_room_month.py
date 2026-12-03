@@ -49,3 +49,22 @@ def test_open_ended_closure_can_be_shortened_in_the_calendar(client):
                   start_date='2027-01-01', end_date='2027-03-10', reason='Travaux'), 'PUT')
     assert edited.status_code == 200
     assert reserve(client, room_id='r1', date='2028-01-04').status_code == 200
+
+
+def test_public_paris_calendar_limits_data_to_dated_room(app, client, db, monkeypatch):
+    from planning_room_changes import PARIS_ROOM
+    monkeypatch.setattr('planning_room_availability.paris_today', lambda: '2026-12-03')
+    public = app.test_client()
+    endpoint = '/public/salles/34poissonniere/disponibilites'
+    with db() as conn:
+        conn.execute('UPDATE planning_rooms SET name=? WHERE id=?', (PARIS_ROOM, 'r1'))
+        conn.execute('INSERT INTO planning_room_changes VALUES(?,?,?,0)', ('r1', '2027-01-01', 'Atelier modulable'))
+    assert reserve(client, room_id='r1', date='2027-01-04', start='09:00', end='13:00').status_code == 200
+    assert reserve(client, room_id='r2', date='2027-01-05').status_code == 200
+    january = public.get(endpoint, query_string={'mois': '2027-01'}).json
+    assert set(january) == {'month', 'days'}
+    assert january['days']['2027-01-04'] == [['00:00', '09:00'], ['13:00', '24:00']]
+    assert january['days']['2027-01-05'] == [['00:00', '24:00']]
+    assert all(v is None for v in public.get(endpoint, query_string={'mois': '2026-12'}).json['days'].values())
+    assert public.get(endpoint, query_string={'mois': '2099-01'}).status_code == 400
+    assert public.get(BASE + '/rooms/disponibilites').status_code == 403

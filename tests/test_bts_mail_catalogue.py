@@ -108,7 +108,7 @@ def test_old_group_preview_renews_only_pending_people(campus):
 @pytest.mark.parametrize('stage', ['accuse_reception', 'candidature_validee', 'relance_candidature_validee', 'inscription_confirmee'])
 @pytest.mark.parametrize('mode', ['presentiel', 'distanciel'])
 def test_admissions_dossier_and_candidate_actions(stage, mode):
-    portal = 'https://school.example.test/espace/prive?vue=candidature'
+    portal = 'https://school.example.test/espace/prive'
     confirm = 'https://school.example.test/confirm-inscription?token=x&sig=y'
     markup = mail_html(stage, program_code='MOS', prenom='Camille', form_mode_label=mode,
                        lien_candidat=portal, lien_espace=confirm, lien_confirmation=confirm, rentree_annee=2027)
@@ -140,9 +140,10 @@ def test_access_button_opens_admissions_or_enrolled_workspace(client):
     assert candidate['action_label'] == 'Ouvrir mon espace candidat'
     link = urlsplit(candidate['action_url'])
     # An admission link keeps opening the candidature even after enrollment.
-    page = client.get(link.path + '?' + link.query)
+    page = client.get(link.path)
     assert page.status_code == 200 and 'Mon espace candidat' in page.text
-    assert 'Mon espace étudiant' in client.get(link.path).text
+    assert link.path == '/espace/lien-personnel' and not link.query
+    assert BeautifulSoup(page.data, 'html.parser').select_one('.admission-student-link')['href'] == '/espace/connexion'
 
 
 def test_pending_company_letter_keeps_its_sender_and_action_after_layout_change(campus):
