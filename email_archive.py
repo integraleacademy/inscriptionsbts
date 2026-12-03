@@ -8,7 +8,7 @@ from urllib.parse import quote, urlsplit
 import requests
 from lxml import etree, html
 
-from branded_email import DEFAULT_BASE, _environment, email_plain_text
+from branded_email import COMPANY_COVER, SCHOOL_COVER, SECURITY_COVER, TITLE_COVER, DEFAULT_BASE, _environment, email_plain_text
 from school_email import SENDERS
 
 
@@ -26,6 +26,11 @@ MAIL_IMAGES = {
     'Intégrale Academy': LOGO_PATH,
     'BTS en alternance à Intégrale Academy': '/static/emails/bts-alternance.jpg',
     'Aurélie': '/static/' + SENDERS['aurelie']['avatar'],
+    'Aurélie BAYARD-CHAUSSEZ': '/static/messaging/aurelie.png',
+    'Memoji de Aurélie CHAUSSEZ': '/static/messaging/aurelie.png',
+    'Clément VAILLANT': '/static/messaging/clement.png',
+    'L’équipe Intégrale Academy': '/static/messaging/academy.png',
+    **{alt: '/static/' + path for path, alt in (COMPANY_COVER, SCHOOL_COVER, SECURITY_COVER, TITLE_COVER)},
     **{'Memoji de ' + sender['name']: '/static/' + sender['avatar'] for sender in SENDERS.values()},
 }
 

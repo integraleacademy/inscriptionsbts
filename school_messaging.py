@@ -8,7 +8,8 @@ import time
 from flask import abort, jsonify, render_template, request, session
 from lxml import html as html_parser
 
-from school_email import BTS_MARKER, SENDERS, LAYOUTS, DEFAULT_ACCENT, school_message_content
+from branded_email import FORM_MARKER, render_branded_email
+from school_email import BTS_MARKER, SENDERS, LAYOUTS, DEFAULT_ACCENT, message_paragraphs, school_message_content
 from candidate_messages import _equal, _recipient
 from campus_admin import ENROLLED, csrf
 from promotions import list_promotions
@@ -76,28 +77,50 @@ def audience(conn, data):
     return list(recipients.values()),invalid,duplicate
 
 
-def needs_bts_preview(conn, message):
-    if message['channel'] != 'email' or BTS_MARKER in message['html']:
-        return False
+def pending_bts(conn, message_id):
     courses = conn.execute("""SELECT DISTINCT c.bts FROM school_message_recipients r
         LEFT JOIN candidats c ON c.id = r.candidate_id OR (r.candidate_id IS NULL AND lower(c.email) = lower(r.recipient))
-        WHERE r.message_id=? AND r.kind='Étudiant' AND r.status='pending'""", (message['id'],))
+        WHERE r.message_id=? AND r.kind='Étudiant' AND r.status='pending'""", (message_id,))
     return any(is_bts_program(row['bts']) for row in courses)
 
 
-def renew_bts_preview(conn, message):
-    """Keep delivered copies with their original HTML. Move only unclaimed recipients."""
-    data = dict(subject=message['subject'], body=message['body'], accent_title='')
+def needs_new_preview(conn, message):
+    if message['channel'] != 'email' or BTS_MARKER in message['html']:
+        return False
+    if FORM_MARKER in message['html']:
+        return pending_bts(conn, message['id'])
+    return conn.execute("SELECT 1 FROM school_message_recipients WHERE message_id=? AND status='pending' LIMIT 1",
+                        (message['id'],)).fetchone() is not None
+
+
+def renew_preview(conn, message):
+    """Delivered copies keep their original HTML. Move only unclaimed recipients."""
+    sender = json.loads(message['sender_json'])
+    data = dict(subject=message['subject'], body=message['body'], accent_title='', sender_id=sender.get('id', 'clement'))
     if message['html'].strip():
         doc = html_parser.document_fromstring(message['html'])
-        accents = doc.find_class('email-accent')
+        accents = doc.find_class('email-accent') or doc.find_class('cover-caption')
         if accents:
             data['accent_title'] = accents[0].text_content().strip()
-        for block in doc.find_class('email-message'):
+        headers = doc.find_class('email-hero')
+        if doc.find_class('email-title') and headers and headers[0].find('.//h1') is None:
+            data['layout'] = 'letter'
+        # Both former layouts kept the optional button in the message body.
+        blocks = doc.find_class('email-message') or doc.xpath('//td[@class="inset"][p and table]')
+        for block in blocks:
             button = block.find('.//a[@href]')
             if button is not None:
                 data.update(action_url=button.get('href'), action_label=button.text_content().rstrip(' →'))
-    revised = school_message_content(data, bts=True)
+                break
+    bts = pending_bts(conn, message['id'])
+    if sender or bts:
+        revised = school_message_content(data, bts=bts)
+    else:
+        # Very early previews used the school mailbox and had no individual sender.
+        html = render_branded_email(data['subject'], message_paragraphs(data['body']),
+                                    accent_title=data['accent_title'], action_url=data.get('action_url'),
+                                    action_label=data.get('action_label'))
+        revised = dict(subject=data['subject'], body=data['body'], html=html, sender={})
     mid = secrets.token_urlsafe(24)
     conn.execute("""INSERT INTO school_messages(id,channel,subject,body,html,created_at,owner,sender_json)
                     VALUES(?,'email',?,?,?,?,?,?)""", (mid, revised['subject'], revised['body'], revised['html'],
@@ -121,7 +144,7 @@ def register_school_messaging(app, db_connect, require_admin, send_mail, send_sm
                     sender=json.loads(row['sender_json']),
                     started=bool(row['started_at']),recipients=recipients,counts=counts,total=len(recipients),
                     can_send=_equal(row['owner'],csrf()) and (bool(row['started_at']) or time.time()-row['created_at']<900),
-                    refresh_bts=bool(counts['pending']) and needs_bts_preview(conn, row), done=not counts['pending'])
+                    refresh_preview=bool(counts['pending']) and needs_new_preview(conn, row), done=not counts['pending'])
 
     @app.get('/admin/messagerie')
     def admin_school_messages():
@@ -212,8 +235,8 @@ def register_school_messaging(app, db_connect, require_admin, send_mail, send_sm
                     return jsonify(ok=False,error='L’aperçu a expiré. Prévisualisez à nouveau.'),400
                 if (request.get_json(silent=True) or {}).get('confirm') is not True:
                     return jsonify(ok=False,error='Confirmez l’envoi après avoir relu l’aperçu.'),400
-            if needs_bts_preview(conn, message):
-                new_id = renew_bts_preview(conn, message)
+            if needs_new_preview(conn, message):
+                new_id = renew_preview(conn, message)
                 conn.commit()
                 return jsonify(ok=True, requires_confirmation=True, **state(conn, new_id))
             if not message['started_at']:

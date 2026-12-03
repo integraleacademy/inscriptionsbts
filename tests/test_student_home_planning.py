@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import sqlite3
 
-from flask import Flask, abort, g, session, url_for
+from flask import Flask, abort, g, request, session, url_for
 import pytest
 
 
@@ -30,7 +30,7 @@ def home(tmp_path):
     source = ast.parse((Path(__file__).resolve().parents[1] / 'app.py').read_text())
     routes = [node for node in source.body if isinstance(node, ast.FunctionDef)
               and node.name in {'espace_candidat', 'render_candidate_portal'}]
-    namespace = dict(app=app, db=db, abort=abort, g=g, url_for=url_for, closing=closing,
+    namespace = dict(app=app, db=db, abort=abort, g=g, request=request, url_for=url_for, closing=closing,
                      ENROLLED=('confirmee', 'reconfirmee'), BTS_ADVISER={}, program_name=str,
                      capture_planning_revision=lambda *_: None,
                      BTS_LABELS={'MOS': 'Management opérationnel de la sécurité'},

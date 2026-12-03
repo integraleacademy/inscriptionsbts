@@ -10,6 +10,16 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 
 DEFAULT_BASE = 'https://inscriptionsbts.onrender.com'
+FORM_ACCENT = '#a64b22'
+FORM_TINT = '#faebe1'
+FORM_MARKER = 'data-mail-design="formulaire"'
+TEAM = dict(name='L’équipe Intégrale Academy', role='Scolarité et administration',
+            phone='04 22 47 07 68', phone_link='+33422470768', avatar='messaging/academy.png')
+BTS_COVER = ('emails/bts-alternance.jpg', 'BTS en alternance à Intégrale Academy')
+SECURITY_COVER = ('emails/parcours-securite.jpg', 'Parcours sécurité en alternance')
+TITLE_COVER = ('emails/titres-professionnels.jpg', 'Titres professionnels à Intégrale Academy')
+SCHOOL_COVER = ('emails/equipe-pedagogique.jpg', 'L’équipe pédagogique en cours')
+COMPANY_COVER = ('emails/relations-entreprises.jpg', 'Relations entreprises à Intégrale Academy')
 BRAND_MARKER = 'data-academy-email="v1"'
 _environment = Environment(loader=FileSystemLoader(str(Path(__file__).with_name('templates'))),
                            autoescape=select_autoescape(('html', 'xml')))
@@ -47,9 +57,9 @@ class _Fragment(HTMLParser):
         'li': 'margin-bottom:8px;',
     }
 
-    def __init__(self, bts=False):
+    def __init__(self, archived=False):
         super().__init__(convert_charrefs=True)
-        self.bts = bts
+        self.archived = archived
         self.parts, self.stack = [], []
         self.blocked = 0
 
@@ -80,21 +90,36 @@ class _Fragment(HTMLParser):
         style = self.STYLES.get(tag, '') + (values.get('style') or '')
         if re.search(r'url\s*\(|expression\s*\(|behavior\s*:', style, re.I):
             style = self.STYLES.get(tag, '')
-        # Retain the information hierarchy of historical cards in the academy palette.
-        palette = {'#f3f7ff':'#eef2eb', '#2b6cff':'#647955', '#fef8e1':'#f4efdf',
-                   '#f5dd9b':'#dfcfac', '#f4c45a':'#d6b46d'}
-        if self.bts:
-            palette = {'#f3f7ff':'#e5effa', '#2b6cff':'#285e99', '#7a5c25':'#285e99',
-                       '#29382e':'#172634', '#f4c45a':'#f2c46b'}
-        style = re.sub(r'#[0-9a-fA-F]{6}', lambda match: palette.get(match.group(0).lower(), match.group(0)), style)
-        if tag == 'a' and ('btn' in classes.split() or 'button' in classes.split()):
-            style += ';display:inline-block;background:#d6b46d;color:#202722;text-decoration:none;font-family:Arial,Helvetica,sans-serif;font-weight:700;padding:15px 23px;border-radius:8px;margin:12px 0;mso-padding-alt:15px 23px;'
-            if self.bts:
-                style += 'background:#285e99;color:#ffffff;border-radius:5px;'
+        if self.archived:
+            # Required for reconstruction of the pre-catalogue receipt.
+            palette = {'#f3f7ff':'#eef2eb', '#2b6cff':'#647955', '#fef8e1':'#f4efdf',
+                       '#f5dd9b':'#dfcfac', '#f4c45a':'#d6b46d'}
+            style = re.sub(r'#[0-9a-fA-F]{6}', lambda m: palette.get(m[0].lower(), m[0]), style)
+            if tag == 'a' and set(classes.split()) & {'btn', 'button'}:
+                style += ';display:inline-block;background:#d6b46d;color:#202722;text-decoration:none;font-family:Arial,Helvetica,sans-serif;font-weight:700;padding:15px 23px;border-radius:8px;margin:12px 0;mso-padding-alt:15px 23px;'
+        else:
+            style = self.form_style(tag, style, classes)
         if style:
             clean.append(('style', style))
         attributes = ''.join(f' {key}="{escape(value, quote=True)}"' for key, value in clean)
         self.parts.append('<' + tag + attributes + '>')
+
+    @staticmethod
+    def form_style(tag, style, classes):
+        # Legacy message fragments carry their own colours, including dark panels
+        # and hard-coded buttons. Keep their structure and use the form palette.
+        if tag == 'a':
+            if set(classes.split()) & {'btn', 'button'} or re.search(r'(?:background|padding)\s*:', style, re.I):
+                return (f'display:inline-block;background:{FORM_ACCENT};color:white;border:1px solid {FORM_ACCENT};'
+                        'border-radius:25px;padding:11px 19px;font:700 15px/20px Arial,Helvetica,sans-serif;'
+                        'text-decoration:none;mso-padding-alt:11px 19px;')
+            return f'color:{FORM_ACCENT};font-weight:700;text-decoration:underline;'
+        # Strip local palettes as a set so foreground, links and panel backgrounds stay legible together.
+        panel = re.search(r'(?:^|;)\s*background(?:-color)?\s*:', style, re.I)
+        style = re.sub(r'(?:^|;)\s*(?:background(?:-color)?|color|border(?:-(?:left|right|top|bottom|radius))?)\s*:[^;]*', '', style, flags=re.I)
+        if panel:
+            style += f';background-color:{FORM_TINT};border-top:1px solid #ced9df;'
+        return style
 
     def handle_endtag(self, tag):
         if tag in self.VOID:
@@ -114,8 +139,8 @@ class _Fragment(HTMLParser):
             self.parts.append(escape(data))
 
 
-def style_email_content(content, *, bts=False):
-    parser = _Fragment(bts=bts)
+def style_email_content(content, *, archived=False):
+    parser = _Fragment(archived=archived)
     parser.feed(str(content or ''))
     parser.close()
     while parser.stack:
@@ -123,16 +148,17 @@ def style_email_content(content, *, bts=False):
     return ''.join(parser.parts)
 
 
-def render_branded_email(title, content_html, *, eyebrow='INTÉGRALE ACADEMY · À VOS CÔTÉS',
-                         accent_title='À vous de jouer.', preview_text='', action_url=None,
-                         action_label=None, security_note=None):
-    """Content is HTML; all titles, notes and action values are escaped by Jinja."""
-    if action_url:
-        action_url = _absolute_url(action_url)
-    return _environment.get_template('email_base.html').render(
-        email_title=title, email_content=style_email_content(content_html), email_eyebrow=eyebrow,
-        accent_title=accent_title, preview_text=preview_text or title, action_url=action_url,
-        action_label=action_label, security_note=security_note, official_logo_url=academy_logo_url())
+def render_branded_email(title, content_html='', *, eyebrow='Intégrale Academy', accent_title='',
+                         preview_text='', action_url=None, action_label=None, security_note=None,
+                         sender=None, cover=None, bts=False, letter=False, closing='',
+                         template='emails/form_layout.html', **context):
+    """Render the same form layout for previews and for delivery. Only authored templates supply sections."""
+    return _environment.get_template(template).render(
+        title=title, content=style_email_content(content_html), eyebrow=eyebrow,
+        accent_title=accent_title, accent=FORM_ACCENT, tint=FORM_TINT, preview_text=preview_text,
+        sender=sender or TEAM, cover=cover or SCHOOL_COVER, bts=bts, letter=letter, closing=closing,
+        static_root=academy_logo_url().rsplit('/', 1)[0], action_label=action_label,
+        action_url=_absolute_url(action_url) if action_url else None, security_note=security_note, **context)
 
 
 def brand_existing_email(subject, html):

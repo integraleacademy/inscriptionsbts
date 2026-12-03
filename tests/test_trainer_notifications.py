@@ -61,7 +61,7 @@ def test_commit_sends_exactly_two_branded_messages_with_full_deleted_class(mail_
     for call in calls:
         assert 'Camille FORMATEUR T1' in call['subject']
         html=call['html']
-        for value in ('academy-official-logo.png','font-style:italic','5 janvier 2027','09:00','11:00','Cours shared','PROMOTION LOCALE','PROMOTION AUTRE','Salle locale','2 h','tab=availability'):
+        for value in ('class="academy-wordmark"','font:italic','5 janvier 2027','09:00','11:00','Cours shared','PROMOTION LOCALE','PROMOTION AUTRE','Salle locale','2 h','tab=availability'):
             assert value in html
         assert 'secret-social-number' not in html
         assert 'gestion@integraleacademy.com' not in html

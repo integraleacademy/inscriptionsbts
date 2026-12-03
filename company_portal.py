@@ -24,7 +24,7 @@ from zoneinfo import ZoneInfo
 
 from flask import abort, flash, jsonify, redirect, render_template, request, send_file, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
-from branded_email import render_branded_email
+from branded_email import COMPANY_COVER, render_branded_email
 from planning import ensure_planning_schema
 from planning_portal import get_portal_week, _requested_day
 from company_outreach import CONTACT_ROLES, ensure_outreach_schema, list_contacts, register_outreach
@@ -192,7 +192,7 @@ def month_bounds(value):
 def company_access_email(link, ttl):
     return render_branded_email('Votre espace entreprise.',
         '<p>Choisissez votre mot de passe pour retrouver vos alternants, leur planning de formation et le suivi des absences et retards renseignés par l’école.</p>',
-        eyebrow='INTÉGRALE ACADEMY · ENTREPRISES', action_url=link, action_label='Choisir mon mot de passe',
+        eyebrow='Espace entreprise', cover=COMPANY_COVER, action_url=link, action_label='Choisir mon mot de passe',
         security_note='Ce lien est personnel, à usage unique et valable '+('30 minutes.' if ttl == 1800 else '72 heures.'))
 
 

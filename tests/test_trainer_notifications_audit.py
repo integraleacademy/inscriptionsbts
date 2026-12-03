@@ -42,7 +42,7 @@ def test_mail_only_follows_confirmed_committed_change_and_replay_is_silent(notif
     assert {to for to,_,_ in sent}=={'ecole@integraleacademy.com','clement@integraleacademy.com'}
     assert len(sent)==2
     for to,subject,html in sent:
-        assert 'academy-official-logo.png' in html
+        assert 'class="academy-wordmark"' in html
         assert 'PROMOTION LOCALE' in html and 'PROMOTION AUTRE' in html
         assert result['courses'][0]['start'] in html and result['courses'][0]['end'] in html
         assert 'Aucun cours' not in html

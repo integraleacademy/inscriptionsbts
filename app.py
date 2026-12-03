@@ -49,7 +49,7 @@ from dotenv import load_dotenv
 from parcoursup import bp_parcoursup
 from sms_templates import sms_text
 from mail_templates import mail_html
-from utils import get_mail_context
+from utils import candidate_dossier_url, get_mail_context
 from utils import BTS_LABELS
 
 
@@ -1500,7 +1500,7 @@ def submit():
         cur.execute("UPDATE candidats SET slug_public=? WHERE id=?", (slug, cand_id))
         conn.commit()
 
-    lien_espace = url_for("espace_candidat", slug=slug, _external=True)
+    lien_espace = url_for("espace_candidat", slug=slug, vue="candidature", _external=True)
 
     # 🔹 Préparation des libellés pour le mail
     bts_code = (form.get("bts") or "").strip().upper()
@@ -2690,9 +2690,7 @@ def confirm_inscription():
         mode_label = "100% en ligne à distance en visioconférence ZOOM"
 
     # 👉 Construire lien espace candidat
-    BASE_URL = os.getenv("BASE_URL", "https://inscriptionsbts.onrender.com").rstrip("/")
-    slug = row.get("slug_public")
-    lien_espace = f"{BASE_URL}/espace/{slug}"
+    lien_espace = candidate_dossier_url(row.get("slug_public"))
 
     html = mail_html(
         "inscription_confirmee",
@@ -3011,7 +3009,7 @@ def espace_candidat(slug):
     if not row:
         abort(404)
 
-    return render_candidate_portal(dict(row), slug=slug)
+    return render_candidate_portal(dict(row), slug=slug, admissions_preview=request.args.get("vue") == "candidature")
 
 
 @app.get('/consultation-candidat/<cid>')
@@ -3260,7 +3258,8 @@ def _send_relance_candidature_validee(cur, row):
     base_url = os.getenv("BASE_URL", "https://inscriptionsbts.onrender.com").rstrip("/")
     lien_confirmation = f"{base_url}/confirm-inscription?token={token}&sig={sign_token(token)}"
 
-    from mail_templates import get_mail_context, mail_html
+    from mail_templates import mail_html
+    from utils import get_mail_context
     from sms_templates import sms_text
     from utils import send_mail, send_sms_brevo
 

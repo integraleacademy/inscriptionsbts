@@ -19,7 +19,7 @@ from pathlib import Path
 
 from flask import abort, jsonify, request, send_file, session, url_for
 
-from branded_email import brand_existing_email
+from branded_email import FORM_MARKER, brand_existing_email
 from campaign import candidate_year
 from email_archive import archived_body
 from candidate_messages import _csrf_token, _equal, _hash, _recipient
@@ -278,10 +278,9 @@ def register_candidate_workflows(app, db_connect, send_mail, send_sms, log_event
                 current = conn.execute('SELECT * FROM candidats WHERE id=?', (item['cid'],)).fetchone()
                 if not current or item['snapshot'] != _hash(_json(dict(current))):
                     return jsonify(ok=False, error='Un dossier a changé depuis l’aperçu. Prévisualisez à nouveau.'), 409
-                if is_bts_program(current['bts']) and any(
-                    m['type'] == 'email' and BTS_MARKER not in m['html'] for m in item['messages']
-                ):
-                    return jsonify(ok=False, error='La présentation des mails BTS a changé. Prévisualisez à nouveau.'), 409
+                required_layout = BTS_MARKER if is_bts_program(current['bts']) else FORM_MARKER
+                if any(m['type'] == 'email' and required_layout not in m['html'] for m in item['messages']):
+                    return jsonify(ok=False, error='La présentation des mails a changé. Prévisualisez à nouveau.'), 409
             conn.execute("UPDATE candidate_workflow_previews SET status='sending' WHERE token_hash=?", (_hash(token),))
             for item in payload:
                 changes = item['changes']

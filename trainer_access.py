@@ -135,7 +135,7 @@ def trainer_access_email(purpose, link):
         accent_title='À vous de jouer.' if activation else 'Reprenons le fil.',
         preview_text='Votre accès personnel à Intégrale Academy est prêt.' if activation else 'Choisissez un nouveau mot de passe pour votre espace formateur.',
         action_url=link, action_label=button,
-        security_note=f'Ce lien personnel est valable {validity} et ne peut être utilisé qu’une fois. Si vous n’êtes pas concerné par ce message, ignorez-le ou contactez notre équipe au 04 22 47 07 68.')
+        security_note=f'Ce lien personnel est valable {validity} et ne peut être utilisé qu’une fois. Si vous n’êtes pas concerné par ce message, ignorez-le.')
 
 
 def register_trainer_access(app, db_connect, send_mail, require_admin, *, upload_dir=None):

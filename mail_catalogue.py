@@ -8,7 +8,7 @@ from branded_email import brand_existing_email, brevo_alert_html
 from campaign import ADMISSION_YEAR
 from candidate_access import student_reset_email
 from candidate_cnaps import collection_email
-from candidate_messages import STUDENT_ACCESS_NOTE, STUDENT_ACCESS_SUBJECT, student_access_body
+from candidate_messages import access_mail
 from company_portal import company_access_email
 from cyclades import cyclades_access_email
 from email_archive import preview_html
@@ -59,15 +59,17 @@ def catalogue(mode, year, course='MOS'):
                                    layout=BTS_LAYOUT if bts else options.pop('layout', 'crm'), **options)[0]
 
     add('Scolarité BTS', 'message-bts', 'Message libre · individuel ou groupé', composer)
-    add('Scolarité BTS', 'espace-etudiant', STUDENT_ACCESS_SUBJECT, partial(
-        composer, subject=STUDENT_ACCESS_SUBJECT, body=student_access_body(DEMO_EMAIL),
-        action_url=DEMO_LINK, action_label='Accéder à mon espace étudiant', security_note=STUDENT_ACCESS_NOTE))
+    for status, slug, group in [('preinscription', 'espace-candidat', 'Candidatures BTS'),
+                                ('confirmee', 'espace-etudiant', 'Scolarité BTS')]:
+        access = access_mail(dict(statut=status, email=DEMO_EMAIL, slug_public='exemple'))
+        add(group, slug, access['subject'], partial(composer, subject=access['subject'], body=access['body'],
+            action_url=DEMO_LINK, action_label=access['action_label'], security_note=access['security_note']))
     add('Scolarité BTS', 'mot-de-passe-etudiant', 'Réinitialisation du mot de passe étudiant', partial(student_reset_email, DEMO_LINK))
     add('Scolarité BTS', 'acces-cyclades', 'Accès à Cyclades', lambda: cyclades_access_email(
         {'prenom': 'Camille'}, 'IDENTIFIANT-EXEMPLE', 'MOT-DE-PASSE-FICTIF', year)[1])
 
     for program, slug, group in [(SECURITY, 'securite', 'Parcours sécurité'), (DEMO_PROGRAM, 'tp', 'Titres professionnels')]:
-        row = dict(id='exemple', numero_dossier='EXEMPLE', bts=program, prenom='Camille', nom='Martin')
+        row = dict(id='exemple', slug_public='exemple', numero_dossier='EXEMPLE', bts=program, prenom='Camille', nom='Martin')
         add(group, slug + '-reception', 'Réception de la candidature', lambda row=row: formation_receipt_email(row, False)[1])
         for key, (title, _, _) in NOTICES.items():
             if program == SECURITY and key == 'reprendre_plus_tard':

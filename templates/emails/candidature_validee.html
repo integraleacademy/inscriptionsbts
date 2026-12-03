@@ -63,7 +63,7 @@ Après avoir étudié votre dossier, notre commission d'admission a décidé de 
 </p>
 
 <p style="text-align:center;margin-top:0;">
-    <a href="{{ lien_espace }}" class="btn">🔑 Ouvrir mon espace étudiant</a>
+    <a href="{{ lien_espace }}" class="btn">🔑 Ouvrir mon espace candidat</a>
 </p>
 
 {% if "distance" in form_mode_label.lower() or "ligne" in form_mode_label.lower() or "dist" in form_mode_label.lower() %}
@@ -84,8 +84,6 @@ Après avoir étudié votre dossier, notre commission d'admission a décidé de 
 <div style="margin-top:32px;padding:18px;background:#fafafa;border-radius:10px;border:1px solid #eee;">
   <h3 style="margin-top:0;color:#444;">❓ Questions fréquentes</h3>
 
-  <p><strong>J'ai des questions est-il possible d'échanger avec vous ?</strong><br>
-  Bien sûr ! Appelez-nous au <strong>04 22 47 07 68</strong>.</p>
 
   <p><strong>Dois-je obligatoirement signer un contrat avant septembre {{ rentree_annee|default(admission_year) }} ?</strong><br>
   Vous avez jusqu’à <strong>décembre {{ rentree_annee|default(admission_year) }}</strong>.</p>
