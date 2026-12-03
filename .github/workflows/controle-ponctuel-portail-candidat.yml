@@ -30,6 +30,7 @@ jobs:
           python -m pytest -q
           tests/test_student_home_planning.py tests/test_student_preview.py tests/test_planning_sync.py
           tests/test_admissions_2027.py::test_student_portal_labels_and_password_links
+          tests/test_security_validation.py tests/test_company_outreach.py
       - run: python -m playwright install --with-deps chromium --only-shell
       - name: Contrôler le bandeau sur mobile et sur ordinateur
         run: |

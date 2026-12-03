@@ -54,7 +54,7 @@ def email_options(data):
     return options
 
 
-def render_school_email(subject, body, sender_id='clement', layout='crm', *, action_url='', action_label='', accent_title=DEFAULT_ACCENT, security_note=''):
+def render_school_email(subject, body, sender_id='clement', layout='crm', *, action_url='', action_label='', accent_title=DEFAULT_ACCENT, security_note='', eyebrow=None):
     if not isinstance(sender_id, str) or sender_id not in SENDERS:
         raise ValueError('Choisissez Clément VAILLANT ou Aurélie CHAUSSEZ comme expéditeur.')
     if not isinstance(layout, str) or layout not in LAYOUTS:
@@ -67,5 +67,21 @@ def render_school_email(subject, body, sender_id='clement', layout='crm', *, act
         subject=subject, paragraphs=body.split('\n\n'), preview_text=body.replace('\n', ' ')[:160],
         sender=sender, layout=layout, logo_url=logo, accent_title=accent_title.strip(),
         avatar_url=logo.rsplit('/', 1)[0] + '/' + sender['avatar'],
-        action_url=action_url, action_label=action_label, security_note=security_note)
+        action_url=action_url, action_label=action_label, security_note=security_note, eyebrow=eyebrow)
     return html, sender
+
+
+def school_message_content(data, *, eyebrow=None):
+    if not isinstance(data, dict):
+        raise ValueError('Requête invalide.')
+    channel = data.get('channel', 'email')
+    subject = str(data.get('subject') or '').strip()
+    body = str(data.get('body') or '').strip()
+    if channel not in ('email', 'sms') or not body or len(body) > (20000 if channel == 'email' else 1600) or '\x00' in body:
+        raise ValueError('Saisissez un message valide (20 000 caractères par e-mail, 1 600 par SMS).')
+    if channel == 'sms':
+        return dict(channel=channel, subject='', body=body, html='', sender={})
+    if not subject or len(subject) > 200 or any(ord(char) < 32 for char in subject):
+        raise ValueError('Saisissez un objet de 200 caractères maximum sur une ligne.')
+    html, sender = render_school_email(subject, body, eyebrow=eyebrow, **email_options(data))
+    return dict(channel=channel, subject=subject, body=body, html=html, sender=sender)
