@@ -1,13 +1,14 @@
 """Availability across the room ledger, calculated on the requested teaching hours."""
+from calendar import monthrange
 from collections import defaultdict
 from contextlib import closing
-from datetime import date
+from datetime import date, timedelta
 
 from flask import request
 
 from planning import PlanningError, _clock, _dates, _minutes, _range, _weekdays
 from planning_room_calendar import reservation_slots
-from planning_room_changes import during, periods
+from planning_room_changes import PARIS_ROOM, during, paris_today, periods
 from planning_rooms import configured, external_slots, is_physical_room, ready
 
 OPEN_END = date.max.isoformat()
@@ -78,6 +79,31 @@ def availability(conn, first, last, start='08:00', end='18:00', weekdays=None):
 
 
 def register(app, connect, guard, result, fail):
+    @app.get('/public/salles/34poissonniere/disponibilites')
+    def poissonniere_availability():
+        month = request.args.get('mois', '')
+        today = date.fromisoformat(paris_today())
+        try:
+            first = date.fromisoformat(month + '-01')
+            if month != first.strftime('%Y-%m') or not today.replace(day=1) <= first <= today + timedelta(days=731):
+                raise ValueError
+        except ValueError:
+            return {'error': 'Mois invalide.'}, 400
+        last = first.replace(day=monthrange(first.year, first.month)[1])
+        try:
+            with closing(connect()) as conn:
+                conn.execute('BEGIN')
+                grid = availability(conn, first.isoformat(), last.isoformat(), '00:00', '24:00', list(range(7)))
+        except PlanningError:
+            return {'error': 'Planning momentanément indisponible.'}, 503
+        # A previous room at a different address can share the same database id.
+        rooms = [r for r in grid['rooms'] if r['name'].casefold() == PARIS_ROOM.casefold()]
+        days = {}
+        for day in grid['dates']:
+            matches = during(rooms, day, day)
+            days[day] = matches[0]['days'][day]['free'] if len(matches) == 1 else None
+        return {'month': month, 'days': days}, 200, {'Cache-Control': 'public, max-age=30'}
+
     @app.get('/admin/planning/api/rooms/disponibilites')
     def planning_room_availability():
         guard()
