@@ -37,6 +37,7 @@ MAIL_TEMPLATES = {'candidature_validee': 'candidature_validee', 'inscription_con
 SMS_TEMPLATES = {**MAIL_TEMPLATES, 'reconfirmation': 'reconfirmation_demandee'}
 REMIND_SUBJECTS = {'candidature_validee': 'Relance – Confirmez votre inscription BTS en alternance',
                    'reconfirmation': 'Relance – Reconfirmez votre inscription', 'docs_non_conformes': 'Relance – Documents à compléter'}
+VALIDATION_SUBJECT = 'Votre candidature est validée – Confirmez votre inscription'
 
 
 def _json(value):
@@ -64,7 +65,11 @@ def prepare_workflow(row, kind, data):
     sms_template = None
     template = None
     subject = ''
-    if kind == 'status':
+    if kind == 'commission':
+        # The decision is already recorded. Only the candidate's confirmation link may need saving.
+        action = template = 'candidature_validee'
+        subject = VALIDATION_SUBJECT
+    elif kind == 'status':
         value = data.get('value')
         if value not in STATUSES:
             raise ValueError('Statut invalide.')
@@ -79,7 +84,7 @@ def prepare_workflow(row, kind, data):
         template, sms_template = MAIL_TEMPLATES[action], SMS_TEMPLATES[action]
         if value == 'reconfirmee':
             sms_template = None
-        subject = {'validee': 'Votre candidature est validée – Confirmez votre inscription',
+        subject = {'validee': VALIDATION_SUBJECT,
                    'confirmee': 'Inscription confirmée – Intégrale Academy', 'reconfirmee': 'Bienvenue à Intégrale Academy'}[value]
     elif kind == 'reconfirm':
         action = 'reconfirmation'

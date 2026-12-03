@@ -7,6 +7,7 @@ import threading
 from time import sleep
 from uuid import uuid4
 
+from admission_commission_mail import deliver_commission_mail
 from admission_journey import PARIS, recorded_dates, scheduled_commission
 from campaign import ADMISSION_YEAR
 
@@ -51,7 +52,7 @@ def process_commissions(connect, now=None):
     return processed
 
 
-def register_commissions(app, connect):
+def register_commissions(app, connect, send_mail):
     guard = threading.Lock()
     thread = None
 
@@ -60,8 +61,11 @@ def register_commissions(app, connect):
             try:
                 with app.app_context():
                     processed = process_commissions(connect)
+                    mailed = deliver_commission_mail(connect, send_mail)
                 if processed:
                     app.logger.info('Commission BTS : %d candidature(s) validée(s).', processed)
+                if mailed:
+                    app.logger.info('Commission BTS : %d e-mail(s) de validation envoyé(s).', mailed)
                 now = datetime.now(PARIS)
                 next_run = datetime.combine(now.date(), DECISION_TIME, PARIS)
                 if next_run <= now:
