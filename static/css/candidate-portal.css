@@ -153,7 +153,7 @@ body.admission-portal-page { background: #f5f4ef; color: #172f36; }
 .admission-contact-links strong { font-size: .93rem; line-height: 1.35; white-space: nowrap; }
 @media (max-width: 920px) {
   .admission-columns { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); }
-  .admission-portal .admission-contact-links { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admission-portal .admission-contact-links { grid-template-columns: minmax(max-content, 1fr) minmax(0, 1fr); }
 }
 @media (max-width: 740px) {
   .admission-columns { grid-template-columns: 1fr; }
@@ -166,6 +166,7 @@ body.admission-portal-page { background: #f5f4ef; color: #172f36; }
   .admission-cover-photo img { object-position: 50% 50%; }
   .admission-portal .admission-contact-links { grid-template-columns: 1fr; }
   .admission-contact-links a { min-height: 54px; }
+  .admission-contact-links strong { font-size: clamp(.85rem, 4vw, .93rem); }
   .admission-step { grid-template-columns: 20px minmax(0, 1fr); gap: 0 11px; padding: 12px 8px; }
   .admission-step-point { width: 20px; height: 20px; align-self: start; }
   .admission-step-point svg { width: 20px; height: 20px; }
