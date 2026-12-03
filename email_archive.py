@@ -1,7 +1,8 @@
 """Read-only copies of sent e-mails. Keep their presentation and omit personal links."""
+import logging
 import os
 import re
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from urllib.parse import quote, urlsplit
 
 import requests
@@ -91,24 +92,40 @@ def brevo_original(message_id, recipient, sent_day):
     base = 'https://api.brevo.com/v3/smtp/emails'
     headers = {'api-key': api_key, 'accept': 'application/json'}
     address = recipient.strip().casefold()
-    params = {'messageId': message_id, 'email': recipient}
+    today = datetime.now(timezone.utc).date()
+    dates = {}
     if sent_day:
-        params.update(startDate=(sent_day - timedelta(days=1)).isoformat(),
-                      endDate=(sent_day + timedelta(days=1)).isoformat())
+        last_day = min(sent_day + timedelta(days=1), today)
+        dates = dict(startDate=min(sent_day - timedelta(days=1), last_day).isoformat(), endDate=last_day.isoformat())
+    # The message ID identifies the send. Keep the date defaults for recent
+    # deliveries; older deliveries require a short explicit date range.
+    by_id = {'messageId': message_id}
+    if sent_day and sent_day < today - timedelta(days=28):
+        by_id.update(dates)
+    queries = [by_id]
+    if dates:
+        queries.append({'email': recipient, **dates})
     try:
-        response = requests.get(base, params=params, headers=headers, timeout=4, allow_redirects=False)
-        if response.status_code != 200:
-            return ''
-        for item in response.json().get('transactionalEmails') or ():
-            if (item.get('messageId', '').strip('<>') != message_id.strip('<>') or
-                    item.get('email', '').strip().casefold() != address or not item.get('uuid')):
-                continue
-            response = requests.get(f"{base}/{quote(item['uuid'], safe='')}", headers=headers,
-                                    timeout=4, allow_redirects=False)
-            if response.status_code == 200:
+        for params in queries:
+            response = requests.get(base, params=params, headers=headers, timeout=4, allow_redirects=False)
+            if response.status_code != 200:
+                logging.getLogger(__name__).warning('Brevo mail archive list: HTTP %s', response.status_code)
+                if response.status_code == 400 and params is by_id:
+                    continue
+                return ''
+            for item in response.json().get('transactionalEmails') or ():
+                if (item.get('messageId', '').strip('<>') != message_id.strip('<>') or
+                        item.get('email', '').strip().casefold() != address or not item.get('uuid')):
+                    continue
+                response = requests.get(f"{base}/{quote(item['uuid'], safe='')}", headers=headers,
+                                        timeout=4, allow_redirects=False)
+                if response.status_code != 200:
+                    logging.getLogger(__name__).warning('Brevo mail archive content: HTTP %s', response.status_code)
+                    return ''
                 content = response.json()
                 if content.get('email', '').strip().casefold() == address:
                     return preview_html(content.get('body') or '')
-    except (requests.RequestException, ValueError, TypeError, AttributeError):
-        pass
+                return ''
+    except (requests.RequestException, ValueError, TypeError, AttributeError) as error:
+        logging.getLogger(__name__).warning('Brevo mail archive response: %s', type(error).__name__)
     return ''
