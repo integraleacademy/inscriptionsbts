@@ -22,7 +22,8 @@ from utils import candidate_dossier_url
 from candidate_creation import insert_candidate
 from email_archive import archived_body
 from promotions import assign_candidate_promotion
-from security_intake import PUBLIC_URL, SITUATIONS, SLOTS, TIMELINE, YEAR, today, validate
+from security_interest import register_security_interest, retry_pending_interest
+from security_intake import SECURITY_AGE_LIMIT, PUBLIC_URL, SITUATIONS, SLOTS, TIMELINE, YEAR, today, validate
 from training_programs import SECURITY, professional_titles, program_name
 
 STATUS_MAP = {'new': 'preinscription', 'contacted': 'preinscription', 'interview': 'preinscription',
@@ -71,6 +72,9 @@ def ensure_schema(conn):
             candidate_id TEXT, recipient TEXT, tries INTEGER NOT NULL DEFAULT 0, retry_at INTEGER NOT NULL DEFAULT 0,
             sent INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(candidate_id,recipient));
         CREATE TABLE IF NOT EXISTS formation_rate_limits (key TEXT PRIMARY KEY, count INTEGER NOT NULL, expires INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS security_interest_requests (
+            request_key TEXT PRIMARY KEY, contact TEXT, created_at INTEGER NOT NULL,
+            attempts INTEGER NOT NULL DEFAULT 0, retry_at INTEGER NOT NULL DEFAULT 0);
         CREATE TRIGGER IF NOT EXISTS formation_cleanup AFTER DELETE ON candidats BEGIN
             DELETE FROM formation_submissions WHERE candidate_id=OLD.id;
             DELETE FROM formation_receipts WHERE candidate_id=OLD.id;
@@ -139,12 +143,12 @@ def register_formation_intake(app, connect, send_mail, require_admin, validate_a
             raise ValueError('Le formulaire a expiré. Recharge la page pour recommencer.') from None
         return key
 
-    def rate_allowed():
+    def rate_allowed(bucket=''):
         now = datetime.now(timezone.utc)
         ip = request.remote_addr or 'unknown'
         if request.access_route:
             ip = request.access_route[-1]
-        key = hmac.new(app.secret_key.encode(), f'{now.date()}:{ip}'.encode(), sha256).hexdigest()
+        key = hmac.new(app.secret_key.encode(), f'{now.date()}:{bucket}{ip}'.encode(), sha256).hexdigest()
         with closing(connect()) as conn, conn:
             conn.execute('DELETE FROM formation_rate_limits WHERE expires<?', (int(now.timestamp()),))
             conn.execute('INSERT INTO formation_rate_limits VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET count=count+1',
@@ -251,12 +255,14 @@ def register_formation_intake(app, connect, send_mail, require_admin, validate_a
         with closing(connect()) as conn:
             return receipt(conn, cid), 201
 
+    register_security_interest(app, connect, send_mail, credentials, check_request, rate_allowed)
+
     def security_form(preview=False):
         if request.args.get('etape') != 'dossier':
             return render_template('parcours_alternance/preparation.html', security_guide=True, preview=preview,
-                                   public_url=PUBLIC_URL)
+                                   public_url=PUBLIC_URL, age_limit=SECURITY_AGE_LIMIT)
         return render_template('parcours_alternance/application.html', preview=preview, timeline=TIMELINE,
-                               situations=SITUATIONS, slots=SLOTS, public_url=PUBLIC_URL, server_date=today().isoformat(),
+                               situations=SITUATIONS, slots=SLOTS, public_url=PUBLIC_URL, server_date=today().isoformat(), age_limit=SECURITY_AGE_LIMIT,
                                **({} if preview else credentials(SECURITY)))
 
     @app.get('/parcoursalternance/candidature/apercu')
@@ -411,9 +417,11 @@ def register_formation_intake(app, connect, send_mail, require_admin, validate_a
 
     @app.after_request
     def private_formation_response(response):
-        if request.endpoint in ('security_application','security_application_preview','title_application','title_application_draft','title_application_preview','title_application_received','import_security_application'):
-            response.headers.update({'Cache-Control':'no-store','X-Robots-Tag':'noindex, nofollow','X-Content-Type-Options':'nosniff'})
-        if request.endpoint in ('security_application','security_application_preview'):
+        if request.endpoint in ('security_interest','security_application','security_application_preview','title_application','title_application_draft','title_application_preview','title_application_received','import_security_application'):
+            response.headers.update({'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})
+            if request.endpoint != 'security_interest' or request.method == 'POST' or request.args.get('envoye'):
+                response.headers['X-Robots-Tag'] = 'noindex, nofollow'
+        if request.endpoint in ('security_interest','security_application','security_application_preview'):
             response.headers['Content-Security-Policy'] = "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'"
         return response
 
@@ -430,6 +438,8 @@ def register_formation_intake(app, connect, send_mail, require_admin, validate_a
                 for cid, recipient in due:
                     with app.app_context():
                         deliver(cid, recipient)
+                with app.app_context():
+                    retry_pending_interest(connect, send_mail)
             except Exception:
                 app.logger.exception('Formation intake maintenance failed')
             threading.Event().wait(300)

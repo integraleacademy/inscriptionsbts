@@ -13,6 +13,7 @@
   }
   const form = document.getElementById('application-form');
   if (!form) return;
+  const ageLimit = Number(form.dataset.ageLimit);
   const questions = [...form.querySelectorAll('.question')];
   const previewReturn = form.dataset.previewReturn;
   const next = document.getElementById('next');
@@ -25,7 +26,7 @@
   progress.max = questions.length;
   const labels = {last_name:'Nom', first_name:'Prénom', birth_date:'Date de naissance', email:'E-mail', phone:'Téléphone', discovery_source:'Découverte d’Intégrale Academy', city:'Ville', postcode:'Code postal', situation:'Situation actuelle', vehicle:'Véhicule', motivation:'Ta motivation', contact_slot:'Créneau de contact'};
   const messages = {
-    age:'Malheureusement, tu ne peux pas candidater au parcours sécurité en alternance : ce parcours est réservé aux personnes de moins de 26 ans au moment de leur candidature.',
+    age:`Le parcours sécurité en alternance est réservé aux personnes de moins de ${ageLimit} ans au moment de leur candidature.`,
     availability:'Malheureusement, tu ne peux pas candidater à ce parcours sans être disponible sur toute l’année 2027, de janvier à décembre, pour les cours, les examens et l’entreprise.',
     judicial_clear:'Malheureusement, tu ne peux pas poursuivre cette candidature en ligne. Il faut d’abord faire le point sur ta situation et les démarches CNAPS avec notre équipe. Seul le CNAPS décide de la délivrance de ses autorisations.',
     license_b:'Le permis B en cours de validité est nécessaire pour ce parcours. Tu ne peux pas poursuivre cette candidature tant que cette condition n’est pas remplie.',
@@ -91,7 +92,7 @@
       const parts = v.split('-').map(Number), now = form.dataset.serverDate.split('-').map(Number);
       if (parts.length !== 3 || v >= form.dataset.serverDate || parts[0] < now[0]-120) { error.textContent = 'Indique une date de naissance valide.'; return false; }
       const age = now[0]-parts[0]-((now[1]<parts[1] || (now[1]===parts[1] && now[2]<parts[2])) ? 1 : 0);
-      if (age >= 26) { if (allowBlock) block('age'); return false; }
+      if (age >= ageLimit) { if (allowBlock) block('age'); return false; }
     }
     if (['judicial_clear','license_b','mobile_departments'].includes(field) && v !== 'yes') { if (allowBlock) block(field); return false; }
     if (field === 'phone' && !/^(?:0[1-9]\d{8}|\+[1-9]\d{7,14})$/.test(v.replace(/[ .()\-]/g,''))) { error.textContent = 'Indique un téléphone valide, par exemple 06 12 34 56 78.'; return false; }
