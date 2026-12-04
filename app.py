@@ -4,7 +4,7 @@ from contextlib import closing, contextmanager
 import os, sqlite3, json, uuid, shutil
 import fcntl
 import tempfile
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from training_programs import BACHELOR_DMS, BTS_LABELS as BTS_PROGRAMS, SECURITY, catalog, is_professional_title, program_name
 from admission_options import DISCOVERY_SOURCES, PROFILE_GROUPS, discovery_source, profile_fields
 from security_intake import age_on, dossier_fields as security_identity_fields, today as paris_today
@@ -43,7 +43,7 @@ from planning_sync import register_planning_sync
 from trainer_availability import register_trainer_availability
 from trainer_admin_planning import register_admin_trainer_planning
 from legacy_links import snapshot_legacy_links, verify_legacy_link
-from campaign import (ADMISSION_YEAR, OPENS_AT, OPENING_LABEL, BACHELOR_OPENING_LABEL, BACHELOR_PERIOD,
+from campaign import (ADMISSION_YEAR, OPENS_AT, OPENING_LABEL, BACHELOR_OPENING_LABEL, BACHELOR_OPENS_AT, BACHELOR_PERIOD,
                       bachelor_is_open, campaign_is_open, candidate_year)
 from flask import Flask, g, render_template, request, redirect, url_for, send_file, session, abort, jsonify, flash
 from werkzeug.utils import secure_filename
@@ -1078,7 +1078,14 @@ def admission_landing():
     portal = get_portal_status()
     with closing(db()) as conn:
         titles = admission_titles(conn)
-    return render_template("admissions_landing.html", bts_programs=BTS_PROGRAMS, title_offers=titles, title="Candidatures · Intégrale Academy", admission_open=admissions_available(), scheduled=not campaign_is_open(), portal_message=portal.get("message", "") if portal.get("campaign_year") == ADMISSION_YEAR else "")
+    page = render_template(
+        "admissions_landing.html", title="Candidatures · Intégrale Academy",
+        bts_programs=BTS_PROGRAMS, title_offers=titles, admission_open=admissions_available(),
+        scheduled=not campaign_is_open(), bachelor_open=bachelor_is_open(),
+        bachelor_opening_iso=BACHELOR_OPENS_AT.isoformat(),
+        portal_message=portal.get("message", "") if portal.get("campaign_year") == ADMISSION_YEAR else "",
+    )
+    return page, {"Cache-Control": "no-store"}
 
 
 @app.route("/")
@@ -1164,15 +1171,25 @@ register_school_messaging(app, db, require_admin, lambda *args, **kwargs: send_m
 
 @app.route("/ouverture.ics")
 def opening_calendar():
+    if request.args.get("formation") == "bachelor-dms":
+        start = BACHELOR_OPENS_AT.astimezone(timezone.utc)
+        slug = f"bachelor-dms-{BACHELOR_OPENS_AT.year}"
+        summary = "Ouverture des inscriptions au Bachelor DMS en alternance"
+        site = "https://admissions.integraleconnect.com/"
+        event_url = site + "bachelor-dms/candidature"
+    else:
+        start = OPENS_AT
+        slug = f"bts-{ADMISSION_YEAR}"
+        summary = f"Ouverture des inscriptions BTS en alternance et titres professionnels {ADMISSION_YEAR} - Integrale Academy"
+        site = event_url = "https://inscriptionsbts.onrender.com/"
+    end = start + timedelta(minutes=30)
     content = "\r\n".join([
         "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Integrale Academy//Admissions//FR",
-        "BEGIN:VEVENT", "UID:bts-2027-opening@integraleacademy.com", "DTSTAMP:20261024T000000Z",
-        "DTSTART:20261201T090000Z", "DTEND:20261201T093000Z",
-        "SUMMARY:Ouverture des inscriptions BTS en alternance et titres professionnels 2027 - Integrale Academy",
-        "DESCRIPTION:Candidatez sur https://inscriptionsbts.onrender.com/",
-        "URL:https://inscriptionsbts.onrender.com/", "END:VEVENT", "END:VCALENDAR", ""
+        "BEGIN:VEVENT", f"UID:{slug}-opening@integraleacademy.com", f"DTSTAMP:{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}",
+        f"DTSTART:{start:%Y%m%dT%H%M%SZ}", f"DTEND:{end:%Y%m%dT%H%M%SZ}", f"SUMMARY:{summary}",
+        f"DESCRIPTION:Candidatez sur {site}", f"URL:{event_url}", "END:VEVENT", "END:VCALENDAR", ""
     ])
-    return content, 200, {"Content-Type": "text/calendar; charset=utf-8", "Content-Disposition": "attachment; filename=ouverture-bts-2027.ics"}
+    return content, 200, {"Content-Type": "text/calendar; charset=utf-8", "Content-Disposition": f"attachment; filename=ouverture-{slug}.ics"}
 
 
 def save_files(field_key: str, cand_id: str, *, written=None):

@@ -1,4 +1,4 @@
-{% macro admission_card(title, image, description, status, href, id=none, timer=none, online=false, opening=none) %}
+{% macro admission_card(title, image, description, status, href, id=none, timer=none, online=false, opens_at=none) %}
 <a class="admission-card" href="{{ href }}"{% if id %} id="{{ id }}"{% endif %}>
   <img src="{{ url_for('static', filename=image) }}" width="640" height="340" alt="">
   <div class="admission-card-copy">
@@ -8,33 +8,37 @@
       {% if online %}<div class="admission-alternative">ou <span class="format-online">100 % en ligne à distance, en visioconférence</span></div>{% endif %}
     </div>
     <p>{{ description }}</p>
-    {% if opening %}<p class="admission-opening">Ouverture des inscriptions le <strong>{{ opening }}</strong></p>{% endif %}
-    <ul class="admission-programs">{{ caller() }}</ul>
-  </div>
-  <div class="admission-foot"{% if timer %} id="{{ timer }}"{% endif %}>
-    <span class="admission-status">{{ status }}</span>
-    {% if timer and scheduled %}
-    <div class="home-countdown" role="timer" aria-label="Temps restant avant l’ouverture des candidatures {{ title }}">
-      {% for key,label in [('days','jours'),('hours','heures'),('minutes','minutes'),('seconds','secondes')] %}
-      <div><strong data-unit="{{ key }}">--</strong><span>{{ label }}</span></div>
-      {% endfor %}
+    {% if opens_at %}
+    <div class="admission-opening" id="{{ timer }}">
+      <span class="admission-status">{{ status }}</span>
+      <div class="home-countdown" role="timer" data-opens="{{ opens_at }}" aria-label="Temps restant avant l’ouverture des candidatures {{ title }}">
+        {% for key,label in [('days','jours'),('hours','heures'),('minutes','minutes'),('seconds','secondes')] %}
+        <div><strong data-unit="{{ key }}">--</strong><span>{{ label }}</span></div>
+        {% endfor %}
+      </div>
     </div>
     {% endif %}
+    <ul class="admission-programs">{{ caller() }}</ul>
   </div>
+  {% if not opens_at %}
+  <div class="admission-foot"{% if timer %} id="{{ timer }}"{% endif %}>
+    <span class="admission-status">{{ status }}</span>
+  </div>
+  {% endif %}
 </a>
 {% endmacro %}
 {% set opening_status = 'Ouverture le 1er décembre à 10 h' if scheduled else 'Candidatures fermées' %}
-<section class="admission-home" id="choix-formation" aria-labelledby="catalog-title" {% if scheduled %}data-opens="{{ opening_iso }}" data-server-now="{{ server_now }}"{% endif %}>
+<section class="admission-home" id="choix-formation" aria-labelledby="catalog-title" data-server-now="{{ server_now }}">
   <header class="home-intro">
     <p class="home-kicker">INTÉGRALE ACADEMY · ADMISSIONS 2027</p>
     <h1 id="catalog-title">Choisis ta <em>formation en alternance</em></h1>
     <p>Découvre les formations proposées dans chaque parcours.</p>
   </header>
   <nav class="admission-grid" aria-label="Choix de la formation">
-    {% call admission_card('BTS en alternance', 'admissions/home/bts-alternance.webp', 'Prépare ton BTS en deux ans en alternant cours et expérience en entreprise.', 'Commencer ma candidature' if admission_open else opening_status, url_for('candidature') if admission_open else '#inscriptions-bts', timer='inscriptions-bts', online=true) %}
+    {% call admission_card('BTS en alternance', 'admissions/home/bts-alternance.webp', 'Prépare ton BTS en deux ans en alternant cours et expérience en entreprise.', 'Commencer ma candidature' if admission_open else opening_status, url_for('candidature') if admission_open else '#inscriptions-bts', timer='inscriptions-bts', online=true, opens_at=opening_iso if scheduled else none) %}
       {% for code,label in bts_programs.items() %}<li><strong>{{ code }}</strong><span>{{ label.removeprefix('BTS ') }}</span></li>{% endfor %}
     {% endcall %}
-    {% call admission_card('Titre professionnel en alternance', 'admissions/home/titres-professionnels.webp', 'Choisis le métier que tu souhaites préparer en alternance.', 'Choisir un titre professionnel' if admission_open else opening_status, url_for('title_selection') if admission_open else '#ouverture-tp', id='titres-professionnels', timer='ouverture-tp') %}
+    {% call admission_card('Titre professionnel en alternance', 'admissions/home/titres-professionnels.webp', 'Choisis le métier que tu souhaites préparer en alternance.', 'Choisir un titre professionnel' if admission_open else opening_status, url_for('title_selection') if admission_open else '#ouverture-tp', id='titres-professionnels', timer='ouverture-tp', opens_at=opening_iso if scheduled else none) %}
       {% for offer in title_offers %}<li>TP {{ offer.name }}</li>{% endfor %}
     {% endcall %}
     {% call admission_card('Parcours sécurité en alternance', 'admissions/home/parcours-securite.webp', 'En un an, prépare trois qualifications complémentaires en alternant formation et missions en entreprise.', 'Candidatures ouvertes · Candidater', url_for('security_application'), id='parcours-securite') %}
@@ -42,8 +46,7 @@
       <li><strong>Agent de protection physique des personnes</strong><span>Assurer la protection rapprochée d’une personne (A3P).</span></li>
       <li><strong>Agent de sécurité incendie</strong><span>Prévenir les incendies et porter assistance aux occupants (SSIAP 1).</span></li>
     {% endcall %}
-    {% set bachelor_open = bachelor_is_open() %}
-    {% call admission_card('Bachelor DMS en alternance', 'admissions/home/bachelor-dms.jpg', 'Direction et management de la sécurité. ' ~ bachelor_period ~ '.', 'Commencer ma candidature' if bachelor_open else 'Découvrir le Bachelor DMS', url_for('bachelor_application' if bachelor_open else 'bachelor_details'), id='bachelor-dms', opening=none if bachelor_open else bachelor_opening) %}
+    {% call admission_card('Bachelor DMS en alternance', 'admissions/home/bachelor-dms.jpg', 'Direction et management de la sécurité. ' ~ bachelor_period ~ '.', 'Commencer ma candidature' if bachelor_open else 'Ouverture des inscriptions le ' ~ bachelor_opening ~ ' à minuit', url_for('bachelor_application') if bachelor_open else '#inscriptions-bachelor-dms', id='bachelor-dms', timer='inscriptions-bachelor-dms', opens_at=none if bachelor_open else bachelor_opening_iso) %}
       <li><strong>DESP</strong><span>Directeur d’entreprise de sécurité privée.</span></li>
       <li><strong>SSIAP 3</strong><span>Chef de service de sécurité incendie.</span></li>
     {% endcall %}
