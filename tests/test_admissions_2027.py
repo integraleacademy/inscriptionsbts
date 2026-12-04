@@ -184,16 +184,18 @@ def test_cohort_migration_idempotent_and_isolated_admin(client):
     assert 'data-enrollment-id="new"' in enrolled and 'data-enrollment-id="old"' not in enrolled
 
 
-def test_complete_submission_saves_cohort_permit_and_both_identity_sides(client,monkeypatch):
+@pytest.mark.parametrize('bts', ['MCO', 'GPME'])
+def test_complete_submission_saves_cohort_permit_and_both_identity_sides(client,monkeypatch,bts):
     monkeypatch.setattr(application,'campaign_is_open',lambda:True)
     fields = payload()
-    fields.update(review_started_at='2001-01-01', date_validee='2001-01-02')
+    fields.update(bts=bts, review_started_at='2001-01-01', date_validee='2001-01-02')
     response=client.post('/submit',data=fields,headers={'Accept':'application/json'})
     assert response.status_code==200, response.text
     assert response.json['ok']
     with application.db() as conn:
         row=dict(conn.execute('SELECT * FROM candidats').fetchone())
     assert row['rentree_annee']==2027
+    assert row['bts'] == bts
     assert row['review_started_at'] == row['created_at'] and not row['date_validee']
     assert row['numero_dossier'].startswith('2027BTS')
     assert row['permis_b']==1
@@ -292,7 +294,11 @@ def test_application_retains_training_guidance_and_next_steps(client, monkeypatc
         'PI': ('38380', 'conseillers immobiliers pour agences et syndics'),
         'CI': ('41759', 'import-export, prospection, négociation'),
         'CG': ('39159', 'la gestion comptable, du contrôle et de la finance'),
+        'GPME': ('38363', 'la gestion du personnel et des risques'),
     }
+    from bs4 import BeautifulSoup
+    choices = BeautifulSoup(html, 'html.parser').select('.training-choices input[name=bts]')
+    assert [choice['value'] for choice in choices] == list(expected)
     for code, (rncp, description) in expected.items():
         panel = html.split(f'data-training-info="{code}"', 1)[1].split('</article>', 1)[0]
         assert description in panel
@@ -310,7 +316,7 @@ def test_application_retains_training_guidance_and_next_steps(client, monkeypatc
     assert '15 décembre 2026' not in html and '950' not in html
     assert 'Sessions et tarif apprenti 2027' in html
     auth(client)
-    assert 'data-training-info="CG"' in client.get('/candidature?preview=1').text
+    assert 'data-training-info="GPME"' in client.get('/candidature?preview=1').text
 
 
 def test_certificate_placeholders_split_across_runs():

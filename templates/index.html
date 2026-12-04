@@ -29,7 +29,11 @@
         {% if is_title %}
           {% include 'application_title_choices.html' %}
         {% else %}
-          <div class="training-choices">{% for code,label in [('MOS','Management opérationnel de la sécurité'),('MCO','Management commercial opérationnel'),('NDRC','Négociation et digitalisation de la relation client'),('PI','Professions immobilières'),('CI','Commerce international'),('CG','Comptabilité et gestion')] %}<label class="training-choice"><input type="radio" name="bts" value="{{ code }}" required><span><b>BTS {{ code }}</b><small>{{ label }}</small></span></label>{% endfor %}</div>
+          <div class="training-choices">
+            {% for code, label in bts_programs.items() %}
+            <label class="training-choice"><input type="radio" name="bts" value="{{ code }}" required><span><b>BTS {{ code }}</b><small>{{ label.removeprefix('BTS ') }}</small></span></label>
+            {% endfor %}
+          </div>
           {{ information.training_details() }}
         {% endif %}
       {% endcall %}

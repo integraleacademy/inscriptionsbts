@@ -4,7 +4,6 @@ Run with python-docx, PyMuPDF and LibreOffice installed. The original DOCX files
 are never modified. PDFs retain their text, graphics, tables, signatures and
 annexes. Only name, issue date and cohort years become dynamic overlay fields.
 """
-import ast
 import hashlib
 import json
 import re
@@ -20,8 +19,7 @@ from docx import Document
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from certificates import personalize_certificate
-BTS_LABELS = next(ast.literal_eval(node.value) for node in ast.parse((ROOT/'utils.py').read_text()).body
-                  if isinstance(node, ast.Assign) and any(isinstance(target, ast.Name) and target.id == 'BTS_LABELS' for target in node.targets))
+from training_programs import BTS_DOCUMENT_LABELS
 
 
 def compile_templates(output=ROOT / 'assets/certificates'):
@@ -37,7 +35,7 @@ def compile_templates(output=ROOT / 'assets/certificates'):
             source = ROOT / 'static/templates' / filename
             manifest['sources'][mode] = {'path':str(source.relative_to(ROOT)), 'sha256':hashlib.sha256(source.read_bytes()).hexdigest()}
             for year in (2026, 2027):
-                for bts, course in BTS_LABELS.items():
+                for bts, course in BTS_DOCUMENT_LABELS.items():
                     key = f'{mode}-{bts}-{year}'
                     doc = Document(source)
                     personalize_certificate(doc, {'{{FORMATION}}':course, '{{DATE_AUJOURDHUI}}':'00/00/0000'}, year)
@@ -94,7 +92,7 @@ def compile_templates(output=ROOT / 'assets/certificates'):
             bundle.insert_pdf(pdf)
             manifest['templates'][key] = {'file':'models.pdf', 'start':start, 'pages':len(pdf), 'fields':fields}
             print(key, len(fields), 'fields', flush=True)
-        # Deduplicate shared original images/fonts across the 24 variants.
+        # Deduplicate shared original images/fonts across the variants.
         bundle.save(output/'models.pdf', garbage=4, deflate=True)
         for path in paths:
             (output/(path.stem+'.pdf')).unlink(missing_ok=True)

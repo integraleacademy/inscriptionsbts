@@ -546,14 +546,7 @@ def _nir_spaced(nir: str) -> str:
 
 def _bts_full(code: str) -> str:
     code = (code or "").strip().upper()
-    return {
-        "MCO": "BTS MANAGEMENT COMMERCIAL OPÉRATIONNEL (MCO)",
-        "MOS": "BTS MANAGEMENT OPÉRATIONNEL DE LA SÉCURITÉ (MOS)",
-        "PI":  "BTS PROFESSIONS IMMOBILIÈRES (PI)",
-        "NDRC":"BTS NÉGOCIATION ET DIGITALISATION DE LA RELATION CLIENT (NDRC)",
-        "CG":  "BTS COMPTABILITÉ ET GESTION (CG)",
-        "CI":  "BTS COMMERCE INTERNATIONAL (CI)",
-    }.get(code, program_name(code))
+    return BTS_LABELS.get(code, program_name(code))
 
 def _mode_emoji(mode: str) -> str:
     m = _normalize((mode or "").strip().lower())
@@ -1114,7 +1107,8 @@ def candidature():
         return redirect(url_for("login", next="/candidature?preview=1"))
     if not admissions_available() and not preview:
         return redirect(url_for("index"))
-    return render_template("index.html", title="Choisir ma formation · Intégrale Academy", saved_data=None, preview=preview)
+    return render_template("index.html", title="Choisir ma formation · Intégrale Academy",
+                           bts_programs=BTS_PROGRAMS, saved_data=None, preview=preview)
 
 
 register_place_search(app)
@@ -1281,7 +1275,7 @@ def reprendre_formulaire(token):
         flash("Ce brouillon concerne une ancienne rentrée. Commencez une nouvelle candidature pour septembre 2027.", "info")
         return redirect(url_for("candidature"))
 
-    return render_template("index.html", saved_data=saved_full_form, preview=False)
+    return render_template("index.html", bts_programs=BTS_PROGRAMS, saved_data=saved_full_form, preview=False)
 
 
 def validate_application(form, files, *, title_code=None):
@@ -1295,7 +1289,7 @@ def validate_application(form, files, *, title_code=None):
             return "Les cours de ce titre ont lieu à l’école à Puget-sur-Argens, Côte d’Azur."
         if form.get("bts") != title_code:
             return "La formation doit correspondre à la session choisie."
-    elif form.get("bts") not in BTS_LABELS or form.get("mode") not in {"presentiel", "distanciel"}:
+    elif form.get("bts") not in BTS_PROGRAMS or form.get("mode") not in {"presentiel", "distanciel"}:
         return "Choisissez votre BTS et votre mode de formation."
     if form.get("sexe") not in ("Homme", "Femme"):
         return "Précisez le sexe indiqué sur votre état civil."
@@ -2087,19 +2081,6 @@ def admin_export_confirmed_xlsx():
             "Content-Disposition": "attachment; filename=inscriptions_confirmees.xlsx"
         },
     )
-
-# =====================================================
-# 📘 NOMS COMPLETS DES BTS
-# =====================================================
-BTS_LABELS = {
-    "MCO": "BTS MANAGEMENT COMMERCIAL OPÉRATIONNEL (MCO)",
-    "MOS": "BTS MANAGEMENT OPÉRATIONNEL DE LA SÉCURITÉ (MOS)",
-    "PI": "BTS PROFESSIONS IMMOBILIÈRES (PI)",
-    "NDRC": "BTS NÉGOCIATION ET DIGITALISATION DE LA RELATION CLIENT (NDRC)",
-    "CG": "BTS COMPTABILITÉ ET GESTION (CG)",
-    "CI": "BTS COMMERCE INTERNATIONAL (CI)"
-}
-
 
 # =====================================================
 # 🧾 GÉNÉRATION CERTIFICAT DE SCOLARITÉ (DOCX UNIQUEMENT)

@@ -1,7 +1,7 @@
 import os, secrets, hmac, hashlib, ssl, smtplib
 from datetime import datetime
 from urllib.parse import quote
-from training_programs import program_name
+from training_programs import BTS_DOCUMENT_LABELS as BTS_LABELS, program_name
 from campaign import ADMISSION_YEAR, candidate_year
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
@@ -213,19 +213,6 @@ def make_signed_link(path: str, token: str) -> str:
     sig = sign_token(token)
     base = os.getenv("BASE_URL", "https://inscriptionsbts.onrender.com").rstrip("/")
     return f"{base}{path}?token={token}&sig={sig}"
-
-# =====================================================
-# 📘 NOMS COMPLETS DES BTS (mapping local pour éviter boucle d'import)
-# =====================================================
-BTS_LABELS = {
-    "MCO": "BTS MANAGEMENT COMMERCIAL OPÉRATIONNEL (MCO)",
-    "MOS": "BTS MANAGEMENT OPÉRATIONNEL DE LA SÉCURITÉ (MOS)",
-    "PI": "BTS PROFESSIONS IMMOBILIÈRES (PI)",
-    "NDRC": "BTS NÉGOCIATION ET DIGITALISATION DE LA RELATION CLIENT (NDRC)",
-    "CG": "BTS COMPTABILITÉ ET GESTION (CG)",
-    "CI": "BTS COMMERCE INTERNATIONAL (CI)"
-}
-
 
 # =====================================================
 # ✉️ Envoi d’e-mail via Gmail SMTP (indépendant de Brevo)

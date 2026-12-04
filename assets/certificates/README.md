@@ -2,7 +2,7 @@
 
 The source of truth remains `static/templates/certificat_scolarite_presentiel.docx` and `static/templates/certificat de scolarité 2026.docx`. Do not replace their layout with a new ReportLab design.
 
-`models.pdf` contains the rendered original Word bundles for both modes, all six diplomas, and the legacy/current cohort wording. Shared images and fonts are deduplicated. `manifest.json` identifies each three-page bundle and its variable fields. `certificates.py` fills only the name, issue date and cohort years; course text is rendered by Office to preserve wrapping. PDF previews and mail attachments use the same frozen bytes.
+`models.pdf` contains the rendered original Word bundles for both modes, all supported BTS diplomas, and the legacy/current cohort wording. Shared images and fonts are deduplicated. `manifest.json` identifies each three-page bundle and its variable fields. `certificates.py` fills only the name, issue date and cohort years. Office renders the course text to preserve wrapping. PDF previews and mail attachments use the same frozen bytes.
 
 To update a source model, regenerate with `python scripts/build_certificate_templates.py` in a development environment with LibreOffice, python-docx and PyMuPDF installed. Commit the source and regenerated assets together. The source checksums prevent silently serving an outdated PDF after a Word edit. Production needs only pypdf and ReportLab, with no Office subprocess or external conversion service.
 

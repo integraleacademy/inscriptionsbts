@@ -3,7 +3,7 @@ from urllib.parse import urlencode
 from bs4 import BeautifulSoup
 from test_admissions_2027 import application, auth, client
 from test_formation_intake import promotion
-from training_programs import ACADEMY_TITLES
+from training_programs import ACADEMY_TITLES, BTS_LABELS
 
 
 def page(client, path):
@@ -34,7 +34,7 @@ def test_preview_starts_with_preparation_then_offers_bts_and_titles_without_subm
     closed_cards = public.select('a[href="#inscriptions-bts"], a[href="#ouverture-tp"]')
     assert len(closed_cards) == 2
     bts, titles = closed_cards
-    assert {tag.get_text(strip=True) for tag in bts.select('li strong')} == {'MOS','MCO','NDRC','PI','CI','CG'}
+    assert {tag.get_text(strip=True) for tag in bts.select('li strong')} == set(BTS_LABELS)
     assert {tag.get_text(strip=True) for tag in titles.select('li')} == {'TP ' + name for name in ACADEMY_TITLES}
     assert all(len(card.select('[role="timer"] [data-unit]')) == 4 for card in closed_cards)
     security_card = public.select_one('a[href="/parcoursalternance/candidature"]')
