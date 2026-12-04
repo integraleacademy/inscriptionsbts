@@ -44,7 +44,7 @@ def deliver_interest(connect, send_mail, key):
                                 template='emails/security_interest.html', eyebrow='Admissions',
                                 cover=SECURITY_COVER, contact=contact)
     try:
-        sent = send_mail(SENDERS['aurelie']['email'], subject, html, copy_admin=False,
+        sent = send_mail(SENDERS['aurelie']['email'], subject, html, copy_admin=False, cc=[SENDERS['clement']['email']],
                          reply_to=contact['email'], private=True, idempotency_key=str(UUID(key)))
     except MailOutcomeUnknown:
         sent = False
