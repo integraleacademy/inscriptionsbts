@@ -8,7 +8,7 @@ from flask import abort, flash, redirect, render_template, request, session, url
 
 from campaign import ADMISSION_YEAR
 from candidate_messages import _csrf_token, _equal
-from training_programs import BTS_LABELS, SECURITY, catalog
+from training_programs import BACHELOR_DMS, BTS_LABELS, SECURITY, catalog
 from promotions import assign_candidate_promotion, list_promotions
 from utils import dossier_number
 
@@ -18,7 +18,7 @@ def insert_candidate(conn, fields, birth=None, *, received_at=None):
     now = received_at or datetime.now()
     year = int(fields['rentree_annee'])
     code = fields['bts']
-    series = 'BTS' if code in BTS_LABELS else ('ALT' if code == SECURITY else 'TP')
+    series = 'BTS' if code in BTS_LABELS else {SECURITY: 'ALT', BACHELOR_DMS: 'DMS'}.get(code, 'TP')
     counter = conn.execute('SELECT COUNT(*) FROM candidats WHERE date(created_at)=?', (now.date().isoformat(),)).fetchone()[0] + 1
     number = dossier_number(now, counter, year, series)
     while conn.execute('SELECT 1 FROM candidats WHERE numero_dossier=?', (number,)).fetchone():

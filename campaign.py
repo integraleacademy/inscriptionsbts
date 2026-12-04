@@ -1,10 +1,19 @@
 """Admission campaign dates and cohort identity (independent of calendar year)."""
 from datetime import datetime, timezone
 import re
+from zoneinfo import ZoneInfo
 
 ADMISSION_YEAR = 2027
 OPENS_AT = datetime(2026, 12, 1, 9, 0, tzinfo=timezone.utc)
 OPENING_LABEL = "1er décembre 2026 à 10 h (heure de Paris)"
+BACHELOR_YEAR = 2027
+BACHELOR_OPENS_AT = datetime(BACHELOR_YEAR, 1, 10, tzinfo=ZoneInfo("Europe/Paris"))
+BACHELOR_OPENING_LABEL = "10 janvier 2027"
+BACHELOR_PERIOD = "Septembre 2027 à juillet 2028"
+
+
+def bachelor_is_open(now=None):
+    return (now or datetime.now(timezone.utc)) >= BACHELOR_OPENS_AT
 
 
 def campaign_is_open(now=None):

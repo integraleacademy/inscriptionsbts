@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block body_class %}waiting-page{% endblock %}
-{% block page_styles %}<link rel="stylesheet" href="{{ url_for('static',filename='css/admissions-home.css') }}?v=4">{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="{{ url_for('static',filename='css/admissions-home.css') }}?v=5">{% endblock %}
 {% block content %}
 {% include 'admission_catalog.html' %}
 <p class="admission-note">Vous préparez l’examen pratique VTC ? <a href="{{ url_for('vtc_offers') }}">Voir les formules véhicule et formation pratique</a></p>

@@ -14,6 +14,8 @@ BTS_LABELS = {
 BTS_DOCUMENT_LABELS = {code: f'{label.upper()} ({code})' for code, label in BTS_LABELS.items()}
 SECURITY = 'PARCOURS-SECURITE'
 SECURITY_LABEL = 'Parcours sécurité en alternance'
+BACHELOR_DMS = 'BACHELOR-DMS'
+BACHELOR_LABEL = 'Bachelor DMS – Direction et management de la sécurité'
 ACADEMY_TITLES = (
     'Assistant ressources humaines',
     'Chargé d’accueil et de gestion administrative',
@@ -34,6 +36,8 @@ def is_bts_program(code):
 
 
 def program_name(code):
+    if code == BACHELOR_DMS:
+        return BACHELOR_LABEL
     if code == SECURITY:
         return SECURITY_LABEL
     if is_professional_title(code):
@@ -54,7 +58,8 @@ def professional_titles(conn):
 
 def catalog(conn):
     titles = professional_titles(conn)
-    return {**BTS_LABELS, SECURITY: SECURITY_LABEL, **{code: 'TP · ' + name for code, name in titles.items()}}
+    return {**BTS_LABELS, SECURITY: SECURITY_LABEL, BACHELOR_DMS: BACHELOR_LABEL,
+            **{code: 'TP · ' + name for code, name in titles.items()}}
 
 
 def professional_title(value):

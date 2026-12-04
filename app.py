@@ -5,7 +5,7 @@ import os, sqlite3, json, uuid, shutil
 import fcntl
 import tempfile
 from datetime import datetime, timedelta
-from training_programs import BTS_LABELS as BTS_PROGRAMS, SECURITY, catalog, is_professional_title, program_name
+from training_programs import BACHELOR_DMS, BTS_LABELS as BTS_PROGRAMS, SECURITY, catalog, is_professional_title, program_name
 from admission_options import DISCOVERY_SOURCES, PROFILE_GROUPS, discovery_source, profile_fields
 from security_intake import age_on, dossier_fields as security_identity_fields, today as paris_today
 from place_search import register_place_search
@@ -43,7 +43,8 @@ from planning_sync import register_planning_sync
 from trainer_availability import register_trainer_availability
 from trainer_admin_planning import register_admin_trainer_planning
 from legacy_links import snapshot_legacy_links, verify_legacy_link
-from campaign import ADMISSION_YEAR, OPENS_AT, OPENING_LABEL, campaign_is_open, candidate_year
+from campaign import (ADMISSION_YEAR, OPENS_AT, OPENING_LABEL, BACHELOR_OPENING_LABEL, BACHELOR_PERIOD,
+                      bachelor_is_open, campaign_is_open, candidate_year)
 from flask import Flask, g, render_template, request, redirect, url_for, send_file, session, abort, jsonify, flash
 from werkzeug.utils import secure_filename
 from utils import send_mail, send_sms_brevo, dossier_number, new_token, sign_token, make_signed_link
@@ -421,6 +422,8 @@ def parse_list(v):
         return []
 
 app = Flask(__name__)
+app.jinja_env.globals.update(bachelor_is_open=bachelor_is_open, bachelor_opening=BACHELOR_OPENING_LABEL,
+                             bachelor_period=BACHELOR_PERIOD, bachelor_code=BACHELOR_DMS)
 # 🔒 Limite maximale pour les uploads (50 Mo)
 app.config["MAX_CONTENT_LENGTH"] = 50 * 1024 * 1024
 
@@ -1221,7 +1224,7 @@ def save_draft():
         return jsonify(success=False, error=f"Les inscriptions ouvriront le {OPENING_LABEL}."), 403
     data = request.get_json(silent=True)
     full_form = data.get("full_form") if isinstance(data, dict) else None
-    if isinstance(full_form, dict) and (full_form.get("title_promotion_id") or is_professional_title(full_form.get("bts"))):
+    if isinstance(full_form, dict) and (full_form.get("bts") == BACHELOR_DMS or full_form.get("title_promotion_id") or is_professional_title(full_form.get("bts"))):
         return jsonify(success=False, error="Ouvre le formulaire de la session choisie."), 400
     return save_application_draft(full_form, ADMISSION_YEAR)
 
@@ -1258,6 +1261,8 @@ def reprendre_formulaire(token):
             drafts = json.load(source)
     draft = next((d for d in drafts if d.get("id") == token), None)
     saved_full_form = (draft or {}).get("full_form", {})
+    if saved_full_form.get("bts") == BACHELOR_DMS:
+        return render_bachelor_journey(saved_data=saved_full_form)
     if saved_full_form.get("title_promotion_id"):
         if not admissions_available():
             return redirect(url_for("index", _anchor="ouverture-tp"))
@@ -1278,16 +1283,16 @@ def reprendre_formulaire(token):
     return render_template("index.html", bts_programs=BTS_PROGRAMS, saved_data=saved_full_form, preview=False)
 
 
-def validate_application(form, files, *, title_code=None):
+def validate_application(form, files, *, program_code=None):
     required = ("nom", "prenom", "sexe", "date_naissance", "ville_naissance", "cp_naissance", "pays_naissance", "nationalite", "email", "email_confirm", "tel", "adresse", "cp", "ville", "num_secu", "baccalaureat", "bac_type", "permis_b", "projet_pourquoi", "projet_objectif", "projet_passions")
     if any(not (form.get(k) or "").strip() for k in required):
         return "Complétez les champs obligatoires avant d’envoyer votre candidature."
     if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", form.get("email", "")) or form.get("email", "").lower() != form.get("email_confirm", "").lower():
         return "Les deux adresses e-mail doivent être valides et identiques."
-    if title_code:
+    if program_code:
         if form.get("mode") != "presentiel":
-            return "Les cours de ce titre ont lieu à l’école à Puget-sur-Argens, Côte d’Azur."
-        if form.get("bts") != title_code:
+            return "Les cours de cette formation ont lieu à l’école à Puget-sur-Argens, Côte d’Azur."
+        if form.get("bts") != program_code:
             return "La formation doit correspondre à la session choisie."
     elif form.get("bts") not in BTS_PROGRAMS or form.get("mode") not in {"presentiel", "distanciel"}:
         return "Choisissez votre BTS et votre mode de formation."
@@ -1318,7 +1323,7 @@ def validate_application(form, files, *, title_code=None):
     if form.get("bac_type") == "Autre" and not form.get("bac_autre", "").strip():
         return "Précisez votre type de baccalauréat."
     search_fields = ("entreprise_trouvee", "recherches_commencees")
-    for key in search_fields if title_code else (*search_fields, "cherche_idf"):
+    for key in search_fields if program_code else (*search_fields, "cherche_idf"):
         if form.get(key) not in ("oui", "non"):
             return "Complétez les réponses concernant votre recherche d’entreprise."
     if form.get("bts") == "MOS" and form.get("mos_parcours") == "autre" and form.get("aps_souhaitee") == "non" and not form.get("raison_aps", "").strip():
@@ -3703,7 +3708,7 @@ register_commissions(app, db, send_mail)
 
 from gestionstagiaires_api import register_gestionstagiaires_api
 register_gestionstagiaires_api(app, db, UPLOAD_DIR)
-render_title_journey = register_formation_intake(
+render_title_journey, render_bachelor_journey = register_formation_intake(
     app, db, lambda *args, **kwargs: send_mail(*args, **kwargs), require_admin,
     validate_application, guided_application_fields, security_dossier_fields, attach_formation_dossier,
     save_application_draft, admissions_available, lambda: UPLOAD_DIR, log_event)

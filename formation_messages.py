@@ -1,8 +1,8 @@
 """Admission notices for courses with their own calendar and prerequisites."""
 from html import escape, unescape
 
-from branded_email import SECURITY_COVER, TITLE_COVER, render_branded_email
-from training_programs import SECURITY, program_name
+from branded_email import BACHELOR_COVER, SECURITY_COVER, TITLE_COVER, render_branded_email
+from training_programs import BACHELOR_DMS, SECURITY, program_name
 from security_admission import ADVISER, validation_notice
 
 NOTICES = {
@@ -20,6 +20,10 @@ NOTICES = {
 }
 
 
+def formation_cover(program):
+    return {SECURITY: SECURITY_COVER, BACHELOR_DMS: BACHELOR_COVER}.get(program, TITLE_COVER)
+
+
 def notice(template, program, first, space, confirmation, *, sms=False, details_html=''):
     if program == SECURITY and template in ('candidature_validee', 'relance_candidature_validee'):
         return validation_notice(first, reminder=template == 'relance_candidature_validee', sms=sms)
@@ -32,5 +36,5 @@ def notice(template, program, first, space, confirmation, *, sms=False, details_
         return f'Intégrale Academy · {title}\nBonjour {first}, {message}' + (f' {link}' if link and action else '')
     content = f'<p>Bonjour {escape(unescape(first or ""))},</p><p>{message}</p>'
     return render_branded_email(subject, content + details_html, eyebrow='Admissions', accent_title=title,
-                                sender=ADVISER, cover=SECURITY_COVER if program == SECURITY else TITLE_COVER,
+                                sender=ADVISER, cover=formation_cover(program),
                                 action_url=unescape(link) if link and action else None, action_label=action)

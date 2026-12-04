@@ -290,7 +290,7 @@ body.academy-ui.application-page {
 .application-page .route-heading h2 { margin:12px 0 5px; color:#172c46; font-size:clamp(35px,4vw,54px); line-height:1.06; letter-spacing:-.045em; }
 .route-heading h2 em { font-family:Georgia,serif; font-weight:400; }
 .route-heading > p:last-child { margin:0; color:#4c5e72; line-height:1.55; }
-.route-options { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:clamp(12px,2vw,24px); margin-top:23px; }
+.route-options { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:clamp(12px,2vw,24px); margin-top:23px; }
 .application-page .route-option {
   --route-accent:#264f82; --route-tint:#eaf2fc;
   display:flex; flex-direction:column; align-items:stretch; min-width:0; padding:0; overflow:hidden;
@@ -316,6 +316,9 @@ body.academy-ui.application-page {
 .application-page .title-options .catalog-session a { min-height: 36px; }
 
 .selected-title .ui-icon { width: 17px; height: 17px; flex: none; }
+@media (min-width:761px) and (max-width:1239px) {
+  .route-options { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
 @media (max-width: 760px) {
   .academy-ui.application-page .application-layout { width: calc(100% - 24px); margin: 14px auto; border-radius: 15px; }
   .route-options { grid-template-columns:1fr; max-width:520px; margin-inline:auto; }
