@@ -23,7 +23,8 @@
       {{ pathway('parcours-alternance/aps.webp', 'Terrain', 'Parcours sécurité en alternance', 'En un an, prépare trois qualifications : agent de sécurité, agent de protection physique des personnes et agent de sécurité incendie.', 'Ouvrir ma candidature') }}
     </a>
     {% set bachelor_open = bachelor_is_open() %}
-    <a class="route-option" href="{{ url_for('bachelor_application', preview=1) if preview else url_for('bachelor_application' if bachelor_open else 'bachelor_details') }}">
+    {% set bachelor_url = url_for('bachelor_application') if bachelor_open else url_for('index', _anchor='inscriptions-bachelor-dms') %}
+    <a class="route-option" href="{{ url_for('bachelor_application', preview=1) if preview else bachelor_url }}">
       {{ pathway('admissions/home/bachelor-dms.jpg', 'Bac +3', 'Bachelor DMS en alternance', 'Prépare le DESP et le SSIAP 3 à Puget-sur-Argens. ' ~ bachelor_period ~ '.', 'Ouvrir ma candidature' if bachelor_open or preview else 'Ouverture des inscriptions le ' ~ bachelor_opening) }}
     </a>
   </div>

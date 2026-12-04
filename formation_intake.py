@@ -12,7 +12,7 @@ import threading
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
-from campaign import BACHELOR_OPENING_LABEL, BACHELOR_OPENS_AT, BACHELOR_YEAR, bachelor_is_open, campaign_is_open
+from campaign import BACHELOR_OPENING_LABEL, BACHELOR_YEAR, bachelor_is_open, campaign_is_open
 from flask import abort, jsonify, redirect, render_template, request, session, url_for
 from itsdangerous import BadData, URLSafeTimedSerializer
 
@@ -396,12 +396,14 @@ def register_formation_intake(app, connect, send_mail, require_admin, validate_a
         return save_application_draft(draft, year)
 
     @app.get('/bachelor-dms')
-    def bachelor_details():
-        return render_template('bachelor_dms.html', title=BACHELOR_LABEL, opens_at=BACHELOR_OPENS_AT), {'Cache-Control': 'no-cache'}
+    def bachelor_entry():
+        if bachelor_is_open():
+            return redirect(url_for('bachelor_application'))
+        return redirect(url_for('index', _anchor='inscriptions-bachelor-dms'))
 
     def bachelor_form(*, saved_data=None, preview=False):
         if not preview and not bachelor_is_open():
-            return redirect(url_for('bachelor_details'))
+            return redirect(url_for('index', _anchor='inscriptions-bachelor-dms'))
         page = render_template('index.html', title='Candidature · Bachelor DMS', is_bachelor=True,
                                title_label=BACHELOR_LABEL, admission_year=BACHELOR_YEAR, saved_data=saved_data,
                                preview=preview, **({} if preview else credentials(BACHELOR_DMS)))
