@@ -21,7 +21,7 @@ def interest_data(client):
                 email='emilie@example.test', age='28')
 
 
-def test_callback_sends_five_fields_to_aurelie_once_without_enrolment(client, monkeypatch):
+def test_callback_sends_five_fields_to_aurelie_and_clement_once_without_enrolment(client, monkeypatch):
     page = BeautifulSoup(client.get(PATH).data, 'html.parser')
     assert {field['name'] for field in page.select('input[required]')} == {
         'first_name', 'last_name', 'phone', 'email', 'age'}
@@ -37,7 +37,8 @@ def test_callback_sends_five_fields_to_aurelie_once_without_enrolment(client, mo
     body = transport.call_args.kwargs['json']
     assert transport.call_count == 1
     assert body['to'] == [{'email': 'aurelie@integraleacademy.com'}]
-    assert 'cc' not in body and 'bcc' not in body
+    assert body['cc'] == [{'email': 'clement@integraleacademy.com'}]
+    assert 'bcc' not in body
     assert body['replyTo']['email'] == data['email']
     assert all(value in body['textContent'] for value in ('Émilie', 'LE GALL', '28 ans', '0612345678', data['email']))
     assert 'tel:0612345678' in body['htmlContent']
