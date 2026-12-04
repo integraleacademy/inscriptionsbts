@@ -1,0 +1,81 @@
+{% from 'ui_icons.html' import icon %}
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#172e39">
+  <meta name="description" content="Le parcours sécurité en alternance t’intéresse ? Demande à être recontacté par Aurélie, du service admissions d’Intégrale Academy.">
+  <title>{{ 'Demande reçue' if received else 'Demande de rappel' }} · Parcours sécurité en alternance · Intégrale Academy</title>
+  <link rel="canonical" href="https://admissions.integraleconnect.com/formulaireparcoursalternance">
+  <meta property="og:title" content="Parcours sécurité en alternance · Intégrale Academy">
+  <meta property="og:description" content="Ce parcours t’intéresse ? Laisse tes coordonnées pour échanger avec Aurélie, du service admissions.">
+  <meta property="og:image" content="https://admissions.integraleconnect.com{{ url_for('static', filename='admissions/home/parcours-securite.webp') }}">
+  <link rel="icon" href="{{ url_for('static', filename='faviconbts.png') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='parcours-alternance/interest.css') }}">
+</head>
+<body>
+  <a class="skip" href="#demande">{{ 'Aller à la confirmation' if received else 'Aller au formulaire' }}</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="{{ url_for('index') }}" aria-label="Intégrale Academy, accueil des admissions">{% include 'parcours_alternance/logo.html' %}</a>
+      <a class="back-link" href="{{ url_for('index') }}">{{ icon('arrow-left') }} Toutes les formations</a>
+    </div>
+  </header>
+  <main class="interest-layout">
+    <section class="story" aria-labelledby="program-title">
+      <div class="story-copy">
+        <p class="location">{{ icon('pin') }} Puget-sur-Argens <span aria-hidden="true">·</span> Var</p>
+        <h1 id="program-title">Parcours sécurité<br><em>en alternance</em></h1>
+        <p class="description">En un an, forme-toi à la sécurité privée, à la protection rapprochée et à la sécurité incendie, en centre et en entreprise.</p>
+      </div>
+      <div class="story-picture"><img src="{{ url_for('static', filename='admissions/home/parcours-securite.webp') }}" width="960" height="492" alt=""></div>
+    </section>
+    <section class="contact-panel{% if received %} confirmed{% endif %}" id="demande" aria-labelledby="form-title">
+      {% if received %}
+      <div class="confirmation">
+        <span class="confirmation-icon">{{ icon('check') }}</span>
+        <h2 id="form-title">Merci pour<br><em>ta demande !</em></h2>
+        <p>Ta demande de rappel est enregistrée. Aurélie te recontactera pour échanger sur ton projet.</p>
+        <a class="button" href="{{ url_for('index') }}">Retour aux formations {{ icon('arrow') }}</a>
+      </div>
+      {% else %}
+      <h2 id="form-title">Le parcours m’intéresse</h2>
+      <div class="adviser">
+        <img src="{{ url_for('static', filename='admissions/aurelie.webp') }}" width="46" height="46" alt="">
+        <p>Laisse tes coordonnées pour qu’<strong>Aurélie</strong>, du service admissions, puisse te rappeler.</p>
+      </div>
+      <form method="post" action="{{ url_for('security_interest', _anchor='demande') }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="submission_token" value="{{ submission_token }}">
+        <label hidden>Site internet<input name="website" tabindex="-1" autocomplete="off"></label>
+        {% if error %}<p class="error" role="alert" tabindex="-1" autofocus>{{ error }}</p>{% endif %}
+        <div class="fields">
+          <label for="first-name">Prénom
+            <input id="first-name" name="first_name" autocomplete="given-name" maxlength="100" required value="{{ values.get('first_name', '')[:100] }}">
+          </label>
+          <label for="last-name">Nom
+            <input id="last-name" name="last_name" autocomplete="family-name" maxlength="100" required value="{{ values.get('last_name', '')[:100] }}">
+          </label>
+          <label class="wide" for="email">Adresse e-mail
+            <input id="email" type="email" name="email" autocomplete="email" maxlength="254" required placeholder="prenom@exemple.fr" value="{{ values.get('email', '')[:254] }}">
+          </label>
+          <label for="phone">Téléphone
+            <input id="phone" type="tel" name="phone" autocomplete="tel" maxlength="25" required placeholder="06 12 34 56 78" value="{{ values.get('phone', '')[:25] }}">
+          </label>
+          <label for="age">Âge
+            <span class="age-input"><input id="age" type="number" name="age" min="1" max="{{ age_limit - 1 }}" step="1" inputmode="numeric" aria-describedby="age-hint" required value="{{ values.get('age', '')[:3] }}"><span>ans</span></span>
+          </label>
+        </div>
+        <p class="age-hint" id="age-hint">{{ icon('person') }} <span>Ce parcours est réservé aux <strong>moins de {{ age_limit }} ans.</strong></span></p>
+        <button class="button" type="submit">Envoyer ma demande {{ icon('arrow') }}</button>
+      </form>
+      <details class="privacy">
+        <summary>Comment sont utilisées mes données ?</summary>
+        <p>Intégrale Academy utilise tes coordonnées et ton âge pour traiter cette demande de rappel. Pour exercer tes droits sur tes données, écris à <a href="mailto:ecole@integraleacademy.com">ecole@integraleacademy.com</a>.</p>
+      </details>
+      {% endif %}
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,12 @@
+{% extends 'emails/form_layout.html' %}
+{% block message %}
+  <p>Bonjour Aurélie,</p>
+  <p><strong>{{ contact.first_name }} {{ contact.last_name }}</strong> demande un rappel au sujet du parcours sécurité en alternance.</p>
+  <table cellpadding="6" cellspacing="0" style="border-collapse:collapse;text-align:left">
+    <tr><th scope="row">Prénom</th><td>{{ contact.first_name }}</td></tr>
+    <tr><th scope="row">Nom</th><td>{{ contact.last_name }}</td></tr>
+    <tr><th scope="row">Téléphone</th><td><a href="tel:{{ contact.phone }}">{{ contact.phone }}</a></td></tr>
+    <tr><th scope="row">E-mail</th><td><a href="mailto:{{ contact.email }}">{{ contact.email }}</a></td></tr>
+    <tr><th scope="row">Âge</th><td>{{ contact.age }} ans</td></tr>
+  </table>
+{% endblock %}
