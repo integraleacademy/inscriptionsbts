@@ -8,7 +8,7 @@ from campaign import ADMISSION_YEAR, candidate_year
 import unicodedata
 from branded_email import _environment, academy_logo_url, render_branded_email, style_email_content
 from school_email import render_bts_email
-from training_programs import BTS_LABELS as PROGRAM_LABELS, SECURITY, is_professional_title
+from training_programs import BACHELOR_DMS, BTS_LABELS as PROGRAM_LABELS, SECURITY, is_professional_title
 from utils import BTS_LABELS
 
 
@@ -491,7 +491,7 @@ def _archived_receipt(title, values):
 def mail_html(template_name, *, details_html='', archived_receipt=False, **kwargs):
     from formation_messages import NOTICES, notice
     program = kwargs.get('program_code')
-    if (program == SECURITY or is_professional_title(program)) and (template_name in NOTICES or template_name == 'reconfirmation_demandee'):
+    if (program in (BACHELOR_DMS, SECURITY) or is_professional_title(program)) and (template_name in NOTICES or template_name == 'reconfirmation_demandee'):
         space = (kwargs.get('lien_candidat') if template_name in ('reconfirmation_validee', 'inscription_confirmee') else None) or kwargs.get('lien_espace')
         return notice(template_name, program, first_name(kwargs.get('prenom')), space,
                       kwargs.get('lien_confirmation'), details_html=details_html)

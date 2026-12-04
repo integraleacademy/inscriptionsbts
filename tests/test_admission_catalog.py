@@ -43,11 +43,13 @@ def test_preview_starts_with_preparation_then_offers_bts_and_titles_without_subm
     assert public.select_one('h1').get_text() == 'Choisis ta formation en alternance'
     assert titles.h2.get_text() == 'Titre professionnel en alternance'
     assert [badge.get_text(strip=True) for badge in public.select('.admission-formats span')] == [
-        'Présentiel à Puget-sur-Argens, Côte d’Azur', '100 % en ligne à distance, en visioconférence', 'Présentiel à Puget-sur-Argens, Côte d’Azur', 'Présentiel à Puget-sur-Argens, Côte d’Azur']
+        'Présentiel à Puget-sur-Argens, Côte d’Azur', '100 % en ligne à distance, en visioconférence',
+        'Présentiel à Puget-sur-Argens, Côte d’Azur', 'Présentiel à Puget-sur-Argens, Côte d’Azur',
+        'Présentiel à Puget-sur-Argens, Côte d’Azur']
     assert bts.select_one('.admission-alternative').get_text(' ', strip=True).startswith('ou 100 %')
     assert 'Puget-sur-Argens' not in titles.select_one('.admission-card-copy p').get_text()
     assert {card.select_one('.admission-status').get_text(strip=True) for card in closed_cards} == {'Ouverture le 1er décembre à 10 h'}
-    assert len({img['src'] for img in public.select('nav img')}) == 3
+    assert len({img['src'] for img in public.select('nav img')}) == 4
     assert public.select_one('#titres-professionnels')['href'] == '#ouverture-tp'
     for visitor in (guest, client):
         res = visitor.get('/titres-professionnels')
@@ -174,7 +176,7 @@ def test_home_and_title_form_switch_at_the_campaign_opening(client, monkeypatch)
 def test_vtc_exam_area_and_catalogue_illustrations(client):
     landing = page(client, '/')
     offers = page(client, '/vtc')
-    assert len(landing.select('.admission-card img[src*="/admissions/home/"]')) == 3
+    assert len(landing.select('.admission-card img[src*="/admissions/home/"]')) == 4
     assert len(offers.select('.admission-card img[src*="/admissions/vtc/"]')) == 2
     region = offers.select_one('.vtc-region').get_text(' ', strip=True)
     assert 'Saint-Laurent-du-Var (06)' in region and 'La Valette-du-Var (83)' in region

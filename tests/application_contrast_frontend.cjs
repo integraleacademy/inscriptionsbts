@@ -25,12 +25,12 @@ function contrast(first, second) {
   return (values[0] + .05) / (values[1] + .05);
 }
 const cards = d.querySelectorAll('.route-options .route-option');
-assert.equal(cards.length, 3);
+assert.equal(cards.length, 4);
 for (const card of cards) {
   const style = dom.window.getComputedStyle(card);
   assert.ok(contrast(style.color, style.backgroundColor) >= 4.5, card.textContent + ' must remain readable');
 }
 const connexion = dom.window.getComputedStyle(d.querySelector('.academy-account-toggle'));
 assert.ok(contrast(connexion.color, connexion.backgroundColor) >= 4.5, 'Connexion remains readable independently of the page theme');
-console.log('All three training choices and the account button pass text contrast.');
+console.log('All four training choices and the account button pass text contrast.');
 dom.window.close();

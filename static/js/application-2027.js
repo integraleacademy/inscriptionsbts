@@ -234,7 +234,7 @@
   }
   previous.addEventListener('click', () => {
     const active = activeSteps(), position = active.indexOf(steps[index]);
-    if (position > 0) show(steps.indexOf(active[position-1])); else if (titleJourney) location.assign(previous.dataset.orientationUrl); else if (catalog) showChoice(); else showGuide();
+    if (position > 0) show(steps.indexOf(active[position-1])); else if (previous.dataset.orientationUrl) location.assign(previous.dataset.orientationUrl); else if (catalog) showChoice(); else showGuide();
   });
   next.addEventListener('click', advance);
   nav.forEach(button => button.addEventListener('click', () => {
@@ -248,7 +248,7 @@
     focusHeading(document.getElementById('catalog-title'), catalog);
   }
   document.getElementById('start-application').addEventListener('click', () => {
-    if (started || titleJourney) show(index);
+    if (started || !catalog) show(index);
     else showChoice();
   });
   document.getElementById('start-bts')?.addEventListener('click', () => show(index));
@@ -307,5 +307,5 @@
   if(saved) Object.entries(saved).forEach(([key,val]) => { [...form.elements].filter(x=>x.name===key&&x.type!=='file').forEach(input=>{if(['radio','checkbox'].includes(input.type))input.checked=Array.isArray(val)?val.includes(input.value):input.value===String(val);else input.value=val;}); });
   if (sessionChoice) syncTitleSession();
   normalizeNames();conditional();if(distanceInfo)distanceInfo.open=value('mode')==='distanciel';nirFeedback();
-  if(saved) { show(0,false); showMessage('Ton brouillon est chargé. Vérifie les étapes, puis ajoute à nouveau tes justificatifs.',false); } else if (titleJourney) show(0,false); else { showGuide(false); openLinkedSection(); }
+  if(saved) { show(0,false); showMessage('Ton brouillon est chargé. Vérifie les étapes, puis ajoute à nouveau tes justificatifs.',false); } else if (titleJourney) show(0,false); else { showGuide(false); if (catalog) openLinkedSection(); }
 })();

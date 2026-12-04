@@ -84,12 +84,12 @@
 </div>
 {% endmacro %}
 
-{% macro next_steps() %}
+{% macro next_steps(commission=true) %}
 <div class="application-information-card application-next-steps">
   <h3>Et après l’envoi de ton dossier ?</h3>
   <ol>
     <li>Tu reçois un accusé de réception avec ton numéro de dossier.</li>
-    <li>Notre commission d’admission analyse les dossiers un mercredi sur deux. Tu peux consulter ta date de passage dans ton espace candidat.</li>
+    <li>{% if commission %}Notre commission d’admission analyse les dossiers un mercredi sur deux. Tu peux consulter ta date de passage dans ton espace candidat.{% else %}L’équipe des admissions étudie ton dossier et te recontacte pour la suite.{% endif %}</li>
     <li>Si ta demande d’admission est validée, tu confirmes ton inscription en cliquant sur <strong>« Je confirme mon inscription »</strong> dans le message reçu.</li>
   </ol>
 </div>

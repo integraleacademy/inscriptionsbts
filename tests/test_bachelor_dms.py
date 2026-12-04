@@ -1,0 +1,77 @@
+from datetime import datetime, timedelta, timezone
+from unittest.mock import patch
+
+from bs4 import BeautifulSoup
+
+from test_admissions_2027 import application, auth, client, payload
+from training_programs import BACHELOR_DMS
+
+
+OPENING = datetime(2027, 1, 9, 23, tzinfo=timezone.utc)
+DETAILS = '/bachelor-dms'
+FORM = DETAILS + '/candidature'
+
+
+def test_bachelor_opens_at_paris_midnight_independently_of_other_courses(client):
+    with patch('campaign.datetime', wraps=datetime) as clock:
+        clock.now.return_value = OPENING - timedelta(microseconds=1)
+        home = BeautifulSoup(client.get('/').data, 'html.parser')
+        card = home.select_one('#bachelor-dms')
+        assert card['href'] == DETAILS and '10 janvier 2027' in card.text
+        assert 'Septembre 2027 à juillet 2028' in card.text
+        assert {item.text for item in card.select('li strong')} == {'DESP', 'SSIAP 3'}
+        assert client.get(card.img['src']).mimetype == 'image/jpeg'
+        assert home.select_one('a[href="/candidature"]') and home.select_one('a[href="/parcoursalternance/candidature"]')
+        info = BeautifulSoup(client.get(DETAILS).data, 'html.parser')
+        assert info.time['datetime'] == '2027-01-10T00:00:00+01:00' and not info.select_one('#application-form')
+        assert client.get(FORM).location == DETAILS
+        assert client.post(FORM).status_code == 403
+        assert client.post(FORM + '/brouillon', json={}).status_code == 403
+        assert client.post('/submit', data=dict(payload(), bts=BACHELOR_DMS)).status_code == 400
+        assert client.post('/save_draft', json={'full_form': {'bts': BACHELOR_DMS, 'email': 'test@example.test'}}).status_code == 400
+        assert client.get(FORM + '?preview=1').location.startswith('/login')
+        auth(client)
+        preview = BeautifulSoup(client.get(FORM + '?preview=1').data, 'html.parser')
+        assert preview.select_one('#send-application[disabled]') and not preview.select_one('[name=submission_token]')
+        clock.now.return_value = OPENING
+        card = BeautifulSoup(client.get('/').data, 'html.parser').select_one('#bachelor-dms')
+        assert card['href'] == FORM and 'Commencer ma candidature' in card.text
+        assert BeautifulSoup(client.get(DETAILS).data, 'html.parser').select_one(f'a[href="{FORM}"]')
+
+
+def test_bachelor_draft_and_submission_reach_the_correct_dossier(client, monkeypatch):
+    messages = []
+    monkeypatch.setattr(application, 'send_mail', lambda *args, **kwargs: messages.append(args) or True)
+    with patch('campaign.datetime', wraps=datetime) as clock:
+        clock.now.return_value = OPENING
+        form = BeautifulSoup(client.get(FORM).data, 'html.parser').select_one('#application-form')
+        assert form['action'] == FORM and form['data-draft-url'] == FORM + '/brouillon'
+        assert form.select_one('[name=bts][checked]')['value'] == BACHELOR_DMS
+        assert not form.select('[name=cherche_idf], [name=mode][value=distanciel]')
+        fields = {key: form.select_one(f'[name={key}]')['value'] for key in ('csrf', 'submission_token')}
+        draft = dict(fields, bts=BACHELOR_DMS, email='camille@example.test', prenom='Camille')
+        link = client.post(FORM + '/brouillon', json={'full_form': draft}).json['link']
+        clock.now.return_value = OPENING - timedelta(seconds=1)
+        assert client.get(link).location == DETAILS
+        clock.now.return_value = OPENING
+        resumed = BeautifulSoup(client.get(link).data, 'html.parser')
+        assert resumed.select_one('#application-form')['action'] == FORM
+        assert 'Camille' in resumed.select_one('#saved-application').text
+        assert resumed.select_one('[name=submission_token]')['value'] != fields['submission_token']
+        assert client.post(FORM, data=dict(payload(), **fields, bts='MOS')).status_code == 400
+        assert client.post(FORM, data=dict(payload(), **fields, bts=BACHELOR_DMS, mode='distanciel')).status_code == 400
+        for _ in range(2):
+            dossier = dict(payload(), **fields, bts=BACHELOR_DMS)
+            dossier.pop('cherche_idf')
+            response = client.post(FORM, data=dossier, headers={'Accept': 'application/json'})
+            assert response.json == {'ok': True, 'redirect': '/espace/connexion'}
+    with application.db() as conn:
+        row, = conn.execute('SELECT bts, rentree_annee, numero_dossier, statut, fichiers_ci FROM candidats')
+        assert (row['bts'], row['rentree_annee'], row['statut']) == (BACHELOR_DMS, 2027, 'preinscription')
+        assert row['numero_dossier'].startswith('2027DMS') and row['fichiers_ci'] != '[]'
+    assert len(messages) == 3  # Draft, candidate receipt and staff notification.
+    assert all('Bachelor DMS' in message[2] for message in messages)
+    auth(client)
+    listing = BeautifulSoup(client.get('/admin?rentree=2027&bts=' + BACHELOR_DMS).data, 'html.parser')
+    assert 'Bachelor DMS' in listing.select_one('[name=bts] option[selected]').text
+    assert row['numero_dossier'] in listing.select_one('[data-candidate-url]').text

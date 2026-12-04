@@ -12,11 +12,12 @@ import threading
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
-from campaign import campaign_is_open
+from campaign import BACHELOR_OPENING_LABEL, BACHELOR_OPENS_AT, BACHELOR_YEAR, bachelor_is_open, campaign_is_open
 from flask import abort, jsonify, redirect, render_template, request, session, url_for
 from itsdangerous import BadData, URLSafeTimedSerializer
 
-from branded_email import DEFAULT_BASE, SECURITY_COVER, TITLE_COVER, render_branded_email
+from branded_email import DEFAULT_BASE, render_branded_email
+from formation_messages import formation_cover
 from school_email import SENDERS
 from utils import candidate_dossier_url
 from candidate_creation import insert_candidate
@@ -24,7 +25,7 @@ from email_archive import archived_body
 from promotions import assign_candidate_promotion
 from security_interest import register_security_interest, retry_pending_interest
 from security_intake import SECURITY_AGE_LIMIT, PUBLIC_URL, SITUATIONS, SLOTS, TIMELINE, YEAR, today, validate
-from training_programs import SECURITY, professional_titles, program_name
+from training_programs import BACHELOR_DMS, BACHELOR_LABEL, SECURITY, professional_titles, program_name
 
 STATUS_MAP = {'new': 'preinscription', 'contacted': 'preinscription', 'interview': 'preinscription',
               'accepted': 'validee', 'declined': 'annulee', 'archived': 'annulee'}
@@ -111,13 +112,13 @@ def formation_receipt_email(row, staff):
         subject if staff else 'Votre candidature est bien reçue', template='formation_receipt.html',
         row=row, program=program, security=security, staff=staff, brochure_url=PUBLIC_URL + '/brochure',
         eyebrow='Admissions · Équipe' if staff else 'Admissions', accent_title='' if staff else program,
-        cover=SECURITY_COVER if security else TITLE_COVER, sender=None if staff else SENDERS['aurelie'],
+        cover=formation_cover(row['bts']), sender=None if staff else SENDERS['aurelie'],
         closing='' if staff else 'Je vous souhaite une excellente journée,',
         action_url=action_url, action_label='Ouvrir la fiche de candidature' if staff else 'Ouvrir mon espace candidat')
     return subject, content
 
 
-def register_formation_intake(app, connect, send_mail, require_admin, validate_application, title_fields,
+def register_formation_intake(app, connect, send_mail, require_admin, validate_application, guided_fields,
                               security_fields, attach_formation_dossier,
                               save_application_draft, admissions_available, upload_dir, log_event):
     app.extensions['formation_connect'] = connect
@@ -344,25 +345,30 @@ def register_formation_intake(app, connect, send_mail, require_admin, validate_a
             return title_form(promotion['bts'], promotion)
         if not admissions_available():
             return jsonify(ok=False, error=title_intake_notice()), 403
+        return submit_dossier(promotion_id, promotion['bts'], promotion['rentree_annee'], promotion)
+
+    def submit_dossier(scope, program, year, promotion=None):
         form = request.form
         if form.get('admin_preview') == '1':
             return jsonify(ok=False, error='Cet aperçu ne permet pas de déposer un dossier.'), 403
         try:
-            key = check_request(form.to_dict(), promotion_id)
+            key = check_request(form.to_dict(), scope)
             if not rate_allowed():
                 return jsonify(ok=False, error='Trop de tentatives. Réessaie plus tard.'), 429
-            error = validate_application(form, request.files, title_code=promotion['bts'])
+            error = validate_application(form, request.files, program_code=program)
             if error:
                 raise ValueError(error)
             clean = dict(last_name=' '.join(form['nom'].split()).upper(), first_name=' '.join(form['prenom'].split()).title(),
                          email=form['email'].strip().lower(), phone=form['tel'], birth_date=form['date_naissance'],
                          motivation=form['projet_pourquoi'], privacy_consent=True)
-            store_public(clean, key, promotion['bts'], promotion['rentree_annee'], promotion, title_fields(form))
+            store_public(clean, key, program, year, promotion, guided_fields(form))
         except ValueError as error:
             return jsonify(ok=False, error=str(error)), 400
         # Identity matches across independent submissions must not reveal a private dossier link.
         if request.accept_mimetypes.best == 'application/json':
             return jsonify(ok=True, redirect=url_for('candidate_login'))
+        if program == BACHELOR_DMS:
+            return redirect(url_for('candidate_login'), code=303)
         return redirect(url_for('title_application_received'), code=303)
 
     @app.post('/titres-professionnels/candidature/<promotion_id>/brouillon')
@@ -371,17 +377,54 @@ def register_formation_intake(app, connect, send_mail, require_admin, validate_a
             return jsonify(success=False, error=title_intake_notice()), 403
         with closing(connect()) as conn:
             promotion = active_title_promotion(conn, promotion_id)
+        return save_dossier_draft(promotion_id, promotion['bts'], promotion['rentree_annee'], promotion_id)
+
+    def save_dossier_draft(scope, program, year, promotion_id=None):
         data = request.get_json(silent=True) or {}
         form = data.get('full_form') if isinstance(data, dict) else None
         try:
-            check_request(form, promotion_id)
-            if form.get('bts') != promotion['bts']:
-                raise ValueError('Le titre doit correspondre à la session choisie.')
+            check_request(form, scope)
+            if form.get('bts') != program:
+                raise ValueError('La formation doit correspondre à la session choisie.')
         except ValueError as error:
             return jsonify(success=False, error=str(error)), 400
-        draft = dict(form, title_promotion_id=promotion_id, mode='presentiel')
+        draft = dict(form, mode='presentiel')
         draft.pop('cherche_idf', None)
-        return save_application_draft(draft, promotion['rentree_annee'])
+        draft.pop('title_promotion_id', None)
+        if promotion_id:
+            draft['title_promotion_id'] = promotion_id
+        return save_application_draft(draft, year)
+
+    @app.get('/bachelor-dms')
+    def bachelor_details():
+        return render_template('bachelor_dms.html', title=BACHELOR_LABEL, opens_at=BACHELOR_OPENS_AT), {'Cache-Control': 'no-cache'}
+
+    def bachelor_form(*, saved_data=None, preview=False):
+        if not preview and not bachelor_is_open():
+            return redirect(url_for('bachelor_details'))
+        page = render_template('index.html', title='Candidature · Bachelor DMS', is_bachelor=True,
+                               title_label=BACHELOR_LABEL, admission_year=BACHELOR_YEAR, saved_data=saved_data,
+                               preview=preview, **({} if preview else credentials(BACHELOR_DMS)))
+        return page, {'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex, nofollow'}
+
+    @app.route('/bachelor-dms/candidature', methods=['GET', 'POST'])
+    def bachelor_application():
+        preview = request.args.get('preview') == '1'
+        if request.method == 'GET':
+            if preview and not require_admin():
+                return redirect(url_for('login', next=request.full_path))
+            return bachelor_form(preview=preview)
+        if preview:
+            return jsonify(ok=False, error='Cet aperçu ne permet pas de déposer un dossier.'), 403
+        if not bachelor_is_open():
+            return jsonify(ok=False, error='Les inscriptions ouvrent le ' + BACHELOR_OPENING_LABEL + '.'), 403
+        return submit_dossier(BACHELOR_DMS, BACHELOR_DMS, BACHELOR_YEAR)
+
+    @app.post('/bachelor-dms/candidature/brouillon')
+    def bachelor_application_draft():
+        if not bachelor_is_open():
+            return jsonify(success=False, error='Les inscriptions ouvrent le ' + BACHELOR_OPENING_LABEL + '.'), 403
+        return save_dossier_draft(BACHELOR_DMS, BACHELOR_DMS, BACHELOR_YEAR)
 
     @app.get('/titres-professionnels/candidature-recue')
     def title_application_received():
@@ -417,7 +460,7 @@ def register_formation_intake(app, connect, send_mail, require_admin, validate_a
 
     @app.after_request
     def private_formation_response(response):
-        if request.endpoint in ('security_interest','security_application','security_application_preview','title_application','title_application_draft','title_application_preview','title_application_received','import_security_application'):
+        if request.endpoint in ('bachelor_application','bachelor_application_draft','security_interest','security_application','security_application_preview','title_application','title_application_draft','title_application_preview','title_application_received','import_security_application'):
             response.headers.update({'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})
             if request.endpoint != 'security_interest' or request.method == 'POST' or request.args.get('envoye'):
                 response.headers['X-Robots-Tag'] = 'noindex, nofollow'
@@ -456,4 +499,4 @@ def register_formation_intake(app, connect, send_mail, require_admin, validate_a
                 app.extensions['formation_maintenance'] = thread
                 thread.start()
 
-    return title_form
+    return title_form, bachelor_form

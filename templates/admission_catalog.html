@@ -1,4 +1,4 @@
-{% macro admission_card(title, image, description, status, href, id=none, timer=none, online=false) %}
+{% macro admission_card(title, image, description, status, href, id=none, timer=none, online=false, opening=none) %}
 <a class="admission-card" href="{{ href }}"{% if id %} id="{{ id }}"{% endif %}>
   <img src="{{ url_for('static', filename=image) }}" width="640" height="340" alt="">
   <div class="admission-card-copy">
@@ -8,6 +8,7 @@
       {% if online %}<div class="admission-alternative">ou <span class="format-online">100 % en ligne à distance, en visioconférence</span></div>{% endif %}
     </div>
     <p>{{ description }}</p>
+    {% if opening %}<p class="admission-opening">Ouverture des inscriptions le <strong>{{ opening }}</strong></p>{% endif %}
     <ul class="admission-programs">{{ caller() }}</ul>
   </div>
   <div class="admission-foot"{% if timer %} id="{{ timer }}"{% endif %}>
@@ -36,10 +37,15 @@
     {% call admission_card('Titre professionnel en alternance', 'admissions/home/titres-professionnels.webp', 'Choisis le métier que tu souhaites préparer en alternance.', 'Choisir un titre professionnel' if admission_open else opening_status, url_for('title_selection') if admission_open else '#ouverture-tp', id='titres-professionnels', timer='ouverture-tp') %}
       {% for offer in title_offers %}<li>TP {{ offer.name }}</li>{% endfor %}
     {% endcall %}
-    {% call admission_card('Parcours sécurité en alternance', 'admissions/home/parcours-securite.webp', 'En un an, prépare trois qualifications complémentaires en alternant formation et missions en entreprise.', 'Candidatures ouvertes · Candidater', url_for('security_application')) %}
+    {% call admission_card('Parcours sécurité en alternance', 'admissions/home/parcours-securite.webp', 'En un an, prépare trois qualifications complémentaires en alternant formation et missions en entreprise.', 'Candidatures ouvertes · Candidater', url_for('security_application'), id='parcours-securite') %}
       <li><strong>Agent de sécurité</strong><span>Surveiller les sites et prévenir les incidents (APS).</span></li>
       <li><strong>Agent de protection physique des personnes</strong><span>Assurer la protection rapprochée d’une personne (A3P).</span></li>
       <li><strong>Agent de sécurité incendie</strong><span>Prévenir les incendies et porter assistance aux occupants (SSIAP 1).</span></li>
+    {% endcall %}
+    {% set bachelor_open = bachelor_is_open() %}
+    {% call admission_card('Bachelor DMS en alternance', 'admissions/home/bachelor-dms.jpg', 'Direction et management de la sécurité. ' ~ bachelor_period ~ '.', 'Commencer ma candidature' if bachelor_open else 'Découvrir le Bachelor DMS', url_for('bachelor_application' if bachelor_open else 'bachelor_details'), id='bachelor-dms', opening=none if bachelor_open else bachelor_opening) %}
+      <li><strong>DESP</strong><span>Directeur d’entreprise de sécurité privée.</span></li>
+      <li><strong>SSIAP 3</strong><span>Chef de service de sécurité incendie.</span></li>
     {% endcall %}
   </nav>
 </section>

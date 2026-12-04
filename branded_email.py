@@ -18,6 +18,7 @@ TEAM = dict(name='L’équipe Intégrale Academy', role='Scolarité et administr
 BTS_COVER = ('emails/bts-alternance.jpg', 'BTS en alternance à Intégrale Academy')
 SECURITY_COVER = ('emails/parcours-securite.jpg', 'Parcours sécurité en alternance')
 TITLE_COVER = ('emails/titres-professionnels.jpg', 'Titres professionnels à Intégrale Academy')
+BACHELOR_COVER = ('admissions/home/bachelor-dms.jpg', 'Bachelor DMS en alternance')
 SCHOOL_COVER = ('emails/equipe-pedagogique.jpg', 'L’équipe pédagogique en cours')
 COMPANY_COVER = ('emails/relations-entreprises.jpg', 'Relations entreprises à Intégrale Academy')
 BRAND_MARKER = 'data-academy-email="v1"'
