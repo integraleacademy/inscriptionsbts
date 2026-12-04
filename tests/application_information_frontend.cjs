@@ -29,7 +29,8 @@ const {dom, w, d, choose} = setup();
 check(d.getElementById('formation-info').hidden, 'No unrelated programme shown initially');
 for (const [code, phrase] of Object.entries({
   MOS: 'sécurité privée', MCO: 'management d’équipe', NDRC: 'marketing digital',
-  PI: 'conseillers immobiliers', CI: 'import-export', CG: 'finance d’entreprise'
+  PI: 'conseillers immobiliers', CI: 'import-export', CG: 'finance d’entreprise',
+  GPME: 'la gestion du personnel et des risques'
 })) {
   choose('bts', code);
   const panels = [...d.querySelectorAll('[data-training-info]')].filter(el => !el.hidden);
@@ -69,7 +70,7 @@ check(d.getElementById('application-recap').textContent.includes('BTS MOS'), 'Re
 check(d.getElementById('send-application').disabled, 'Admin preview cannot submit a real application');
 dom.window.close();
 
-for (const code of ['MOS', 'MCO', 'NDRC', 'PI', 'CI', 'CG']) {
+for (const code of ['MOS', 'MCO', 'NDRC', 'PI', 'CI', 'CG', 'GPME']) {
   const {dom, d} = setup({bts: code, mode: 'distanciel', mos_parcours: 'autre', aps_souhaitee: 'oui'});
   check(!d.querySelector(`[data-training-info="${code}"]`).hidden, `${code} draft restores its information without another click`);
   check(d.getElementById('infosDistanciel').open, `${code} draft restores distance details`);

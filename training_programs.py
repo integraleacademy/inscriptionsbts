@@ -9,7 +9,9 @@ BTS_LABELS = {
     'PI': 'BTS Professions immobilières',
     'CI': 'BTS Commerce international',
     'CG': 'BTS Comptabilité et gestion',
+    'GPME': 'BTS Gestion de la PME',
 }
+BTS_DOCUMENT_LABELS = {code: f'{label.upper()} ({code})' for code, label in BTS_LABELS.items()}
 SECURITY = 'PARCOURS-SECURITE'
 SECURITY_LABEL = 'Parcours sécurité en alternance'
 ACADEMY_TITLES = (

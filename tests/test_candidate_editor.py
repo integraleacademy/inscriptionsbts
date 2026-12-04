@@ -8,6 +8,7 @@ from PIL import Image
 from pypdf import PdfReader
 
 from test_admissions_2027 import application, auth, client, seed
+from training_programs import BTS_LABELS
 
 
 @pytest.fixture
@@ -251,7 +252,7 @@ def test_precise_straightening_matches_saved_portrait_and_rejects_empty_corners(
 
 
 @pytest.mark.parametrize('mode', ['presentiel', 'distanciel'])
-@pytest.mark.parametrize('bts', ['MOS','MCO','NDRC','PI','CI','CG'])
+@pytest.mark.parametrize('bts', BTS_LABELS)
 def test_original_certificate_model_all_courses_annexes_and_future_cohort(mode, bts):
     import hashlib
     from certificates import certificate_pdf
