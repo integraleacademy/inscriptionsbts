@@ -1,0 +1,21 @@
+{
+  "repository": "integraleacademy/integraleacademyofficiel",
+  "revision": "a4674a8",
+  "files": {
+    "student-mon.webp": "public/images/formation-scenes-manuel/bts-campus-mixte.webp",
+    "student-tue.webp": "public/images/bts/mixite-2026/cg-accueil.webp",
+    "student-wed.webp": "public/images/bts/tenues-2026/ci-carte.webp",
+    "student-thu.webp": "public/images/bts/mixite-2026/mos-carte.webp",
+    "student-fri.webp": "public/images/bts/mos-unifie-2026/cours-distance.webp",
+    "student-sat.webp": "public/images/bts/mos-unifie-2026/ipad.webp",
+    "student-sun.webp": "public/images/bts/mos-unifie-2026/londres.webp",
+    "trainer-mon.webp": "public/images/bts/mos-unifie-2026/atelier-pedagogique.webp",
+    "trainer-tue.webp": "public/images/bts/tenues-2026/cg-parcours.webp",
+    "trainer-wed.webp": "public/images/bts/tenues-2026/atelier-equipe.webp",
+    "trainer-thu.webp": "public/images/bts/tenues-2026/cours-visio.webp",
+    "trainer-fri.webp": "public/images/bts/mos-unifie-2026/organiser.webp",
+    "trainer-sat.webp": "public/images/bts/tenues-2026/cg-budget.webp",
+    "trainer-sun.webp": "public/images/formation-scenes-manuel/desp-vae-accompagnement.webp",
+    "company-space-illustration.webp": "public/images/bts/tenues-2026/atelier-pilotage.webp"
+  }
+}

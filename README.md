@@ -264,16 +264,9 @@ obsolète, import explicite et conservation du contact).
 
 Les pages de connexion, récupération et activation utilisent les composants
 et les thèmes quotidiens des accès étudiant/formateur (`daily-login.css`).
-L’illustration dédiée est enregistrée dans
-`static/admissions/company-space-illustration.webp`, générée avec l’outil
-intégré imagegen puis encodée en WebP pour le site.
-
-Consigne de génération :
-
-Révision : redessin de l’illustration entreprise à partir des références directes
-`daily/trainer-sun.webp` et `daily/student-sun.webp`, sans modifier ces dernières.
-
-> Use case: style-transfer. Edit target = image 1 (the employer mentor and apprentice at a desk). Style references = image 2 (the trainer at a planning board) and image 3 (students collaborating). Redraw image 1 completely in EXACTLY the same visual language as references 2 and 3, so it feels painted by their same illustrator for the same educational series. The two references are the authoritative style: simple rounded friendly cartoon facial features, large expressive eyes, short clean bold contours, broad flat colour areas and sparse crisp cel shading, simple grouped hair shapes, uncluttered fabric folds, bright clean blues and greens, sunny cream and pale wood, clearly drawn plants/windows. Remove the target's fine realistic hair strands, narrow realistic eyes, sculpted faces, detailed folds, blurred photographic background, depth-of-field and glossy rendering. Keep the business story: an adult female tutor and adult male apprentice smiling as they review a weekly plan at a wooden office desk, with a laptop, notebooks, green plants and blue-framed windows. Loosen the crop a little to match the spacious medium composition of the reference illustrations. Both characters should look clearly adult but have the rounded simplified warmth of reference 3; anatomically correct hands. Full-bleed standalone landscape 3:2 illustration. No text, logos, UI, watermark, outer border, or written labels. The final must match references 2 and 3 much more closely than the original image 1.
+Les trois espaces reprennent les illustrations BTS du site officiel Intégrale Academy.
+Les étudiants et les formateurs ont chacun sept scènes hebdomadaires. L’espace
+entreprise utilise la scène du BTS GPME consacrée au planning avec la tutrice.
 
 ### Administration des entreprises
 

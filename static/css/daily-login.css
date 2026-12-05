@@ -35,10 +35,10 @@ body.academy-ui.daily-login-page main#main-content.container{
 .academy-ui.daily-login-page :is(.access-kicker,.trainer-kicker){font-size:9px;line-height:1.6}
 .academy-ui.daily-login-page .trainer-login-story>.trainer-kicker{margin:0}
 .academy-ui.daily-login-page :is(.student-login-illustration,.trainer-login-visual){
-  display:flex;flex-direction:column;flex:none;align-self:center;width:100%;max-width:360px;min-height:0;height:auto;
+  display:flex;flex-direction:column;flex:none;align-self:center;width:100%;max-width:440px;min-height:0;height:auto;
   margin:0 0 16px;border:6px solid var(--daily-paper);border-radius:16px;overflow:hidden;
   background:var(--daily-paper);border-color:var(--daily-paper);box-shadow:0 15px 30px #30392b15;
-  transform:rotate(-1deg)
+  transform:none
 }
 .academy-ui.daily-login-page :is(.student-login-illustration,.trainer-login-visual) img{
   position:static;display:block;width:100%;height:auto;min-height:0;max-height:none;

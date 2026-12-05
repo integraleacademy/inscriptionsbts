@@ -46,6 +46,11 @@ def test_first_login_not_needed_and_two_open_tabs_stay_on_their_dossiers(school)
     a = open_from_sheet(school, 'alice')
     home = page(a)
     assert 'Bonjour Alice' in home.h1.get_text() and 'Ton planning' in home.get_text()
+    contact = home.select_one('details.bts-contact[open]')
+    assert 'Responsable des BTS' in contact.summary.get_text() and contact.summary.img
+    assert {a['href'] for a in contact.select('address a')} == {
+        'tel:+33487830615', 'tel:+33769390457', 'mailto:aurelie@integraleacademy.com', 'https://wa.me/33744304527',
+    }
     assert home.select_one('.academy-header-actions').get_text(strip=True) == 'Consultation · Alice DURAND'
     assert home.select_one('.student-portal-nav a[aria-current="page"]')['href'] == a.request.path
     assert home.select_one('.student-portal-nav a[href="/admin/candidat/alice"]')
@@ -55,6 +60,7 @@ def test_first_login_not_needed_and_two_open_tabs_stay_on_their_dossiers(school)
     for url in tabs:
         response = school.get(url)
         section = page(response)
+        assert section.select_one('details.bts-contact')
         active = section.select_one('.student-portal-nav a[aria-current="page"]')
         assert active and active['href'] == url, url
         assert 'Bob MARTIN' not in section.get_text()

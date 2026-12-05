@@ -6,6 +6,7 @@ const code = fs.readFileSync('static/js/campus.js', 'utf8');
 const tick = () => new Promise(resolve => setImmediate(resolve));
 const row = (id, label = 'À vérifier') => `<tr data-enrollment-id="${id}" data-bts="MOS" data-year="2026"><td><input type="checkbox" data-select-student value="${id}" data-email="${id}@example.test"></td><td><span>${label}</span><img data-student-photo src="/photo/${id}"></td><td><select><option value="">Choisir</option><option value="p1">P1</option><option value="p2">P2</option></select><button data-assign-one>Affecter</button></td></tr>`;
 const copyControls = `
+  <button type="submit" data-preview-access disabled>Prévisualiser les e-mails d’accès</button>
   <button type="button" data-copy-emails disabled>Copier les adresses e-mail</button>
   <p data-copy-status role="status"></p>
   <textarea data-copy-list readonly hidden></textarea>`;

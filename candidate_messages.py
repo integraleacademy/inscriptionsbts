@@ -11,9 +11,10 @@ import time
 from contextlib import closing
 from pathlib import Path
 
-from flask import jsonify, render_template, request, session
+from flask import abort, jsonify, render_template, request, session, url_for
 from PIL import Image
 from werkzeug.utils import secure_filename
+from person_names import person_name
 from training_programs import is_bts_program
 from school_email import BTS_ADVISER, SENDERS, LAYOUTS, DEFAULT_ACCENT, email_options, render_school_email
 
@@ -128,6 +129,15 @@ def access_mail(row):
 
 
 def _payload(row, data):
+    access = None
+    if data.get('preset') == 'enrollment_access':
+        from campus_admin import ENROLLED
+        if row.get('statut') not in ENROLLED:
+            raise ValueError('Ce dossier ne figure plus dans les inscriptions confirmées.')
+        if request.files:
+            raise ValueError('Cet envoi d’accès ne comporte pas de pièce jointe.')
+        access = access_mail(row)
+        data = dict(type='email', template='student_access', subject=access['subject'], body=access['body'])
     kind = data.get('type')
     if not isinstance(kind, str) or kind not in {'email', 'sms'}:
         raise ValueError('Choisissez un e-mail ou un SMS.')
@@ -149,7 +159,7 @@ def _payload(row, data):
         envelope['email_options'] = email_options(data, bts=bts)
         envelope['sender'] = dict(BTS_ADVISER if bts else SENDERS[envelope['email_options']['sender_id']])
     if data.get('template') == 'student_access' and kind == 'email':
-        access = access_mail(row)
+        access = access or access_mail(row)
         envelope.update(template='student_access', security_note=access['security_note'])
         envelope['email_options'].update(action_url=access['action_url'], action_label=access['action_label'])
     if kind == 'email':
@@ -201,6 +211,51 @@ def register_candidate_messages(app, db_connect, send_mail, send_sms, log_event)
         return draft_response(app, db_connect, data, dict(type='individuel', etudiant=context),
                               bts=is_bts_program(row.get('bts')))
 
+    def start_previews(conn):
+        _schema(conn)
+        conn.execute("DELETE FROM candidate_message_previews WHERE session_hash=? AND status='ready' AND expires_at<?",
+                     (_hash(_csrf_token()), int(time.time())))
+
+    def record_preview(conn, cid, digest):
+        token, now = secrets.token_urlsafe(32), int(time.time())
+        conn.execute('INSERT INTO candidate_message_previews VALUES(?,?,?,?,?,?,?,?)',
+                     (_hash(token), cid, _hash(_csrf_token()), digest, now + PREVIEW_TTL, 'ready', None, now))
+        return token
+
+    @app.post('/admin/inscriptions/acces-etudiant/apercu')
+    def admin_enrollment_access_preview():
+        from campus_admin import enrollment_return_url
+        if not session.get('admin_ok'):
+            abort(403)
+        if not _equal(request.form.get('csrf_token'), session.get('_candidate_message_csrf')):
+            abort(400, 'La session a expiré. Rechargez les inscriptions.')
+        ids = list(dict.fromkeys(request.form.getlist('ids')))
+        if not ids:
+            abort(400, 'Sélectionnez au moins un étudiant.')
+        back = enrollment_return_url(request.form.get('return_to')) or url_for('admin_enrollments')
+        messages, skipped = [], []
+        with closing(db_connect()) as conn:
+            start_previews(conn)
+            for cid in ids:
+                row = conn.execute('SELECT id,nom,prenom,email,bts,statut FROM candidats WHERE id=?', (cid,)).fetchone()
+                if not row:
+                    skipped.append(dict(name='Dossier introuvable', reason='Le dossier a été supprimé.'))
+                    continue
+                name = person_name(row['nom'], row['prenom'])
+                try:
+                    envelope, _, digest = _payload(dict(row), {'preset': 'enrollment_access'})
+                except ValueError as exc:
+                    skipped.append(dict(name=name, reason=str(exc)))
+                    continue
+                messages.append(dict(name=name, recipient=envelope['recipient'], subject=envelope['subject'],
+                                     html=envelope['html'], sender=envelope['sender']['email'],
+                                     send_url=url_for('admin_candidate_message_send', cid=cid),
+                                     sheet_url=url_for('admin_candidate_sheet', cid=cid, return_to=back),
+                                     token=record_preview(conn, cid, digest)))
+            conn.commit()
+        return render_template('enrollment_access_preview.html', messages=messages, skipped=skipped,
+                               enrollments_return_url=back, title='Aperçu des accès étudiants · Intégrale Academy')
+
     @app.post('/admin/candidat/<cid>/message-preview')
     def admin_candidate_message_preview(cid):
         row, data, error = prepare(cid)
@@ -210,14 +265,9 @@ def register_candidate_messages(app, db_connect, send_mail, send_sms, log_event)
             envelope, attachments, digest = _payload(row, data)
         except ValueError as exc:
             return jsonify(ok=False, error=str(exc)), 400
-        token, now = secrets.token_urlsafe(32), int(time.time())
         with closing(db_connect()) as conn:
-            _schema(conn)
-            # Bound pending previews per browser while leaving delivery claims intact.
-            conn.execute("DELETE FROM candidate_message_previews WHERE session_hash=? AND status='ready' AND expires_at<?",
-                         (_hash(_csrf_token()), now))
-            conn.execute('INSERT INTO candidate_message_previews VALUES(?,?,?,?,?,?,?,?)',
-                         (_hash(token), cid, _hash(_csrf_token()), digest, now + PREVIEW_TTL, 'ready', None, now))
+            start_previews(conn)
+            token = record_preview(conn, cid, digest)
             conn.commit()
         return jsonify(ok=True, recipient=envelope['recipient'], subject=envelope['subject'],
                        body=envelope['body'], html=envelope.get('html', ''),
@@ -283,6 +333,6 @@ def register_candidate_messages(app, db_connect, send_mail, send_sms, log_event)
 
     @app.after_request
     def private_message_responses(response):
-        if request.endpoint in {'admin_candidate_message_preview', 'admin_candidate_message_send', 'admin_candidate_message_assistant'}:
+        if request.endpoint in {'admin_enrollment_access_preview', 'admin_candidate_message_preview', 'admin_candidate_message_send', 'admin_candidate_message_assistant'}:
             response.headers['Cache-Control'] = 'no-store'
         return response

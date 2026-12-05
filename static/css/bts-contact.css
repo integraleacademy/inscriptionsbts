@@ -1,0 +1,45 @@
+.bts-contact {
+  --contact-accent: #18684f;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0 auto 18px;
+  overflow: hidden;
+  color: #203d32;
+  background: #fff;
+  border: 1px solid #d5e2d9;
+  border-radius: 16px;
+  text-align: left;
+}
+.bts-contact summary {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 16px;
+  color: inherit;
+  list-style: none;
+  cursor: pointer;
+}
+.bts-contact summary::-webkit-details-marker { display: none; }
+.bts-contact summary:hover, .bts-contact address a:hover { background: #f0f7f2; }
+.bts-contact summary:focus-visible, .bts-contact address a:focus-visible { outline: 2px solid var(--contact-accent); outline-offset: -3px; }
+.bts-contact .bts-contact-avatar { width: 44px; height: 44px; flex: none; border-radius: 50%; background: #e8f4ec; object-fit: contain; }
+.bts-contact-person { display: grid; gap: 3px; min-width: 0; line-height: 1.3; }
+.bts-contact-person strong { color: #173c2c; font-size: 15px; }
+.bts-contact-person > span { color: #466657; font-size: 12px; }
+.bts-contact-toggle { display: inline-flex; gap: 6px; align-items: center; margin-inline-start: auto; color: var(--contact-accent); font-size: 12px; font-weight: 700; }
+.bts-contact .ui-icon { width: 16px; height: 16px; flex: none; }
+.bts-contact[open] .bts-contact-toggle svg { transform: rotate(180deg); }
+.bts-contact-body { padding: 0 16px 12px; }
+.bts-contact-body address { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 8px; margin: 0; font-style: normal; }
+.bts-contact-body address a { display: grid; gap: 5px; padding: 9px 12px; border: 1px solid #d9e5dd; border-radius: 10px; color: #173c2c; background: #f8fbf8; line-height: 1.35; text-decoration: none; }
+.bts-contact-body address a strong { font-size: 13px; overflow-wrap: anywhere; }
+.bts-contact-body .admission-contact-label, .bts-contact-body > p { display: flex; align-items: center; gap: 6px; color: #466657; font-size: 12px; }
+.bts-contact .bts-contact-body > p { margin: 9px 0 0; line-height: 1.4; }
+.daily-login-page .bts-contact { margin: 16px 0 0; }
+@media (max-width: 480px) {
+  .bts-contact summary { padding: 9px 10px; gap: 8px; }
+  .bts-contact .bts-contact-avatar { width: 36px; height: 36px; }
+  .bts-contact-person strong { font-size: 13px; }
+  .bts-contact-body { padding-inline: 10px; }
+}
+@media print { .bts-contact { display: none; } }

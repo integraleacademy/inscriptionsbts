@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% from '_bts_contact.html' import contact_card %}
 {% from 'ui_icons.html' import icon %}
 {% block body_class %}trainer-space-page trainer-auth-page company-auth-page{% endblock %}
 {% block content %}
@@ -8,7 +9,7 @@
     <h1 id="company-login-title">Accompagner.<br>Partager.<br><em>Faire grandir.</em></h1>
     <p>Votre espace pour suivre vos alternants, leur planning et leur assiduité.</p>
     <figure class="trainer-login-visual">
-      <img src="{{ url_for('static', filename='admissions/company-space-illustration.webp') }}?v=2" width="1536" height="1024" alt="Une tutrice et un alternant préparent leur semaine dans un bureau lumineux." fetchpriority="high">
+      <img src="{{ url_for('static', filename=daily_login.image if daily_login else 'admissions/daily/company-space-illustration.webp') }}?v=4" width="1536" height="1024" alt="{{ daily_login.alt if daily_login else 'Une tutrice et un alternant font le point sur leur planning.' }}" fetchpriority="high">
       <figcaption>{{ icon('briefcase') }} Faire grandir les talents, ensemble.</figcaption>
     </figure>
     <div class="trainer-story-tags"><span>Vos alternants</span><span>Leur planning</span><span>Leur assiduité</span></div>
@@ -31,7 +32,7 @@
     <form method="post" class="trainer-auth-form"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><label>Nouveau mot de passe<input name="new_password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></label><label>Confirmez le mot de passe<input name="confirm_password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></label><button class="trainer-button primary">Enregistrer mon mot de passe</button></form>{% endif %}
   {% endif %}
   {% if mode != 'login' %}<a class="trainer-back" href="{{ url_for('company_login') }}">Revenir à la connexion</a>{% endif %}
-  <div class="trainer-login-help"><span>Besoin d’aide pour accéder à votre compte ?</span><a href="tel:+33422470768">04 22 47 07 68</a></div>
+  {{ contact_card(bts_adviser) }}
   <a class="trainer-back" href="/">Revenir à l’accueil</a>
   </div>
 </section>

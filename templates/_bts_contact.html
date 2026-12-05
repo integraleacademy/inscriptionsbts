@@ -1,0 +1,28 @@
+{% from 'ui_icons.html' import icon %}
+
+{% macro contact_links(adviser) %}
+  {% for symbol, label, value, href in [
+    ('phone', 'Ligne directe', adviser.phone, 'tel:' ~ adviser.phone_link),
+    ('phone', 'Portable professionnel', adviser.mobile, 'tel:' ~ adviser.mobile_link),
+    ('mail', 'E-mail', adviser.email, 'mailto:' ~ adviser.email),
+    ('chat', 'WhatsApp de l’école', '07 44 30 45 27', 'https://wa.me/33744304527')
+  ] %}
+    <a href="{{ href }}"><span class="admission-contact-label">{{ icon(symbol) }} {{ label }}</span><strong>{{ value }}</strong></a>
+  {% endfor %}
+{% endmacro %}
+
+{% macro contact_card(adviser, expanded=false) %}
+  {% if adviser %}
+  <details class="bts-contact"{% if expanded %} open{% endif %}>
+    <summary>
+      <img class="bts-contact-avatar" src="{{ url_for('static', filename='admissions/aurelie.webp') }}" width="48" height="48" alt="">
+      <span class="bts-contact-person"><strong>{{ adviser.name }}</strong><span>{{ adviser.role }}</span></span>
+      <span class="bts-contact-toggle">Coordonnées {{ icon('chevron-down') }}</span>
+    </summary>
+    <div class="bts-contact-body">
+      <address aria-label="Contacter Aurélie">{{ contact_links(adviser) }}</address>
+      <p>{{ icon('clock') }} Du lundi au vendredi, de 8 h à 16 h</p>
+    </div>
+  </details>
+  {% endif %}
+{% endmacro %}

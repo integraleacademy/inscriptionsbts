@@ -89,14 +89,8 @@
       <p class="admission-contact-hours">{{ icon('clock') }} Du lundi au vendredi, de 8 h à 16 h</p>
     </header>
     <address class="admission-contact-links">
-      {% for symbol, label, value, href in [
-        ('phone', 'Ligne directe', adviser.phone, 'tel:' ~ adviser.phone_link),
-        ('phone', 'Portable professionnel', adviser.mobile, 'tel:' ~ adviser.mobile_link),
-        ('mail', 'E-mail', adviser.email, 'mailto:' ~ adviser.email),
-        ('chat', 'WhatsApp de l’école', '07 44 30 45 27', 'https://wa.me/33744304527')
-      ] %}
-      <a href="{{ href }}"><span class="admission-contact-label">{{ icon(symbol) }} {{ label }}</span><strong>{{ value }}</strong></a>
-      {% endfor %}
+      {% from '_bts_contact.html' import contact_links %}
+      {{ contact_links(adviser) }}
     </address>
   </section>
 </div>
