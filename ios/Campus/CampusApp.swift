@@ -123,7 +123,15 @@ struct CampusRoot: View {
                 if let role { Task { try? await PlanningAlerts.update(role) } }
             } else if value == .background { PlanningAlerts.schedule() }
         }
-        .onAppear { openRequestedAgenda() }
+        .onAppear {
+            #if CAMPUS_STORE_PREVIEWS && targetEnvironment(simulator)
+            if let screen = CampusService.preview {
+                roleValue = CampusRole.student.rawValue
+                tab = screen == "planning" ? .agenda : .card
+            }
+            #endif
+            openRequestedAgenda()
+        }
     }
 
     private func openRequestedAgenda() {

@@ -43,6 +43,9 @@ final class PortalController: UIViewController, WKNavigationDelegate, WKUIDelega
                                      stack.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
                                      stack.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor)])
         toolbar(canScan: false)
+        #if CAMPUS_STORE_PREVIEWS && targetEnvironment(simulator)
+        if CampusService.preview != nil { return }
+        #endif
         web.load(initialRequest)
     }
 
