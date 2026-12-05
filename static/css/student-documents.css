@@ -24,3 +24,6 @@
 @media(min-width:1001px){.sw-home-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:900px){.sw-school-documents{grid-template-columns:minmax(0,1fr);gap:18px}}
 @media(max-width:650px){.sw-school-document h2{font-size:21px}.sw-school-document-actions{align-items:stretch}.sw-school-document-actions .sw-link{text-align:center}.sw-school-document-actions .sw-button{justify-content:center}.sw-school-document-top{gap:10px}.sw-school-document-top .sw-badge{font-size:11px}}
+.sw-wallet-action{display:flex;flex-direction:column;align-items:flex-start;gap:7px;margin:0 0 20px}
+.sw-wallet-action a{display:inline-flex;padding:5px;line-height:0}
+.sw-wallet-action small{color:#526a58;font-size:13px}

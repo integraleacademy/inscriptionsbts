@@ -16,7 +16,7 @@ PAGE = '/espace/documents'
 CERTIFICATE = PAGE + '/certificat-scolarite.pdf'
 RECTO = PAGE + '/carte-etudiante/recto.png'
 VERSO = PAGE + '/carte-etudiante/verso.png'
-PATHS = (PAGE, CERTIFICATE, RECTO, VERSO)
+PATHS = (PAGE, CERTIFICATE, RECTO, VERSO, PAGE + '/carte-etudiante.pkpass')
 
 
 @pytest.fixture

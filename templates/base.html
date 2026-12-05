@@ -10,7 +10,7 @@
 {% set is_trainer_admin = request.path.startswith('/admin/formateurs') %}
 {% set is_promotions_admin = request.path.startswith('/admin/promotions') %}
 {% set is_planning_admin = request.path.startswith('/admin/planning') %}
-{% set is_admin_settings = request.path == '/admin/parametres' %}
+{% set is_admin_settings = request.path == '/admin/parametres' or request.endpoint == 'admin_student_wallet' %}
 {% set is_planning_catalog = request.path in ['/admin/matieres', '/admin/salles'] %}
 {% set is_portal_planning = request.endpoint in ['trainer_planning', 'student_planning'] %}
 {% set is_admin = (request.path.startswith('/admin') and 'login' not in request.path) or request.path.startswith('/parcoursup') %}
@@ -78,7 +78,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
   {% block page_styles %}{% endblock %}
   {% if is_trainer_portal %}<link rel="stylesheet" href="{{ url_for('static', filename='css/trainer-portal.css') }}?v=1">{% endif %}
   {% if has_student_navigation %}<link rel="stylesheet" href="{{ url_for('static', filename='css/student-workspace.css') }}?v=6">{% endif %}
-  {% if has_student_navigation %}<link rel="stylesheet" href="{{ url_for('static', filename='css/student-documents.css') }}?v=3">{% endif %}
+  {% if has_student_navigation %}<link rel="stylesheet" href="{{ url_for('static', filename='css/student-documents.css') }}?v=4">{% endif %}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/academy-header.css') }}?v=1">
   {% if is_admin %}<link rel="stylesheet" href="{{ url_for('static', filename='css/admin-crm.css') }}?v=1">{% endif %}
   {% if request.path.startswith('/admin/entreprises') %}<link rel="stylesheet" href="{{ url_for('static', filename='css/company-admin.css') }}?v=2">{% endif %}

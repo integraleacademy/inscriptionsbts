@@ -32,6 +32,10 @@
   {% if cyclades_accounts is defined %}{% include '_cyclades_settings.html' %}{% endif %}
   {% if akto_status is defined %}{% include '_akto_settings.html' %}{% endif %}
   {% if opco_statuses is defined %}{% include '_opco_settings.html' %}{% endif %}
+  {% if has_student_wallet_settings %}<details class="settings-card" id="apple-wallet" aria-labelledby="apple-wallet-title">
+    {{ card_summary('apple-wallet', 'person', 'Cartes Apple', 'Cartes étudiantes sur iPhone.') }}
+    <div class="settings-content"><a class="settings-button" href="{{ url_for('admin_student_wallet') }}">Gérer le certificat Apple</a></div>
+  </details>{% endif %}
 </div>
 <script src="{{ url_for('static', filename='js/admin-settings.js') }}?v=5" defer></script>
 {% endblock %}

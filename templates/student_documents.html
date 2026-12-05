@@ -26,12 +26,20 @@
       {% endif %}
     </section>
     <section class="sw-card sw-school-document" aria-labelledby="card-heading">
-      <div class="sw-school-document-top"><span class="sw-school-document-symbol">{{ icon('person') }}</span><span class="sw-badge {{ 'pending' if card_error else 'accepted' }}">{{ 'Indisponible' if card_error else 'Disponible · Image' }}</span></div>
+      <div class="sw-school-document-top"><span class="sw-school-document-symbol">{{ icon('person') }}</span><span class="sw-badge {{ 'pending' if card_error else 'accepted' }}">{{ 'Indisponible' if card_error else 'Disponible' }}</span></div>
       <h2 id="card-heading">Ma carte étudiante</h2>
       {% if card_error %}
       <p class="sw-school-document-notice">{{ card_error }}</p>
       {% else %}
       <p>Valable du {{ card_start }} au {{ card_end }}. Clique sur la carte pour l’agrandir.</p>
+      {% if wallet_available %}
+      <div class="sw-wallet-action">
+        <a href="{{ url_for('student_card_wallet') }}"><img src="{{ url_for('static', filename='ajouter-a-cartes-apple.svg') }}" width="143" height="44" alt="Ajouter à Cartes Apple"></a>
+        <small>Sur ton iPhone, ouvre cette page dans Safari puis touche « Ajouter ».</small>
+      </div>
+      {% elif wallet_error %}
+      <p class="sw-school-document-notice" role="status">{{ wallet_error }}</p>
+      {% endif %}
       <div class="sw-card-face-switch" role="group" aria-label="Face de la carte étudiante">
         {% for face, label in [('recto', 'Recto'), ('verso', 'Verso')] %}
         <button type="button" data-card-face-button="{{ face }}" aria-pressed="{{ 'true' if face == 'recto' else 'false' }}" aria-controls="student-card-{{ face }}">{{ label }}</button>

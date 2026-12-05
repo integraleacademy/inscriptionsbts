@@ -14,6 +14,7 @@ from candidate_access import get_authenticated_student
 from candidate_photos import load_candidate_portrait
 from certificates import certificate_pdf
 from student_cards import student_card_dates, student_card_pdf
+from student_wallet import current_signer, student_pass
 
 _IMAGE_RENDER_LOCK = Lock()  # PDFium must not run concurrently in Flask threads.
 
@@ -74,11 +75,15 @@ def register_student_documents(app, db_connect, upload_dir):
         writer.write(output)
         return output.getvalue()
 
-    def card_content(row):
+    def card_portrait(row):
         try:
             photo, _, _ = load_candidate_portrait(row, upload_dir(), db_connect)
         except NotFound:
             raise ValueError('Ta photo d’identité est manquante ou illisible. Contacte l’école pour compléter ton dossier.') from None
+        return photo
+
+    def card_content(row):
+        photo = card_portrait(row)
         try:
             return student_card_pdf(row, photo)
         except ValueError:
@@ -98,12 +103,20 @@ def register_student_documents(app, db_connect, upload_dir):
                 card_error = str(exc)
         return certificate_error, card_error
 
-    def documents_page(row, *, status=200):
+    def wallet_signer():
+        with closing(db_connect()) as conn:
+            try:
+                return current_signer(conn, app.secret_key)
+            except ValueError:
+                return None
+
+    def documents_page(row, *, status=200, wallet_error=None):
         certificate_error, card_error = availability(row)
         dates = student_card_dates(row)
         return render_template(
             'student_documents.html', title='Mes documents · Intégrale Academy', row=row,
             year=candidate_year(row), certificate_error=certificate_error, card_error=card_error,
+            wallet_available=not card_error and wallet_signer() is not None, wallet_error=wallet_error,
             card_start='/'.join(reversed(dates['start'].split('-'))),
             card_end='/'.join(reversed(dates['end'].split('-'))),
         ), status
@@ -118,6 +131,20 @@ def register_student_documents(app, db_connect, upload_dir):
     @student_required
     def student_documents(row):
         return documents_page(row)
+
+    @app.get('/espace/documents/carte-etudiante.pkpass')
+    @student_required
+    def student_card_wallet(row):
+        if enrollment_message(row):
+            return documents_page(row, status=403)
+        signer = wallet_signer()
+        if signer is None:
+            return documents_page(row, status=503, wallet_error='L’ajout à Cartes Apple est momentanément indisponible.')
+        try:
+            content = student_pass(row, card_portrait(row), signer)
+        except ValueError:
+            return documents_page(row, status=409)
+        return file_response(content, row, 'Carte_etudiante', 'pkpass', 'application/vnd.apple.pkpass')
 
     @app.get('/espace/documents/certificat-scolarite.pdf')
     @student_required
