@@ -22,7 +22,7 @@
         <a class="sw-link" href="{{ url_for('student_card_document') }}" target="_blank" rel="noopener">{{ icon('file') }} Ouvrir les deux faces en PDF</a>
       </div>
       {% if wallet_available %}
-      <p class="sw-card-instruction">Sur iPhone, le bouton ajoute le recto et le verso ensemble. Tu préfères voir les deux faces telles qu’elles sont imprimées dans Cartes ? <a class="sw-link" href="{{ url_for('student_card_wallet_bundle', style='modele') }}">Ajouter le modèle original</a>.</p>
+      <p class="sw-card-instruction">Le bouton ajoute les deux faces de ta carte du ministère. Dans Cartes, balaie pour passer du recto au verso.</p>
       {% elif wallet_error %}
       <p class="sw-school-document-notice" role="status">{{ wallet_error }}</p>
       {% endif %}

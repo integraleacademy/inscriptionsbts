@@ -65,7 +65,7 @@ def register_wallet_settings(app, db_connect, require_admin):
                 signer = None
         if not signer:
             abort(503, 'Cartes Apple est momentanément indisponible.')
-        bundle = student_pass(row, card, signer, face='both', facsimile=style == 'modele', document_path=SPECIMEN_PDF,
+        bundle = student_pass(row, card, signer, face='both', document_path=SPECIMEN_PDF,
                               presentation_path=SPECIMEN_PRESENTATION)
         return send_file(BytesIO(bundle), mimetype='application/vnd.apple.pkpasses', download_name='Specimen_recto_verso.pkpasses')
 

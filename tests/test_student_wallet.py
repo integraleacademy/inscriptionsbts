@@ -106,17 +106,21 @@ def test_demo_uses_watermarked_faces_and_production_issuer_without_a_dossier(cli
     token, csr = setup_csr(client)
     assert client.get(demo).status_code == 503
     assert upload(client, token, issue(csr, authority)).status_code == 303
-    assert BeautifulSoup(client.get(SETTINGS).data, 'html.parser').select_one(f'a[href="{demo}"]')
+    settings = BeautifulSoup(client.get(SETTINGS).data, 'html.parser')
+    assert [a['href'] for a in settings.select('a[href$=".pkpasses"]')] == [demo]
     download = client.get(demo)
     assert download.mimetype == 'application/vnd.apple.pkpasses'
     assert download.cache_control.private and download.cache_control.no_store
-    with ZipFile(BytesIO(download.data)) as bundle:
+    alias = client.get(SETTINGS + '/specimen-modele.pkpasses')
+    with ZipFile(BytesIO(download.data)) as bundle, ZipFile(BytesIO(alias.data)) as previous_link:
         assert len(bundle.namelist()) == 2
         for i, entry in enumerate(bundle.namelist()):
-            with ZipFile(BytesIO(bundle.read(entry))) as archive:
+            with ZipFile(BytesIO(bundle.read(entry))) as archive, ZipFile(BytesIO(previous_link.read(entry))) as old:
+                assert archive.read('manifest.json') == old.read('manifest.json')
                 data = json.loads(archive.read('pass.json'))
                 assert 'SPÉCIMEN' in data['description'] and ('Recto','Verso')[i] in data['description']
-                details = {f['key']: f['value'] for f in data['generic']['backFields']}
+                assert 'generic' not in data and 'strip.png' in archive.namelist()
+                details = {f['key']: f['value'] for f in data['storeCard']['backFields']}
                 assert details['document'].endswith(SETTINGS+'/specimen.pdf')
                 assert data['featuredActions'][0]['url'] == details['presentation']
                 assert details['presentation'].endswith('/specimen/presenter/'+('recto', 'verso')[i])
@@ -160,19 +164,11 @@ def test_wallet_bundle_has_two_individually_signed_faces_with_distinct_stable_id
                 assert payload['serialNumber'] == (reference if side == 'recto' else reference+'-verso')
                 assert payload['teamIdentifier'] == 'TEST123456' and payload['passTypeIdentifier'] == wallet.PASS_TYPE
                 assert payload['sharingProhibited'] and side.capitalize() in payload['description']
-                assert 'storeCard' not in payload
-                fields = payload['generic']
+                assert 'generic' not in payload
+                fields = payload['storeCard']
                 assert fields['headerFields'][0]['value'] == side.capitalize()
-                assert len(fields['secondaryFields']) == 1
-                face_fields = {f['key']: f['value'] for section in ('primaryFields', 'secondaryFields', 'auxiliaryFields')
-                               for f in fields[section]}
-                if side == 'recto':
-                    assert face_fields['visible-holder'] == 'Alice DUPONT' and face_fields['visible-formation'] == 'BTS MCO'
-                    assert [f['key'] for f in fields['auxiliaryFields']] == ['visible-birth','visible-start','visible-end']
-                else:
-                    assert face_fields['visible-school'] == 'CFA Intégrale Academy'
-                    assert fields['secondaryFields'][0]['label'] and face_fields['visible-address']
-                    assert face_fields['visible-director'] and face_fields['visible-phone']
+                label, value = ('Titulaire', 'Alice DUPONT') if side == 'recto' else ('Établissement', 'CFA Intégrale Academy')
+                assert fields['secondaryFields'] == [{'key': 'visible-card', 'label': label, 'value': value}]
                 assert fields['backFields'] == payload['posterGeneric']['backFields']
                 facts = {field['key']:field['value'] for field in fields['backFields']}
                 assert [facts[k] for k in ('surname','given','birth','course','phone')] == ['DUPONT','Alice','29/02/2008','BTS MCO','04 22 47 07 68']
@@ -198,12 +194,13 @@ def test_wallet_bundle_has_two_individually_signed_faces_with_distinct_stable_id
                     x = 9*scale + (340*scale-original.width)//2
                     y = 58*scale + (214*scale-original.height)//2
                     assert ImageChops.difference(original, artwork.crop((x,y,x+original.width,y+original.height))).getbbox() is None
-                    if side == 'recto':
-                        thumbnail = Image.open(BytesIO(archive.read('thumbnail' + suffix + '.png')))
-                        assert thumbnail.height == 90*scale and 60*scale <= thumbnail.width <= 70*scale
-                        assert thumbnail.getpixel((thumbnail.width//2,thumbnail.height//2))[2] > 170
-                    else:
-                        assert 'thumbnail' + suffix + '.png' not in manifest
+                    strip = Image.open(BytesIO(archive.read('strip' + suffix + '.png')))
+                    assert strip.size == (375 * scale, 144 * scale)
+                    original = ImageOps.contain(source, strip.size, Image.Resampling.LANCZOS)
+                    expected = Image.new('RGB', strip.size, 'white')
+                    expected.paste(original, ((strip.width - original.width) // 2, (strip.height - original.height) // 2))
+                    assert ImageChops.difference(strip, expected).getbbox() is None
+                    assert 'thumbnail' + suffix + '.png' not in manifest
                 hashes_before[side] = manifest['artwork@3x.png']
                 for filename in ('manifest.json','signature'):
                     (tmp_path / filename).write_bytes(archive.read(filename))
@@ -214,7 +211,7 @@ def test_wallet_bundle_has_two_individually_signed_faces_with_distinct_stable_id
     with ZipFile(BytesIO(documents.get(PASS).data)) as archive:
         changed = json.loads(archive.read('pass.json'))
         assert changed['serialNumber'] == reference
-        assert changed['generic']['secondaryFields'][0]['value'] == 'Alice DURAND'
+        assert changed['storeCard']['secondaryFields'][0]['value'] == 'Alice DURAND'
         assert hashes_before['recto'] != json.loads(archive.read('manifest.json'))['artwork@3x.png']
     assert documents.get(bundle_path+'?cid=bob').status_code == 400
     assert documents.get(PAGE+'/carte-etudiante/inconnue.pkpass').status_code == 404
@@ -226,28 +223,25 @@ def test_wallet_bundle_has_two_individually_signed_faces_with_distinct_stable_id
         assert documents.get('/consultation-etudiant/bob'+path).status_code == 403
 
 
-def test_classic_wallet_can_also_show_both_complete_originals(documents, authority):
+def test_previous_bundle_url_and_admin_preview_return_the_same_original_faces(documents, authority):
     token, csr = setup_csr(documents)
     assert upload(documents, token, issue(csr, authority)).status_code == 303
+    preview = documents.get('/consultation-etudiant/alice' + PASS + 'es')
     with documents.session_transaction() as state:
         state.pop('admin_ok')
     soup = BeautifulSoup(documents.get(PAGE).data, 'html.parser')
-    link = soup.find('a', string='Ajouter le modèle original')['href']
+    link = PAGE + '/carte-etudiante/modele.pkpasses'
+    assert [a['href'] for a in soup.select('a[href$=".pkpasses"]')] == [PASS + 'es']
     response = documents.get(link)
     assert response.status_code == 200 and response.mimetype == 'application/vnd.apple.pkpasses'
     private(response)
-    with ZipFile(BytesIO(response.data)) as bundle, ZipFile(BytesIO(documents.get(PASS+'es').data)) as readable:
-        for name, image_path in zip(('01-Recto.pkpass', '02-Verso.pkpass'), (RECTO, VERSO)):
-            with ZipFile(BytesIO(bundle.read(name))) as printed, ZipFile(BytesIO(readable.read(name))) as other:
-                printed_payload = json.loads(printed.read('pass.json'))
-                readable_payload = json.loads(other.read('pass.json'))
-                assert 'storeCard' in printed_payload and 'generic' not in printed_payload
-                assert printed_payload['serialNumber'] == readable_payload['serialNumber']
-                assert printed_payload['featuredActions'] == readable_payload['featuredActions']
-                original = Image.open(BytesIO(documents.get(image_path).data)).convert('RGB')
-                strip = Image.open(BytesIO(printed.read('strip@3x.png'))).convert('RGB')
-                expected = ImageOps.pad(original, strip.size, Image.Resampling.LANCZOS, color='white')
-                assert strip.size == (1125, 432) and ImageChops.difference(strip, expected).getbbox() is None
+    with ZipFile(BytesIO(documents.get(PASS + 'es').data)) as main:
+        for result in (response, preview):
+            with ZipFile(BytesIO(result.data)) as bundle:
+                assert bundle.namelist() == main.namelist()
+                for name in bundle.namelist():
+                    with ZipFile(BytesIO(bundle.read(name))) as face, ZipFile(BytesIO(main.read(name))) as original:
+                        assert face.read('manifest.json') == original.read('manifest.json')
     assert documents.get(PAGE+'/carte-etudiante/inconnu.pkpasses').status_code == 404
     assert documents.get(link+'?cid=bob').status_code == 400
     assert documents.application.test_client().get(link).location == '/espace/connexion'
@@ -289,17 +283,19 @@ def test_published_signed_faces_are_the_same_in_pdf_wallet_and_student_preview(d
     update(fichiers_photo='[]')  # The scanned original already contains the photo.
     with ZipFile(BytesIO(documents.get('/consultation-etudiant/alice'+PASS).data)) as archive:
         payload = json.loads(archive.read('pass.json'))
-        assert payload['generic']['headerFields'][0]['value'] == 'Recto'
+        assert payload['storeCard']['headerFields'][0]['value'] == 'Recto'
         assert payload['expirationDate'].startswith('2028-07-13T00:00')
         link = next(f['value'] for f in payload['posterGeneric']['backFields'] if f['key'] == 'document')
-        thumbnail = Image.open(BytesIO(archive.read('thumbnail@3x.png')))
-        assert thumbnail.size == (270, 180)  # Keep the entire deposited scan when its portrait position is unknown.
+        strip = Image.open(BytesIO(archive.read('strip.png')))
+        assert max(abs(value-target) for value, target in zip(strip.getpixel((187,72)), (255,165,0))) <= 3
         assert link.endswith(payload['serialNumber']+'.pdf') and 'consultation-etudiant' not in link and 'alice' not in link
         assert documents.get(urlsplit(link).path).data == first
         poster = Image.open(BytesIO(archive.read('artwork.png')))
         assert max(abs(value-target) for value, target in zip(poster.getpixel((179,150)), (255,165,0))) <= 3
     verso = '/consultation-etudiant/alice'+PAGE+'/carte-etudiante/verso.pkpass'
     with ZipFile(BytesIO(documents.get(verso).data)) as archive:
+        strip = Image.open(BytesIO(archive.read('strip.png')))
+        assert max(abs(value-target) for value, target in zip(strip.getpixel((187,72)), (128,0,128))) <= 3
         poster = Image.open(BytesIO(archive.read('artwork.png')))
         assert max(abs(value-target) for value, target in zip(poster.getpixel((179,150)), (128,0,128))) <= 3
     assert publish(revision=revision, verso=photo('green')).status_code == 303

@@ -168,14 +168,14 @@ def register_student_documents(app, db_connect, upload_dir):
             return present_card(card, face, url_for('student_card_document', reference=reference))
         return file_response(card.pdf, row, 'Carte_etudiant_des_metiers', 'pdf', 'application/pdf')
 
-    def wallet_response(row, face, *, facsimile=False):
+    def wallet_response(row, face):
         if enrollment_message(row):
             return documents_page(row, status=403)
         signer = wallet_signer()
         if signer is None:
             return documents_page(row, status=503, wallet_error='L’ajout à Cartes Apple est momentanément indisponible.')
         try:
-            content = student_pass(row, card_document(row), signer, face=face, facsimile=facsimile)
+            content = student_pass(row, card_document(row), signer, face=face)
         except ValueError:
             return documents_page(row, status=409)
         if face == 'both':
@@ -188,7 +188,7 @@ def register_student_documents(app, db_connect, upload_dir):
     def student_card_wallet_bundle(row, style=None):
         if style not in (None, 'modele'):
             abort(404)
-        return wallet_response(row, 'both', facsimile=style == 'modele')
+        return wallet_response(row, 'both')
 
     @app.get('/espace/documents/carte-etudiante/<face>.pkpass')
     @app.get('/espace/documents/carte-etudiante.pkpass')
