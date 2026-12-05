@@ -2,8 +2,10 @@
 from datetime import datetime, time, timedelta, timezone
 from functools import lru_cache
 from hashlib import sha1, sha256
+from html import escape
 from io import BytesIO
 import json
+import os
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 from zoneinfo import ZoneInfo
@@ -17,8 +19,7 @@ from cryptography.x509.oid import NameOID
 from PIL import Image, ImageOps
 
 from person_names import person_name
-from student_cards import student_card_details
-from training_programs import program_name
+from student_card_copies import WALLET_PDF_PATH, card_faces, card_reference
 
 PASS_TYPE = 'pass.com.integraleacademy.etudiant'
 ASSETS = Path(__file__).parent / 'assets/student_cards/wallet'
@@ -104,42 +105,69 @@ def current_signer(conn, secret):
 
 @lru_cache(maxsize=1)
 def _artwork():
-    return {path.name: path.read_bytes() for path in ASSETS.glob('*.png')}
+    files = {}
+    for path in ASSETS.glob('icon*.png'):
+        icon = path.read_bytes()
+        for role in ('icon', 'logo', 'primaryLogo'):
+            files[path.name.replace('icon', role, 1)] = icon
+    return files
 
 
-def student_pass(row, photo, signer):
-    birth, start, end = student_card_details(row, photo)
+def _card_artwork(card):
+    front, back = card_faces(card.pdf, (0, 1))
+    images = {}
+    for scale, suffix in ((1, ''), (2, '@2x'), (3, '@3x')):
+        # Older iPhones use the strip. The newer poster has room for both faces.
+        # Contain each full face within the visible area, clear of native headers.
+        for name, width, height, slots in (
+            ('strip', 375, 144, [(front, 0, 375, 144)]),
+            ('artwork', 358, 448, [(front, 64, 280, 176), (back, 250, 280, 176)]),
+        ):
+            sheet = Image.new('RGB', (width * scale, height * scale), '#f3f4f8')
+            for face, top, max_width, max_height in slots:
+                scaled = ImageOps.contain(face, (max_width * scale, max_height * scale), Image.Resampling.LANCZOS)
+                sheet.paste(scaled, ((sheet.width - scaled.width) // 2, top * scale + (max_height * scale - scaled.height) // 2))
+            output = BytesIO()
+            sheet.save(output, 'PNG')
+            images[f'{name}{suffix}.png'] = output.getvalue()
+    return images
+
+
+def student_pass(row, card, signer):
     identity = person_name(row['nom'], row['prenom'])
     key, cert, team = signer
-    expiry = datetime.combine(end + timedelta(days=1), time.min, ZoneInfo('Europe/Paris'))
-    fields = {
-        'headerFields': [{'key': 'type', 'label': 'CARTE', 'value': 'Étudiante'}],
-        'primaryFields': [{'key': 'name', 'label': 'TITULAIRE', 'value': identity}],
-        'secondaryFields': [{'key': 'course', 'label': 'FORMATION', 'value': program_name(row.get('bts'))}],
-        'auxiliaryFields': [{'key': 'start', 'label': 'VALABLE DU', 'value': start.strftime('%d/%m/%Y')},
-                            {'key': 'end', 'label': 'AU', 'value': end.strftime('%d/%m/%Y')}],
-        'backFields': [{'key': 'holder', 'label': 'Titulaire', 'value': identity},
-                       {'key': 'birth', 'label': 'Date de naissance', 'value': birth.strftime('%d/%m/%Y')},
-                       {'key': 'school', 'label': 'Établissement', 'value': 'CFA Intégrale Academy'},
-                       {'key': 'contact', 'label': 'Téléphone', 'value': '04 22 47 07 68'}],
-    }
+    expiry = datetime.combine(card.end + timedelta(days=1), time.min, ZoneInfo('Europe/Paris'))
+    status = 'Copie signée' if card.signed else 'À signer'
+    # Use the configured public origin even when the pass was generated in the admin preview.
+    # The reference selects a card within the authenticated student's own dossiers.
+    base = os.environ.get('BASE_URL') or 'https://inscriptionsbts.onrender.com'
+    reference = card_reference(row['id'])
+    document_url = base.rstrip('/') + WALLET_PDF_PATH.replace('<reference>', reference)
+    title = 'Carte d’étudiant des métiers'
+    holder = {'key': 'holder', 'label': 'Titulaire', 'value': identity}
+    period = f'Du {card.start:%d/%m/%Y} au {card.end:%d/%m/%Y}'
+    fields = dict(headerFields=[{'key': 'status', 'label': 'CARTE', 'value': status}], backFields=[
+        {'key': 'document', 'label': 'Carte en pleine taille · Recto et verso', 'value': document_url,
+         'attributedValue': f'<a href="{escape(document_url, quote=True)}">Ouvrir les deux faces de ma carte</a>'},
+        {'key': 'document-status', 'label': title,
+         'value': 'Copie de la carte signée déposée par le CFA.' if card.signed else
+                  'Exemplaire à signer par l’apprenti au recto et par la direction du CFA au verso.'},
+        holder, {'key': 'dates', 'label': 'Période inscrite', 'value': period},
+        {'key': 'school', 'label': 'Établissement', 'value': 'CFA Intégrale Academy'},
+        {'key': 'contact', 'label': 'Téléphone', 'value': '04 22 47 07 68'},
+    ])
     payload = {
         'formatVersion': 1, 'passTypeIdentifier': PASS_TYPE, 'teamIdentifier': team,
-        'serialNumber': sha256(('student-card:' + str(row['id'])).encode()).hexdigest(),
-        'organizationName': 'Intégrale Academy', 'description': 'Carte étudiante · Intégrale Academy',
-        'backgroundColor': 'rgb(35, 35, 35)', 'foregroundColor': 'rgb(255, 255, 255)',
-        'labelColor': 'rgb(247, 200, 101)', 'sharingProhibited': True,
-        'expirationDate': expiry.isoformat(), 'generic': fields,
+        'serialNumber': reference,
+        'organizationName': 'Intégrale Academy', 'description': f'{title} · {identity} · {status}',
+        'logoText': 'Intégrale Academy', 'backgroundColor': 'rgb(243, 244, 248)',
+        'foregroundColor': 'rgb(34, 39, 67)', 'labelColor': 'rgb(61, 68, 96)', 'sharingProhibited': True,
+        'expirationDate': expiry.isoformat(), 'posterGeneric': fields,
+        'storeCard': {**fields, 'secondaryFields': [
+            {**holder, 'key': 'name'}, {'key': 'end', 'label': 'Échéance', 'value': f'{card.end:%d/%m/%Y}'},
+        ]},
     }
-    files = {**_artwork(), 'pass.json': json.dumps(payload, ensure_ascii=False).encode()}
-    for scale, suffix in ((1, ''), (2, '@2x'), (3, '@3x')):
-        size = 90 * scale
-        image = ImageOps.contain(photo.convert('RGB'), (size, size), Image.Resampling.LANCZOS)
-        thumbnail = Image.new('RGBA', (size, size))
-        thumbnail.paste(image, ((size - image.width) // 2, (size - image.height) // 2))
-        output = BytesIO()
-        thumbnail.save(output, format='PNG')
-        files[f'thumbnail{suffix}.png'] = output.getvalue()
+    files = {**_artwork(), **_card_artwork(card), 'pass.json': json.dumps(payload, ensure_ascii=False).encode()}
     # PassKit requires SHA-1 for the file manifest. The detached CMS signature uses SHA-256.
     manifest = json.dumps({name: sha1(content).hexdigest() for name, content in files.items()}).encode()
     files['manifest.json'] = manifest

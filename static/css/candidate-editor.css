@@ -167,3 +167,9 @@ body.academy-ui.candidate-sheet-page .sheet-information-extras .sheet-key-dates 
 #email-history .sent-mail-content p, .sent-mail-text { margin: 12px 16px; }
 .sent-mail-text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 1rem; line-height: 1.65; }
 .sheet-header-actions [data-candidate-portal][hidden] { display: none; }
+.signed-card-copy { margin: 18px 0; border-top: 1px solid #dfe4eb; }
+.signed-card-copy details { margin: 12px 0; }
+.signed-card-copy summary { cursor: pointer; font-weight: 650; }
+.signed-card-copy .sheet-field { min-width: 0; }
+.signed-card-copy input[type=file] { max-width: 100%; }
+.signed-card-confirm { display: flex; align-items: flex-start; gap: 8px; margin: 14px 0; }

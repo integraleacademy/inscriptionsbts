@@ -10,13 +10,15 @@ from pypdf import PdfReader
 import pytest
 
 import candidate_access
+from student_card_copies import card_reference
 from test_admissions_2027 import application, client, seed
 
 PAGE = '/espace/documents'
 CERTIFICATE = PAGE + '/certificat-scolarite.pdf'
+CARD_PDF = PAGE + '/carte-etudiante.pdf'
 RECTO = PAGE + '/carte-etudiante/recto.png'
 VERSO = PAGE + '/carte-etudiante/verso.png'
-PATHS = (PAGE, CERTIFICATE, RECTO, VERSO, PAGE + '/carte-etudiante.pkpass')
+PATHS = (PAGE, CERTIFICATE, CARD_PDF, RECTO, VERSO, PAGE + '/carte-etudiante.pkpass')
 
 
 @pytest.fixture
@@ -62,6 +64,7 @@ def test_documents_are_easy_to_find_and_link_only_to_own_private_routes(document
     assert certificate_link['target'] == '_blank' and 'noopener' in certificate_link['rel']
     assert not soup.select_one(f'a[href="{CERTIFICATE}?download=1"]')
     assert [img['src'] for img in soup.select('[data-student-card-image]')] == [RECTO, VERSO]
+    assert soup.select_one(f'a[href="{CARD_PDF}"]') and 'À signer' in page.text
     assert 'Alice DUPONT' in page.text and 'MARTIN' not in page.text
     assert '/admin/' not in str(soup.select_one('.sw-school-documents'))
     assert not soup.select('iframe')
@@ -89,6 +92,13 @@ def test_certificate_opens_only_first_page_inline_even_for_older_download_links(
 
 
 def test_both_card_faces_are_real_images_and_downloadable(documents):
+    pdf = documents.get(CARD_PDF)
+    assert pdf.status_code == 200 and pdf.mimetype == 'application/pdf'
+    assert pdf.headers['Content-Disposition'].startswith('inline;')
+    private(pdf)
+    print_card = PdfReader(BytesIO(pdf.data))
+    assert len(print_card.pages) == 2 and 'DUPONT' in print_card.pages[0].extract_text()
+    assert 'Clément VAILLANT' in print_card.pages[1].extract_text()
     images = []
     for path, side in [(RECTO, 'recto'), (VERSO, 'verso')]:
         reply = documents.get(path)
@@ -145,7 +155,7 @@ def test_unconfirmed_or_cancelled_candidates_cannot_issue_school_documents(docum
     soup = BeautifulSoup(page.text, 'html.parser')
     assert not soup.select('[data-student-card-image]')
     assert not soup.select(f'a[href="{CERTIFICATE}?download=1"]')
-    for path in (CERTIFICATE, RECTO, VERSO):
+    for path in (CERTIFICATE, CARD_PDF, RECTO, VERSO):
         reply = documents.get(path)
         assert reply.status_code == 403
         private(reply)
@@ -193,3 +203,38 @@ def test_card_rejects_unknown_face_and_deleted_membership(documents):
     with application.db() as conn:
         conn.execute("DELETE FROM student_account_members WHERE candidate_id='alice'")
     assert documents.get(RECTO).headers['Location'] == '/espace/connexion'
+
+
+def test_full_size_card_returns_after_student_login_and_initial_password_change(documents, monkeypatch):
+    from werkzeug.security import generate_password_hash
+    monkeypatch.setattr(application.app, 'secret_key', 'student-documents-login-test')
+    documents = application.app.test_client()
+    password = 'Temporary student password'
+    with application.db() as conn:
+        conn.execute('UPDATE student_accounts SET password_hash=?,must_change=1 WHERE id=?', (generate_password_hash(password),'alice'))
+
+    def csrf(path):
+        return BeautifulSoup(documents.get(path).data, 'html.parser').select_one('[name=csrf_token]')['value']
+
+    link = f"{PAGE}/carte-etudiante/{card_reference('alice')}.pdf"
+    assert documents.get(link).location == '/espace/connexion'
+    login = documents.post('/espace/connexion', data=dict(nom='DUPONT', password=password, csrf_token=csrf('/espace/connexion')))
+    assert login.location == '/espace/mot-de-passe'
+    changed = documents.post(login.location, data=dict(current_password=password, new_password='New student password',
+                             confirm_password='New student password', csrf_token=csrf(login.location)))
+    assert changed.location == link and documents.get(changed.location).mimetype == 'application/pdf'
+
+
+def test_wallet_link_always_opens_the_matching_authorized_dossier(documents, monkeypatch):
+    link = f"{PAGE}/carte-etudiante/{card_reference('bob')}.pdf"
+    assert documents.get(link).status_code == 404
+    with application.db() as conn:
+        conn.execute("UPDATE student_account_members SET account_id='alice' WHERE candidate_id='bob'")
+    card = documents.get(link)
+    assert 'MARTIN' in PdfReader(BytesIO(card.data)).pages[0].extract_text()
+    private(card)
+    assert 'DUPONT' in PdfReader(BytesIO(documents.get(CARD_PDF).data)).pages[0].extract_text()
+    monkeypatch.setattr(application.app, 'secret_key', 'student-documents-preview-test')
+    with documents.session_transaction() as state:
+        state['admin_ok'] = True
+    assert documents.get('/consultation-etudiant/alice'+link).status_code == 404

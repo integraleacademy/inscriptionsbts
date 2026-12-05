@@ -1,5 +1,5 @@
 <section class="sheet-card student-card-section" aria-labelledby="student-card-title">
-  <div class="sheet-section-heading"><div><h2 id="student-card-title">Carte étudiante</h2><p>Votre modèle recto verso, rempli avec l’identité et la photo cadrée de l’étudiant.</p></div></div>
+  <div class="sheet-section-heading"><div><h2 id="student-card-title">Carte d’étudiant des métiers</h2><p>Imprimez la carte. Faites signer l’apprenti au recto et la direction du CFA au verso.</p></div></div>
   <form action="{{ url_for('admin_candidate_student_card', cid=row.id) }}" method="get" target="_blank" rel="noopener" class="student-card-form">
     <div class="student-card-fields">
       <label class="sheet-field"><span>Valable du</span><input type="date" name="debut" value="{{ student_card_dates.start }}" required></label>
@@ -10,5 +10,37 @@
     {% if not row.date_naissance %}<p class="student-card-missing" role="status">Complétez la date de naissance dans l’onglet Informations.</p>{% endif %}
     <div class="certificate-actions"><button type="submit" class="btn" name="download" value="0">Prévisualiser la carte</button><button type="submit" class="btn primary" name="download" value="1">Générer le PDF à imprimer</button></div>
   </form>
+  <div class="signed-card-copy">
+    {% if signed_copy %}
+    <p><strong>Copie signée déposée</strong> · <a class="sw-link" href="{{ url_for('admin_signed_student_card', cid=row.id) }}" target="_blank" rel="noopener">Voir le recto et le verso</a></p>
+    {% endif %}
+    <details>
+      <summary>{{ 'Remplacer la copie signée' if signed_copy else 'Déposer la carte signée' }}</summary>
+      <p class="student-card-help">Cadrez chaque face jusqu’aux bords de la carte, en paysage. Ces deux images seront visibles dans l’espace de l’étudiant et dans Cartes Apple.</p>
+      <form method="post" enctype="multipart/form-data" action="{{ url_for('admin_signed_student_card', cid=row.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ candidate_message_csrf() }}">
+        <input type="hidden" name="revision" value="{{ signed_copy.revision if signed_copy else '' }}">
+        <div class="student-card-fields">
+          <label class="sheet-field"><span>Recto signé par l’apprenti</span><input type="file" name="recto" accept="image/jpeg,image/png" required></label>
+          <label class="sheet-field"><span>Verso signé par la direction</span><input type="file" name="verso" accept="image/jpeg,image/png" required></label>
+          <label class="sheet-field"><span>Date inscrite au recto · Du</span><input type="date" name="debut" value="{{ signed_copy.start if signed_copy else student_card_dates.start }}" required></label>
+          <label class="sheet-field"><span>Au</span><input type="date" name="fin" value="{{ signed_copy.end if signed_copy else student_card_dates.end }}" required></label>
+        </div>
+        <label class="signed-card-confirm"><input type="checkbox" name="confirmed" value="1" required> J’ai vérifié l’identité de l’apprenti, les dates et les deux signatures.</label>
+        <button type="submit" class="btn primary" name="action" value="publish">Publier la copie signée</button>
+      </form>
+    </details>
+    {% if signed_copy %}
+    <details>
+      <summary>Retirer la copie signée</summary>
+      <form method="post" action="{{ url_for('admin_signed_student_card', cid=row.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ candidate_message_csrf() }}">
+        <input type="hidden" name="revision" value="{{ signed_copy.revision }}">
+        <p class="student-card-help">L’espace étudiant affichera de nouveau le modèle à signer. Une copie déjà enregistrée sur un iPhone y restera.</p>
+        <button type="submit" class="btn" name="action" value="remove">Confirmer le retrait</button>
+      </form>
+    </details>
+    {% endif %}
+  </div>
   {% if has_student_wallet_settings %}<a class="sw-link" href="{{ url_for('admin_student_wallet') }}">Configurer les cartes étudiantes sur iPhone</a>{% endif %}
 </section>

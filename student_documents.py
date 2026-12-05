@@ -1,10 +1,11 @@
 """School documents for the authenticated student's own dossier only."""
 from contextlib import closing
+from datetime import date
 from functools import wraps
 from io import BytesIO
-from threading import Lock
+import re
 
-from flask import abort, redirect, render_template, request, send_file
+from flask import abort, g, redirect, render_template, request, send_file, session
 from werkzeug.exceptions import NotFound
 from werkzeug.utils import secure_filename
 
@@ -13,11 +14,9 @@ from admission_journey import confirmed_enrollment
 from candidate_access import get_authenticated_student
 from candidate_photos import load_candidate_portrait
 from certificates import certificate_pdf
+from student_card_copies import CARD_PDF_PATH, WALLET_PDF_PATH, StudentCard, card_faces, card_reference, signed_card
 from student_cards import student_card_dates, student_card_pdf
 from student_wallet import current_signer, student_pass
-
-_IMAGE_RENDER_LOCK = Lock()  # PDFium must not run concurrently in Flask threads.
-
 
 def enrollment_message(row):
     status = (row.get('statut') or '').lower()
@@ -45,19 +44,31 @@ def register_student_documents(app, db_connect, upload_dir):
     def student_required(fn):
         @wraps(fn)
         def wrapped(*args, **kwargs):
+            reference = kwargs.get('reference')
+            if reference and not re.fullmatch('[a-f0-9]{64}', reference):
+                abort(404)
             identity = get_authenticated_student(app, db_connect, allow_initial=True)
+            if request.endpoint == 'student_card_document' and (not identity or identity['must_change']):
+                session['_return_to_student_card'] = reference or True
             if not identity:
                 return redirect('/espace/connexion')
             if identity['must_change']:
                 return redirect('/espace/mot-de-passe')
-            # No dossier identifier, bearer link or editable student data is
-            # accepted from the URL. Recheck membership on every file request.
             if set(request.args) - {'download'} or (
                 'download' in request.args and request.args.getlist('download') != ['1']
             ):
                 abort(400)
             with closing(db_connect()) as conn:
-                row = conn.execute('SELECT * FROM candidats WHERE id=?', (identity['candidate_id'],)).fetchone()
+                cid = identity['candidate_id']
+                if reference and card_reference(cid) != reference:
+                    if getattr(g, 'student_preview', None):
+                        abort(404)
+                    # A student can have several enrollments. Open the pass holder's
+                    # dossier only if it belongs to this same authenticated account.
+                    members = conn.execute('SELECT candidate_id FROM student_account_members WHERE account_id=?',
+                                           (identity['account_id'],))
+                    cid = next((m[0] for m in members if card_reference(m[0]) == reference), None)
+                row = conn.execute('SELECT * FROM candidats WHERE id=?', (cid,)).fetchone()
             if not row:
                 abort(404)
             return fn(dict(row), *args, **kwargs)
@@ -82,26 +93,33 @@ def register_student_documents(app, db_connect, upload_dir):
             raise ValueError('Ta photo d’identité est manquante ou illisible. Contacte l’école pour compléter ton dossier.') from None
         return photo
 
-    def card_content(row):
+    def card_document(row):
+        with closing(db_connect()) as conn:
+            copy = signed_card(conn, row['id'])
+        if copy:
+            return copy
         photo = card_portrait(row)
         try:
-            return student_card_pdf(row, photo)
+            dates = student_card_dates(row)
+            pdf = student_card_pdf(row, photo, start=dates['start'], end=dates['end'])
+            return StudentCard(pdf, date.fromisoformat(dates['start']), date.fromisoformat(dates['end']), False)
         except ValueError:
             raise ValueError('L’équipe doit compléter tes informations avant de rendre ta carte disponible. Contacte l’école.') from None
 
     def availability(row):
         message = enrollment_message(row)
         certificate_error = card_error = message
+        card = None
         if not message:
             try:
                 certificate_content(row)
             except ValueError:
                 certificate_error = 'L’équipe doit compléter tes informations avant de rendre ton certificat disponible. Contacte l’école.'
             try:
-                card_content(row)
+                card = card_document(row)
             except ValueError as exc:
                 card_error = str(exc)
-        return certificate_error, card_error
+        return certificate_error, card_error, card
 
     def wallet_signer():
         with closing(db_connect()) as conn:
@@ -111,14 +129,12 @@ def register_student_documents(app, db_connect, upload_dir):
                 return None
 
     def documents_page(row, *, status=200, wallet_error=None):
-        certificate_error, card_error = availability(row)
-        dates = student_card_dates(row)
+        certificate_error, card_error, card = availability(row)
         return render_template(
             'student_documents.html', title='Mes documents · Intégrale Academy', row=row,
             year=candidate_year(row), certificate_error=certificate_error, card_error=card_error,
             wallet_available=not card_error and wallet_signer() is not None, wallet_error=wallet_error,
-            card_start='/'.join(reversed(dates['start'].split('-'))),
-            card_end='/'.join(reversed(dates['end'].split('-'))),
+            card=card,
         ), status
 
     def file_response(content, row, title, extension, mimetype):
@@ -132,6 +148,18 @@ def register_student_documents(app, db_connect, upload_dir):
     def student_documents(row):
         return documents_page(row)
 
+    @app.get(WALLET_PDF_PATH)
+    @app.get(CARD_PDF_PATH)
+    @student_required
+    def student_card_document(row, reference=None):
+        if enrollment_message(row):
+            return documents_page(row, status=403)
+        try:
+            card = card_document(row)
+        except ValueError:
+            return documents_page(row, status=409)
+        return file_response(card.pdf, row, 'Carte_etudiant_des_metiers', 'pdf', 'application/pdf')
+
     @app.get('/espace/documents/carte-etudiante.pkpass')
     @student_required
     def student_card_wallet(row):
@@ -141,7 +169,7 @@ def register_student_documents(app, db_connect, upload_dir):
         if signer is None:
             return documents_page(row, status=503, wallet_error='L’ajout à Cartes Apple est momentanément indisponible.')
         try:
-            content = student_pass(row, card_portrait(row), signer)
+            content = student_pass(row, card_document(row), signer)
         except ValueError:
             return documents_page(row, status=409)
         return file_response(content, row, 'Carte_etudiante', 'pkpass', 'application/vnd.apple.pkpass')
@@ -165,14 +193,10 @@ def register_student_documents(app, db_connect, upload_dir):
         if enrollment_message(row):
             return documents_page(row, status=403)
         try:
-            content = card_content(row)
+            card = card_document(row)
         except ValueError:
             return documents_page(row, status=409)
-        # Rasterize the existing print model, retaining the exact artwork,
-        # identity, saved portrait crop, address and cohort-based validity.
-        import pdfplumber
         output = BytesIO()
-        with _IMAGE_RENDER_LOCK, pdfplumber.open(BytesIO(content)) as pdf:
-            preview = pdf.pages[0 if face == 'recto' else 1].to_image(resolution=300, antialias=True)
-            preview.save(output, format='PNG', quantize=False)
+        image, = card_faces(card.pdf, (0 if face == 'recto' else 1,))
+        image.save(output, format='PNG')
         return file_response(output.getvalue(), row, f'Carte_etudiante_{face}', 'png', 'image/png')

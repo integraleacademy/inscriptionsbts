@@ -31,6 +31,7 @@ from candidate_cnaps import collection_sent_dates, register_candidate_cnaps
 from candidate_documents import DOC_FIELDS, document_name, load_verif_docs, register_candidate_documents, document_preview_response
 from london_mobility import has_mobility_archive, london_context, register_london_mobility
 from student_cards import register_student_cards, student_card_dates
+from student_card_copies import register_signed_cards, signed_card_schema
 from student_documents import register_student_documents
 from student_wallet import wallet_schema
 from student_wallet_admin import register_wallet_settings
@@ -116,6 +117,7 @@ def run_startup_integrity_checks():
         "static/css/candidate-create.css",
         "static/js/candidate-create.js",
         "student_cards.py",
+        "student_card_copies.py",
         "assets/student_cards/carte_etudiante_original.pdf",
         "assets/student_cards/integrale_academy_official.png",
         "templates/_candidate_student_card.html",
@@ -744,6 +746,7 @@ CREATE TABLE IF NOT EXISTS candidats (
     ensure_cyclades_schema(conn)
     ensure_formation_schema(conn)
     wallet_schema(conn)
+    signed_card_schema(conn)
     conn.commit()
     conn.close()
 
@@ -1133,6 +1136,7 @@ register_candidate_photos(app, db, lambda: UPLOAD_DIR, require_admin, log_event)
 register_candidate_creation(app, db, require_admin, normalize_candidate_names, log_event)
 register_candidate_import(app, db, require_admin, normalize_candidate_names)
 register_student_cards(app, db, lambda: UPLOAD_DIR, require_admin)
+register_signed_cards(app, db, require_admin)
 register_student_documents(app, db, lambda: UPLOAD_DIR)
 register_wallet_settings(app, db, require_admin)
 candidate_workflow_response = register_candidate_workflows(
@@ -1679,6 +1683,9 @@ def admin_candidate_sheet(cid):
         row = get_candidat(conn, cid)
         if row:
             school_context = sheet_context(conn, cid)
+            school_context['signed_copy'] = conn.execute(
+                'SELECT start,end,revision FROM student_card_copies WHERE candidate_id=?', (cid,)
+            ).fetchone()
             intake = conn.execute('SELECT details,legacy_ref FROM formation_submissions WHERE candidate_id=?',(cid,)).fetchone()
             school_context.update(project_context(row, json.loads(intake['details']) if intake else {}))
             school_context['intake_reference'] = intake['legacy_ref'] if intake else ''

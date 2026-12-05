@@ -99,7 +99,7 @@ def student_card_details(row, photo, *, start=None, end=None):
     if not row.get('nom') or not row.get('prenom'):
         raise ValueError('Renseignez le nom et le prénom dans l’onglet Informations.')
     birth = _date(row.get('date_naissance'), 'date de naissance')
-    defaults = student_card_dates(row)
+    defaults = student_card_dates(row) if start is None or end is None else {}
     first = _date(start if start is not None else defaults['start'], 'date de début')
     last = _date(end if end is not None else defaults['end'], 'date de fin')
     if first >= last:
