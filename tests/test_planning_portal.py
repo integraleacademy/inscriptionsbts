@@ -175,13 +175,19 @@ def test_course_finishing_at_midnight_is_live_until_next_paris_day(portal_db):
             assert planning_portal.get_portal_today(conn,'trainer','t1')['courses']==[]
 
 
-def test_apple_campus_private_week_and_public_entry(portal_app, portal_db):
+def test_apple_campus_private_week_and_public_entry(portal_app, portal_db, monkeypatch):
     from apple_campus import register_apple_campus
 
     register_apple_campus(portal_app, portal_db)
     public = portal_app.test_client()
     for path in ('/application', '/application/confidentialite'):
         assert public.get(path).status_code == 200
+    assert b'testflight.apple.com' not in public.get('/application').data
+    monkeypatch.setenv('CAMPUS_TESTFLIGHT_CODE', 'Demo1234')
+    assert b'https://testflight.apple.com/join/Demo1234' in public.get('/application').data
+    monkeypatch.setenv('CAMPUS_APP_STORE_ID', '1234567890')
+    page = public.get('/application').data
+    assert b'apps.apple.com/fr/app/id1234567890' in page and b'testflight.apple.com' not in page
     path = '/application/ios/student/semaine?date=2026-10-26'
     assert public.get(path).status_code == 401
     first = login(portal_app)

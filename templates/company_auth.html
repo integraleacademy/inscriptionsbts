@@ -31,6 +31,7 @@
     <form method="post" class="trainer-auth-form"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><label>Nouveau mot de passe<input name="new_password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></label><label>Confirmez le mot de passe<input name="confirm_password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></label><button class="trainer-button primary">Enregistrer mon mot de passe</button></form>{% endif %}
   {% endif %}
   {% if mode != 'login' %}<a class="trainer-back" href="{{ url_for('company_login') }}">Revenir à la connexion</a>{% endif %}
+  {% if mode == 'login' %}<a class="trainer-back" href="/application">Accès sur iPhone et iPad</a>{% endif %}
   <a class="trainer-back" href="/">Revenir à l’accueil</a>
   </div>
 </section>

@@ -1,6 +1,8 @@
 """Public iOS entry point and the signed-in mobile timetable."""
 from contextlib import closing
 import hmac
+import os
+import re
 
 from flask import abort, g, jsonify, make_response, render_template, request, session
 
@@ -11,9 +13,16 @@ from trainer_access import get_authenticated_trainer
 
 def register_apple_campus(app, db_connect):
     @app.get('/application')
-    @app.get('/application/confidentialite')
     def apple_campus_info():
-        return render_template('apple_campus.html', privacy=request.path.endswith('/confidentialite'))
+        store_id = os.getenv('CAMPUS_APP_STORE_ID', '')
+        testflight = os.getenv('CAMPUS_TESTFLIGHT_CODE', '')
+        return render_template('apple_campus.html', privacy=False,
+                               store_id=store_id if re.fullmatch(r'[0-9]{6,14}', store_id) else None,
+                               testflight=testflight if re.fullmatch(r'[A-Za-z0-9]{8}', testflight) else None)
+
+    @app.get('/application/confidentialite')
+    def apple_campus_privacy():
+        return render_template('apple_campus.html', privacy=True)
 
     @app.get('/application/ios/<role>/semaine')
     def apple_campus_week(role):

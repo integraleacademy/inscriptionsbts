@@ -11,6 +11,8 @@ Le projet partagé se trouve dans `ios/IntegraleAcademy.xcodeproj`. Le schéma e
 
 L’automatisation du dépôt compile aussi le simulateur et une archive destinée aux appareils. L’archive téléchargeable dans GitHub Actions doit être signée par l’équipe Apple lors de la distribution. Les certificats et clés de signature restent en dehors du dépôt.
 
+Quand le lien externe TestFlight fonctionne, renseigner son code dans la variable Render `CAMPUS_TESTFLIGHT_CODE`. Une fois l’app effectivement publiée, renseigner son identifiant numérique dans `CAMPUS_APP_STORE_ID`. Le portail donne alors priorité au lien de l’App Store sur les trois pages de connexion, via `/application`.
+
 ## Fiche française
 
 **Nom**

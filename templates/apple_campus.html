@@ -5,6 +5,7 @@
   <meta name="theme-color" content="#20231f"><meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Intégrale Academy">
   <link rel="apple-touch-icon" href="{{ url_for('static', filename='campus-apple.png') }}">
+  {% if store_id %}<meta name="apple-itunes-app" content="app-id={{ store_id }}">{% endif %}
   <title>{{ 'Confidentialité' if privacy else 'Mon espace' }} · Intégrale Academy</title>
   <style>
     *{box-sizing:border-box}body{margin:0;background:#f7f6f1;color:#24271f;font:17px/1.5 system-ui,sans-serif}
@@ -30,6 +31,8 @@
 {% else %}
 <h1>Mon espace</h1><p>Choisissez votre profil pour rejoindre votre espace Intégrale Academy.</p>
 <nav aria-label="Espaces de connexion"><a href="/espace/connexion">Étudiant</a><a href="/formateur/connexion">Formateur</a><a href="/entreprise/connexion">Entreprise</a></nav>
+{% if store_id %}<p><a href="https://apps.apple.com/fr/app/id{{ store_id }}">Télécharger Intégrale Academy sur l’App Store</a></p>
+{% elif testflight %}<p><a href="https://testflight.apple.com/join/{{ testflight }}">Installer la version de test avec TestFlight</a></p>{% endif %}
 <details><summary>Ajouter cet accès sur mon iPhone ou iPad</summary><p>Dans Safari, ouvrez le menu de partage, puis choisissez « Sur l’écran d’accueil » et « Ajouter ».</p></details>
 <footer><strong>Besoin d’aide pour vous connecter ?</strong><p><a href="mailto:ecole@integraleacademy.com">ecole@integraleacademy.com</a><br><a href="tel:+33422470768">04 22 47 07 68</a></p><a href="/application/confidentialite">Confidentialité de l’application</a></footer>
 {% endif %}
