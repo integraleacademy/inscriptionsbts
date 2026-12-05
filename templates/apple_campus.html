@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#20231f"><meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Intégrale Academy">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='campus-apple.png') }}">
+  <title>{{ 'Confidentialité' if privacy else 'Mon espace' }} · Intégrale Academy</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;background:#f7f6f1;color:#24271f;font:17px/1.5 system-ui,sans-serif}
+    main{max-width:620px;margin:0 auto;padding:clamp(28px,6vw,72px) 22px 40px}
+    header{display:flex;align-items:center;gap:14px;font-weight:650}header img{border-radius:14px}
+    h1{font-size:clamp(2rem,6vw,3rem);line-height:1.1;margin:38px 0 12px;letter-spacing:-.04em}
+    p{margin:0 0 18px}nav{display:grid;gap:12px;margin:26px 0 32px}
+    nav a{display:flex;align-items:center;justify-content:space-between;padding:18px 22px;border:1px solid #d6dacd;border-radius:14px;background:white;text-decoration:none;color:#194536;font-weight:650}
+    nav a::after{content:"›";font-size:1.4rem}a{color:#165c43;text-underline-offset:3px}a:focus-visible{outline:3px solid #87691b;outline-offset:3px}
+    h2{font-size:1.15rem;margin:27px 0 7px}footer{margin-top:30px;border-top:1px solid #d6dacd;padding-top:20px;font-size:.92em}details{margin:18px 0}summary{cursor:pointer;font-weight:600}
+  </style>
+</head>
+<body><main>
+<header><img src="{{ url_for('static', filename='campus-apple.png') }}" width="52" height="52" alt="">Intégrale Academy</header>
+{% if privacy %}
+<h1>Confidentialité de l’application</h1>
+<p>Intégrale Sécurité Formations, 54 chemin du Carreou, 83480 Puget-sur-Argens, gère les espaces de l’école. L’application utilise les identifiants et les autorisations de votre compte.</p>
+<h2>Compte et formation</h2><p>L’école traite les identifiants de connexion et les données de scolarité pour afficher le planning, les cours, les documents et les informations auxquels votre profil donne accès. Un formateur consulte les promotions qui lui sont affectées. Une entreprise retrouve les apprentis qui lui sont rattachés.</p>
+<h2>Appareil photo et carte étudiante</h2><p>Si vous choisissez de scanner un justificatif, vous pouvez le vérifier et l’enlever avant d’envoyer le formulaire à l’école. La carte et sa photo proviennent du dossier étudiant. Vous pouvez choisir d’en ajouter les deux faces à Cartes Apple.</p>
+<h2>Alertes de planning</h2><p>Si vous activez les alertes, l’app compare sur votre appareil une empreinte de votre planning lors des actualisations autorisées par iOS. Vous pouvez désactiver les alertes dans l’app ou dans Réglages.</p>
+<h2>Vos droits</h2><p>Pour demander l’accès à vos données, leur rectification ou leur effacement, écrivez à <a href="mailto:ecole@integraleacademy.com">ecole@integraleacademy.com</a>. Vous pouvez aussi saisir la CNIL.</p>
+<a href="/application">Revenir aux espaces</a>
+{% else %}
+<h1>Mon espace</h1><p>Choisissez votre profil pour rejoindre votre espace Intégrale Academy.</p>
+<nav aria-label="Espaces de connexion"><a href="/espace/connexion">Étudiant</a><a href="/formateur/connexion">Formateur</a><a href="/entreprise/connexion">Entreprise</a></nav>
+<details><summary>Ajouter cet accès sur mon iPhone ou iPad</summary><p>Dans Safari, ouvrez le menu de partage, puis choisissez « Sur l’écran d’accueil » et « Ajouter ».</p></details>
+<footer><strong>Besoin d’aide pour vous connecter ?</strong><p><a href="mailto:ecole@integraleacademy.com">ecole@integraleacademy.com</a><br><a href="tel:+33422470768">04 22 47 07 68</a></p><a href="/application/confidentialite">Confidentialité de l’application</a></footer>
+{% endif %}
+</main></body></html>

@@ -173,3 +173,29 @@ def test_course_finishing_at_midnight_is_live_until_next_paris_day(portal_db):
             assert lesson['end']=='24:00' and lesson['live_state']=='ongoing'
         with patch.object(planning_portal,'_now_paris',return_value=datetime(2026,10,27,0,0,tzinfo=planning_portal.PARIS)):
             assert planning_portal.get_portal_today(conn,'trainer','t1')['courses']==[]
+
+
+def test_apple_campus_private_week_and_public_entry(portal_app, portal_db):
+    from apple_campus import register_apple_campus
+
+    register_apple_campus(portal_app, portal_db)
+    public = portal_app.test_client()
+    for path in ('/application', '/application/confidentialite'):
+        assert public.get(path).status_code == 200
+    path = '/application/ios/student/semaine?date=2026-10-26'
+    assert public.get(path).status_code == 401
+    first = login(portal_app)
+    week = first.get(path)
+    assert week.status_code == 200 and 'no-store' in week.headers['Cache-Control']
+    assert week.json['days'][0]['courses'][0]['subject'] == 'Matière s1'
+    assert len(week.json['days']) == 7 and 'student1' not in week.get_data(as_text=True)
+    other = login(portal_app, person='student2').get(path)
+    assert week.json['owner'] != other.json['owner']
+    assert other.json['days'][0]['courses'][0]['subject'] == 'Matière s2'
+    assert first.get('/application/ios/trainer/semaine').status_code == 401
+    assert first.get(path + '&candidate_id=student2').status_code == 400
+    assert first.get('/application/ios/student/semaine?date=2026-02-31').status_code == 400
+    assert first.get('/application/ios/company/semaine').status_code == 404
+    trainer = login(portal_app, role='trainer', person='t1')
+    classes = trainer.get(path.replace('/student/', '/trainer/')).json['days'][0]['courses']
+    assert {lesson['id'] for lesson in classes} == {'common'}
