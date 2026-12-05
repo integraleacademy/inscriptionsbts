@@ -162,7 +162,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
   {% elif is_promotions_admin %}
     <script src="{{ url_for('static', filename='js/promotions.js') }}?v=3" defer></script>
   {% elif is_trainer_space or is_trainer_admin %}
-    <script src="{{ url_for('static', filename='js/trainer-space.js') }}?v=6" defer></script>
+    <script src="{{ url_for('static', filename='js/trainer-space.js') }}?v=7" defer></script>
   {% elif request.endpoint in ['admin', 'admin_candidate_sheet'] %}
     <script src="{{ url_for('static', filename='js/bts-management.js') }}?v=13" defer></script>
   {% elif request.endpoint == 'admin_candidate_create' %}
@@ -185,7 +185,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
   {% if request.endpoint == 'admin_candidate_sheet' %}<script src="{{ url_for('static', filename='js/candidate-promotion.js') }}?v=1" defer></script>{% endif %}
   {% if request.endpoint in ('trainer_availability', 'admin_trainer_detail') %}<script src="{{ url_for('static', filename='js/trainer-calendar-courses.js') }}?v=1" defer></script>{% endif %}
   {% if request.endpoint == 'trainer_availability' %}<script src="{{ url_for('static', filename='js/trainer-availability.js') }}?v=6" defer></script>{% endif %}
-  {% if request.endpoint == 'admin_trainer_detail' %}<script src="{{ url_for('static', filename='js/trainer-workload.js') }}?v=3" defer></script>{% endif %}
+  {% if request.endpoint == 'admin_trainer_detail' %}<script src="{{ url_for('static', filename='js/trainer-workload.js') }}?v=4" defer></script>{% endif %}
   {% if planning_sync_config %}<script src="{{ url_for('static', filename='js/planning-sync.js') }}?v=1" defer></script>{% endif %}
   {% if request.endpoint == 'admin_trainer_detail' %}<script src="{{ url_for('static', filename='js/trainer-admin-planning.js') }}?v=4" defer></script><script src="{{ url_for('static', filename='js/trainer-timetable.js') }}?v=1" defer></script>{% endif %}
 {% if is_admin %}<script src="{{ url_for('static', filename='js/global-search.js') }}?v=2" defer></script>{% endif %}

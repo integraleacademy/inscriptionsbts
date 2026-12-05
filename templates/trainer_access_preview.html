@@ -1,0 +1,30 @@
+{% extends 'base.html' %}
+{% block body_class %}enrollments-page{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/enrollments.css') }}?v=7">{% endblock %}
+{% block content %}
+<div class="campus-page enrollment-access">
+  <a class="access-return" href="{{ account_url }}">← Retour à la fiche formateur</a>
+  <header class="campus-heading"><div>
+    <h1>Aperçu de l’e-mail<span>.</span></h1>
+    <p>{{ unavailable or 'Le lien personnel du formateur sera créé à la confirmation de l’envoi.' }}</p>
+  </div></header>
+  <div class="access-review">
+    <section class="access-recipients" aria-labelledby="access-recipient">
+      <h2 id="access-recipient">Destinataire</h2>
+      <p><strong>{{ name }}</strong></p>
+      <dl><dt>Adresse e-mail</dt><dd>{{ email or 'À renseigner' }}</dd><dt>Objet</dt><dd>{{ subject }}</dd></dl>
+    </section>
+    <iframe title="Contenu de l’e-mail qui sera envoyé au formateur" sandbox="" referrerpolicy="no-referrer" srcdoc="{{ email_html }}"></iframe>
+  </div>
+  {% if preview_token %}
+  <form class="access-confirm" method="post" action="{{ send_url }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="preview_token" value="{{ preview_token }}">
+    <a class="btn" href="{{ account_url }}">Annuler</a>
+    <button class="btn primary" type="submit">Confirmer l’envoi</button>
+  </form>
+  {% else %}
+  <div class="access-confirm"><a class="btn primary" href="{{ account_url }}">Revenir à la fiche formateur</a></div>
+  {% endif %}
+</div>
+{% endblock %}

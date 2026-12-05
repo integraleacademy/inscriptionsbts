@@ -91,11 +91,12 @@
     event.preventDefault();
     if (accountForm.reportValidity()) saveAccount(accountForm.action,new FormData(accountForm),accountFeedback,true);
   });
-  root.querySelectorAll('[data-profile-action]').forEach(button => button.addEventListener('click', () => {
+  const statusButton = root.querySelector('[data-profile-action="status"]');
+  if (statusButton) statusButton.addEventListener('click', () => {
     if (accountDirty || accountBusy) return;
     const data = new FormData();
     data.set('csrf_token',root.dataset.csrf);
-    if (button.dataset.profileAction === 'status') data.set('active',button.dataset.active);
-    saveAccount(button.dataset.url,data,accessFeedback,button.dataset.profileAction === 'status');
-  }));
+    data.set('active',statusButton.dataset.active);
+    saveAccount(statusButton.dataset.url,data,accessFeedback,true);
+  });
 })();

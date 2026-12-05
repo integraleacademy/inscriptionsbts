@@ -9,15 +9,15 @@
     const dialog = $('trainer-account-dialog'), form = $('trainer-account-form');
     const assignments = $('trainer-assignment-list'), hiddenAssignments = $('trainer-assignment-inputs');
     const error = $('trainer-account-error'), confirmation = $('trainer-account-confirmation');
-    let current = null, dirty = false, busy = false, confirmedAction = null, opener = null, actionOpener = null;
+    let current = null, dirty = false, busy = false, opener = null;
     const report = message => { error.textContent = message; error.hidden = !message; };
     const firstName = value => value.trim().toLocaleLowerCase('fr').replace(/(^|[\s'’\-])(\p{L})/gu, (_, prefix, letter) => prefix + letter.toLocaleUpperCase('fr'));
     function updateActionButtons() {
-      $('trainer-send-access').disabled = busy || dirty || !current?.active;
+      $('trainer-send-access').disabled = busy || dirty || !current;
       $('trainer-toggle-status').disabled = busy || dirty;
       $('trainer-account-save-note').textContent = dirty && current ? 'Enregistrez vos modifications avant d’utiliser les actions du compte.' : 'Les accès restent limités aux promotions sélectionnées.';
     }
-    function setDirty() { dirty = true; confirmation.hidden = true; confirmedAction = null; updateActionButtons(); }
+    function setDirty() { dirty = true; confirmation.hidden = true; updateActionButtons(); }
     function setBusy(value) {
       busy = value;
       dialog.setAttribute('aria-busy', String(value));
@@ -54,7 +54,7 @@
     function openEditor(account, button) {
       if (busy) return;
       current = account || null; opener = button; dirty = false; report('');
-      confirmation.hidden = true; confirmedAction = null; form.reset(); assignments.replaceChildren(); hiddenAssignments.replaceChildren();
+      confirmation.hidden = true; form.reset(); assignments.replaceChildren(); hiddenAssignments.replaceChildren();
       form.elements.prenom.value = account?.prenom || '';
       form.elements.nom.value = account?.nom || '';
       form.elements.email.value = account?.email || '';
@@ -63,6 +63,7 @@
       $('trainer-existing-actions').hidden = !account; $('trainer-new-guidance').hidden = !!account;
       if (account) {
         $('trainer-view-profile').href = '/admin/formateurs/' + encodeURIComponent(account.id);
+        $('trainer-access-label').textContent = account.activated ? 'Prévisualiser l’e-mail de réinitialisation' : 'Prévisualiser l’e-mail d’accès';
         $('trainer-editor-state').textContent = account.active ? (account.activated ? 'Compte actif' : 'Activation en attente') : 'Compte désactivé';
         $('trainer-editor-state').className = 'trainer-account-state ' + (account.active ? 'active' : 'disabled');
         $('trainer-toggle-status').textContent = account.active ? 'Désactiver le compte' : 'Réactiver le compte';
@@ -114,25 +115,27 @@
       catch (failure) { report(failure.message); }
       finally { setBusy(false); }
     });
-    function confirm(action) {
+    $('trainer-send-access').addEventListener('click', () => {
+      if (!busy && !dirty && current) {
+        window.location.assign('/admin/formateurs/' + encodeURIComponent(current.id) + '/apercu-acces');
+      }
+    });
+    $('trainer-toggle-status').addEventListener('click', () => {
       if (busy || dirty || !current) return;
-      report(''); confirmedAction = action; actionOpener = action === 'send-access' ? $('trainer-send-access') : $('trainer-toggle-status');
-      const send = action === 'send-access';
-      $('trainer-account-confirmation-text').textContent = send ? (current.activated ? 'Un lien de réinitialisation du mot de passe, valable 30 minutes, sera envoyé à ' + current.email + '. Aucun mot de passe ne sera envoyé en clair.' : 'Un lien d’activation, valable 72 heures, sera envoyé à ' + current.email + ' pour lui permettre de choisir son mot de passe.') : (current.active ? 'Le formateur ne pourra plus accéder à son espace. Son compte et ses affectations seront conservés.' : 'Le formateur pourra à nouveau accéder aux promotions actives qui lui sont attribuées.');
-      $('trainer-action-confirm').textContent = send ? 'Envoyer les accès' : (current.active ? 'Désactiver le compte' : 'Réactiver le compte');
+      report('');
+      $('trainer-account-confirmation-text').textContent = current.active ? 'Le formateur ne pourra plus accéder à son espace. Son compte et ses affectations seront conservés.' : 'Le formateur pourra à nouveau accéder aux promotions actives qui lui sont attribuées.';
+      $('trainer-action-confirm').textContent = current.active ? 'Désactiver le compte' : 'Réactiver le compte';
       confirmation.hidden = false;
       $('trainer-action-confirm').focus();
-    }
-    $('trainer-send-access').addEventListener('click', () => { if (current?.active) confirm('send-access'); });
-    $('trainer-toggle-status').addEventListener('click', () => confirm('status'));
-    $('trainer-action-cancel').addEventListener('click', () => { confirmation.hidden = true; confirmedAction = null; actionOpener?.focus(); });
+    });
+    $('trainer-action-cancel').addEventListener('click', () => { confirmation.hidden = true; $('trainer-toggle-status').focus(); });
     $('trainer-action-confirm').addEventListener('click', async () => {
-      if (!current || !confirmedAction || busy || dirty) return;
-      const action = confirmedAction, data = new FormData(); data.append('csrf_token', directory.dataset.csrf);
-      if (action === 'status') data.append('active', current.active ? '0' : '1');
+      if (!current || confirmation.hidden || busy || dirty) return;
+      const data = new FormData(); data.append('csrf_token', directory.dataset.csrf);
+      data.append('active', current.active ? '0' : '1');
       setBusy(true);
-      try { const result = await post('/admin/formateurs/' + encodeURIComponent(current.id) + '/' + action, data); reloadWithNotice(result.message || 'Action effectuée.'); }
-      catch (failure) { report(failure.message); confirmation.hidden = true; confirmedAction = null; }
+      try { const result = await post('/admin/formateurs/' + encodeURIComponent(current.id) + '/status', data); reloadWithNotice(result.message || 'Action effectuée.'); }
+      catch (failure) { report(failure.message); confirmation.hidden = true; }
       finally { setBusy(false); }
     });
     let unavailabilitySequence = 0, pendingUnavailability = null, unavailabilityDeleteOpener = null;

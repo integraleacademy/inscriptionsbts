@@ -7,7 +7,7 @@ sys.path.insert(0,'tests')
 from test_trainer_workload import workload_db,workload_client
 db=workload_db.__wrapped__(Path(tempfile.mkdtemp()))
 client=workload_client.__wrapped__(db)
-print(client.get('/admin/formateurs/t1?tab=account').text)`],{encoding:'utf8'});
+print(client.get('/admin/formateurs/t1?tab=account&year=2026&month=2026-12').text)`],{encoding:'utf8'});
 assert.equal(html.status,0,html.stderr);
 function fixture(){
  const dom=new JSDOM(html.stdout,{url:'https://example.test/admin/formateurs/t1?tab=account',runScripts:'outside-only'});
@@ -38,11 +38,14 @@ const tick=()=>new Promise(resolve=>setTimeout(resolve,0));
  assert.equal(access.disabled,true);assert.equal(status.disabled,true);
  assert.match(x.d.getElementById('tw-profile-feedback').textContent,/promotion est utilisée/);
  x.dom.window.close();
- x=fixture();x.w.fetch=async(url,options)=>{x.calls.push({url,options});return{ok:true,json:async()=>({ok:true,message:'Invitation envoyée au formateur.'})}};
- x.d.querySelector('[data-profile-action=access]').click();await tick();
- assert.equal(x.calls.length,1);assert.match(x.calls[0].url,/t1\/send-access$/);
- assert.equal(x.calls[0].options.body.get('csrf_token'),'test-token');
- assert.match(x.d.getElementById('tw-access-feedback').textContent,/Invitation envoyée/);
+ x=fixture();
+ const preview=x.d.querySelector('[data-profile-action=access]');
+ assert.match(preview.textContent,/Prévisualiser l’e-mail/);
+ assert.equal(preview.form.method,'get');assert.match(preview.form.action,/t1\/apercu-acces$/);
+ assert.equal(preview.form.elements.month.value,'2026-12');
+ let opened=false;preview.form.addEventListener('submit',event=>{event.preventDefault();opened=true});
+ preview.click();await tick();
+ assert.equal(opened,true);assert.equal(x.calls.length,0);
  x.dom.window.close();
- console.log('23 trainer account-tab DOM checks passed.');
+ console.log('Trainer account tab and preview navigation checks passed.');
 })().catch(error=>{console.error(error);process.exitCode=1});

@@ -17,6 +17,7 @@ import sqlite3
 import time
 
 from flask import abort, current_app, flash, jsonify, redirect, render_template, request, session, url_for
+from itsdangerous import BadSignature, TimestampSigner
 from branded_email import render_branded_email
 from trainer_records import ensure_optional_trainer_email
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -30,6 +31,7 @@ SESSION_TTL = 8 * 60 * 60
 ACTIVATION_TTL = 72 * 60 * 60
 RESET_TTL = 30 * 60
 RATE_WINDOW = 15 * 60
+PREVIEW_TTL = 15 * 60
 
 
 def _schema(conn):
@@ -189,11 +191,11 @@ def register_trainer_access(app, db_connect, send_mail, require_admin, *, upload
             abort(403)
         require_configured_key()
 
-    def admin_reply(ok,message,status=200):
+    def admin_reply(ok,message,status=200,*,return_url=None):
         if request.is_json or 'application/json' in request.headers.get('Accept',''):
             return secure(app.make_response((jsonify(ok=ok,message=message),status)))
         flash(message,'success' if ok else 'error')
-        return secure(redirect(url_for('admin_trainers'),code=303))
+        return secure(redirect(return_url or url_for('admin_trainers'),code=303))
 
     def payload():
         value=request.get_json(silent=True) if request.is_json else request.form
@@ -253,13 +255,17 @@ def register_trainer_access(app, db_connect, send_mail, require_admin, *, upload
         conn.execute('INSERT INTO trainer_access_tokens(token_hash,trainer_id,purpose,version,expires_at) VALUES(?,?,?,?,?)',(token_hash,trainer['id'],purpose,trainer['version'],time.time()+ttl))
         return token,token_hash
 
-    def deliver_access(email,token,token_hash,purpose):
+    def access_message(purpose, token):
         base=os.getenv('BASE_URL','https://inscriptionsbts.onrender.com').rstrip('/')
         link=base+url_for('trainer_accept_token',token=token)
-        html = trainer_access_email(purpose, link)
-        activation = purpose == 'activation'
+        subject = ('Activez votre espace formateur · Intégrale Academy' if purpose == 'activation'
+                   else 'Réinitialisation du mot de passe formateur · Intégrale Academy')
+        return subject, trainer_access_email(purpose, link)
+
+    def deliver_access(email,token,token_hash,purpose):
+        subject, html = access_message(purpose, token)
         try:
-            sent=send_mail(email, 'Activez votre espace formateur · Intégrale Academy' if activation else 'Réinitialisation du mot de passe formateur · Intégrale Academy',html)
+            sent=send_mail(email, subject, html)
         except Exception:
             sent=False
         if not sent:
@@ -548,31 +554,68 @@ def register_trainer_access(app, db_connect, send_mail, require_admin, *, upload
             conn.commit()
         return admin_reply(True,'Compte réactivé.' if active else 'Compte désactivé. Les sessions et les liens précédents ne donnent plus accès à cet espace.')
 
-    @app.post('/admin/formateurs/<trainer_id>/send-access')
-    def admin_trainer_send_access(trainer_id):
+    @app.get('/admin/formateurs/<trainer_id>/apercu-acces')
+    @app.post('/admin/formateurs/<trainer_id>/send-access', endpoint='admin_trainer_send_access')
+    def admin_trainer_access_preview(trainer_id):
+        if request.method == 'GET' and not require_admin() and 'login' in app.view_functions:
+            return go('login', next=request.full_path.rstrip('?'))
         admin_guard()
-        check_csrf()
+        confirming = request.method == 'POST'
+        if confirming:
+            check_csrf()
+        month = request.args.get('month', '')
+        period = {}
+        if re.fullmatch(r'\d{4}-(?:0[1-9]|1[0-2])', month) and 1900 <= int(month[:4]) <= 2200:
+            period = {'year': month[:4], 'month': month}
+        account_url = url_for('admin_trainer_detail', trainer_id=trainer_id, tab='account', **period)
+        signer = TimestampSigner(app.secret_key, salt='trainer-access-email-preview')
         with closing(db_connect()) as conn:
             _schema(conn)
-            conn.execute('BEGIN IMMEDIATE')
-            trainer=conn.execute('SELECT id,email,active,version,password_hash FROM trainers WHERE id=?',(trainer_id,)).fetchone()
+            if confirming:
+                conn.execute('BEGIN IMMEDIATE')
+            trainer = conn.execute('''
+                SELECT t.id, t.prenom, t.nom, t.email, t.active, t.version,
+                       CASE WHEN COALESCE(t.password_hash, '') = '' THEN 'activation' ELSE 'reset' END AS purpose,
+                       (SELECT token_hash FROM trainer_access_tokens WHERE trainer_id=t.id ORDER BY rowid DESC LIMIT 1) AS last_grant
+                FROM trainers t WHERE t.id=?
+            ''', (trainer_id,)).fetchone()
             if not trainer:
                 abort(404)
+            unavailable = ''
             if not trainer['active']:
-                return admin_reply(False,'Réactivez le compte avant d’envoyer un accès.',400)
-            if not trainer['email']:
-                return admin_reply(False,'Renseignez l’adresse e-mail du formateur avant d’envoyer ses accès.',400)
+                unavailable = 'Réactivez le compte avant d’envoyer un accès.'
+            elif not trainer['email']:
+                unavailable = 'Renseignez l’adresse e-mail du formateur avant d’envoyer ses accès.'
+            if confirming and unavailable:
+                return admin_reply(False,unavailable,400,return_url=account_url)
+            purpose = trainer['purpose']
+            subject, html = access_message(purpose, 'apercu')
+            # Bind the reviewed message to this admin session, recipient and latest grant.
+            fingerprint = digest(json.dumps([csrf(), trainer_id, trainer['version'], trainer['email'],
+                                             trainer['last_grant'], purpose, subject, html])).encode('ascii')
+            if not confirming:
+                return page('trainer_access_preview.html', title='Aperçu de l’e-mail formateur',
+                            name=person_name(trainer['nom'], trainer['prenom']), email=trainer['email'],
+                            subject=subject, email_html=html, account_url=account_url, unavailable=unavailable,
+                            send_url=url_for('admin_trainer_send_access', trainer_id=trainer_id, **period),
+                            preview_token=signer.sign(fingerprint).decode('ascii') if not unavailable else None)
+            receipt = payload().get('preview_token')
+            try:
+                reviewed = signer.unsign(receipt, max_age=PREVIEW_TTL) if isinstance(receipt, str) else b''
+            except BadSignature:
+                reviewed = b''
+            if not hmac.compare_digest(reviewed, fingerprint):
+                return admin_reply(False,'Rouvrez l’aperçu pour vérifier le message avant de l’envoyer.',409,return_url=account_url)
             if not limit(conn,'invitation',trainer_id,5):
-                return admin_reply(False,'Trop de demandes récentes. Réessayez dans 15 minutes.',429)
-            purpose='reset' if trainer['password_hash'] else 'activation'
+                return admin_reply(False,'Trop de demandes récentes. Réessayez dans 15 minutes.',429,return_url=account_url)
             token,token_hash=create_access_token(conn,trainer,purpose)
             conn.commit()
         if not deliver_access(trainer['email'],token,token_hash,purpose):
-            return admin_reply(False,'L’e-mail n’a pas pu être envoyé. Réessayez plus tard.',502)
+            return admin_reply(False,'L’e-mail n’a pas pu être envoyé. Réessayez plus tard.',502,return_url=account_url)
         with closing(db_connect()) as conn:
-            conn.execute('UPDATE trainers SET invited_at=? WHERE id=?',(datetime.now(timezone.utc).isoformat(),trainer_id))
+            conn.execute('UPDATE trainers SET invited_at=? WHERE id=? AND version=?',(datetime.now(timezone.utc).isoformat(),trainer_id,trainer['version']))
             conn.commit()
-        return admin_reply(True,'Lien de réinitialisation envoyé au formateur.' if purpose=='reset' else 'Invitation envoyée au formateur.')
+        return admin_reply(True,'Lien de réinitialisation envoyé au formateur.' if purpose=='reset' else 'Invitation envoyée au formateur.',return_url=account_url)
 
     @app.route('/formateur/connexion',methods=['GET','POST'])
     def trainer_login():

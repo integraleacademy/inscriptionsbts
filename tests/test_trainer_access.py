@@ -7,6 +7,7 @@ from urllib.parse import urlsplit
 
 import pytest
 from flask import Flask, session, template_rendered
+from lxml import html
 from werkzeug.security import check_password_hash
 
 import trainer_access
@@ -85,6 +86,12 @@ def create(access,email='teacher@example.test',assignments=None,nom='DUPONT',pre
 def admin_post(access,trainer_id,action,**fields):
     client=access[0]
     if 'assignments' in fields:fields['assignments']=promotion_ids(access,fields['assignments'])
+    if action == 'send-access' and 'preview_token' not in fields:
+        preview = client.get(f'/admin/formateurs/{trainer_id}/apercu-acces')
+        if preview.status_code == 200:
+            tokens = html.fromstring(preview.data).xpath('//input[@name="preview_token"]/@value')
+            if tokens:
+                fields['preview_token'] = tokens[0]
     return client.post(f'/admin/formateurs/{trainer_id}/{action}',json=dict(csrf_token=csrf(client),**fields))
 
 
@@ -195,6 +202,76 @@ def test_expired_activation_and_invalid_token_fail_closed(access):
     assert b'name="new_password"' not in open_link(access[0],link).data
     assert b'name="new_password"' not in open_link(access[0],'https://school.example.test/formateur/mot-de-passe/invalid-token').data
     assert access[0].post('/formateur/mot-de-passe',data={}).status_code==400
+
+
+@pytest.mark.parametrize('activated', [False, True])
+def test_preview_shows_recipient_and_message_and_only_confirmation_issues_access(access, activated):
+    client, db, mails, _ = access
+    tid = active(access) if activated else create(access)
+    path = f'/admin/formateurs/{tid}'
+    def grants():
+        with db() as conn:
+            return (conn.execute('SELECT token_hash,consumed FROM trainer_access_tokens ORDER BY rowid').fetchall(),
+                    conn.execute('SELECT COUNT(*) FROM trainer_access_requests').fetchone()[0],
+                    conn.execute('SELECT invited_at FROM trainers WHERE id=?', (tid,)).fetchone()[0])
+
+    before, initial_mails = grants(), len(mails)
+    preview = client.get(path + '/apercu-acces?month=2026-12')
+    assert preview.status_code == 200 and preview.headers['Cache-Control'] == 'no-store'
+    page = html.fromstring(preview.text)
+    assert 'Camille DUPONT' in page.text_content() and 'teacher@example.test' in page.xpath('//dd/text()')
+    subject = page.xpath('//dt[text()="Objet"]/following-sibling::dd[1]/text()')[0]
+    assert ('Réinitialisation' if activated else 'Activez') in subject
+    body = page.xpath('//iframe[@sandbox]/@srcdoc')[0]
+    assert ('30 minutes' if activated else '72 heures') in body
+    account_url = path + '?tab=account&year=2026&month=2026-12'
+    assert page.xpath('//a[text()="Annuler"]/@href') == [account_url]
+    assert len(mails) == initial_mails and grants() == before
+    form = page.xpath('//form[.//input[@name="preview_token"]]')[0]
+    response = client.post(form.action, data=dict(form.fields))
+    assert response.status_code == 303 and response.headers['Location'] == account_url
+    assert len(mails) == initial_mails + 1
+    sent_to, sent_subject, sent_body = mails[-1]
+    assert (sent_to, sent_subject) == ('teacher@example.test', subject)
+    sent_link = re.search(r'href="([^"]+/formateur/mot-de-passe/[^"]+)"', sent_body).group(1)
+    assert body == sent_body.replace(sent_link, 'https://school.example.test/formateur/mot-de-passe/apercu')
+    after = grants()
+    assert len(after[0]) == len(before[0]) + 1
+    assert client.post(form.action, json=dict(form.fields)).status_code == 409
+    assert grants() == after and len(mails) == initial_mails + 1
+
+
+def test_trainer_invitation_requires_current_review_of_same_recipient(access):
+    client, _, mails, _ = access
+    tid = create(access)
+    other = create(access, email='other@example.test')
+    path = f'/admin/formateurs/{tid}'
+    assert client.application.test_client().get(path + '/apercu-acces').status_code == 403
+    page = html.fromstring(client.get(path + '/apercu-acces').text)
+    token = page.xpath('//input[@name="preview_token"]/@value')[0]
+    assert client.post(path + '/send-access', json={'csrf_token': csrf(client)}).status_code == 409
+    assert admin_post(access, other, 'send-access', preview_token=token).status_code == 409
+    assert admin_post(access, tid, 'update', nom='DUPONT', prenom='Camille',
+                      email='updated@example.test', assignments=[]).status_code == 200
+    assert admin_post(access, tid, 'send-access', preview_token=token).status_code == 409
+    assert not mails
+
+
+@pytest.mark.parametrize('email,enabled,notice', [
+    (None, True, 'Renseignez l’adresse e-mail'), ('teacher@example.test', False, 'Réactivez le compte'),
+])
+def test_incomplete_or_inactive_trainer_can_preview_without_a_send_action(access, email, enabled, notice):
+    client, db, mails, _ = access
+    tid = create(access)
+    with db() as conn:
+        conn.execute('UPDATE trainers SET email=?,active=? WHERE id=?', (email, enabled, tid))
+    preview = client.get(f'/admin/formateurs/{tid}/apercu-acces')
+    assert preview.status_code == 200
+    page = html.fromstring(preview.text)
+    assert notice in page.text_content() and page.xpath('//iframe/@srcdoc')
+    assert not page.xpath('//input[@name="preview_token"]')
+    assert admin_post(access, tid, 'send-access').status_code == 400
+    assert not mails
 
 
 def test_only_exact_assigned_pairs_and_confirmed_statuses_reach_template(access):
