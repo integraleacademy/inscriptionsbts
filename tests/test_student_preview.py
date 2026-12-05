@@ -60,7 +60,10 @@ def test_first_login_not_needed_and_two_open_tabs_stay_on_their_dossiers(school)
     for url in tabs:
         response = school.get(url)
         section = page(response)
-        assert section.select_one('details.bts-contact')
+        contacts = section.select('details.bts-contact')
+        assert len(contacts) == 1
+        assert section.select_one('main > details.bts-contact:last-child') is contacts[0]
+        assert contacts[0].parent.find_next_sibling().name == 'footer'
         active = section.select_one('.student-portal-nav a[aria-current="page"]')
         assert active and active['href'] == url, url
         assert 'Bob MARTIN' not in section.get_text()

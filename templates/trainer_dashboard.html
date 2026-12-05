@@ -1,6 +1,5 @@
 {% from 'person_names.html' import person_name, first_name, last_name, person_initials %}
 {% extends 'base.html' %}
-{% from '_bts_contact.html' import contact_card %}
 {% from 'ui_icons.html' import icon %}
 {% block body_class %}trainer-dashboard-page{% endblock %}
 {% block content %}
@@ -9,7 +8,6 @@
   <div class="trainer-dashboard-topline"><span>{{ icon('shield') }} VOTRE ESPACE FORMATEUR</span><form method="post" action="{{ url_for('trainer_logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="trainer-button">Me déconnecter</button></form></div>
   <header class="trainer-dashboard-heading"><div><p class="trainer-kicker">INTÉGRALE ACADEMY · ÉQUIPE PÉDAGOGIQUE</p><h1>Bonjour {{ first_name(trainer.prenom) }}<span>.</span></h1><p>Vos promotions, leurs étudiants, un espace pour vous retrouver.</p></div><span class="trainer-dashboard-avatar" aria-hidden="true">{{ person_initials(trainer.nom,trainer.prenom) }}</span></header>
 
-  {{ contact_card(bts_adviser, expanded=true) }}
   {% include "_portal_today.html" %}
   <div class="trainer-dashboard-summary">
     <section class="trainer-groups-card"><div class="trainer-section-title"><span>{{ icon('book') }}</span><div><p class="trainer-kicker">VOTRE PÉRIMÈTRE</p><h2>Vos promotions.</h2></div></div>

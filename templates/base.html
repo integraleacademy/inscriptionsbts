@@ -17,6 +17,7 @@
 {% set is_admin = (request.path.startswith('/admin') and 'login' not in request.path) or request.path.startswith('/parcoursup') %}
 {% set is_student_portal = portal_path.startswith('/espace/') and (not is_student_auth or request.endpoint == 'student_change_password') %}
 {% set has_student_navigation = is_student_portal and student_session and (request.endpoint != 'espace_candidat' or (row and student_session.candidate_id == row.id)) %}
+{% set show_bts_contact = has_student_navigation or is_student_auth or is_trainer_space or is_company_auth or request.endpoint == 'company_dashboard' %}
 {% macro academy_logo() %}<span class="academy-sigle" aria-hidden="true"><img src="{{ url_for('static', filename='academy-official-logo.png') }}" width="5906" height="1772" alt=""></span><span class="academy-wordmark"><span>INTÉGRALE</span><span>ACADEMY</span></span>{% endmacro %}
 <!DOCTYPE html>
 <html lang="fr">
@@ -76,8 +77,8 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
   <link rel="stylesheet" href="{{ url_for('static', filename='css/academy-vibrant.css') }}?v=1">
   {% if is_company_space and not is_company_auth %}<link rel="stylesheet" href="{{ url_for('static', filename='css/company-space.css') }}?v=2">{% endif %}
   {% if request.path == '/admin/salles' %}<link rel="stylesheet" href="{{ url_for('static', filename='css/planning-tools.css') }}?v=4">{% endif %}
-  {% if has_student_navigation or is_trainer_space or is_student_auth or request.endpoint == 'company_dashboard' or daily_login %}
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/bts-contact.css') }}?v=1">
+  {% if show_bts_contact %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/bts-contact.css') }}?v=2">
   {% endif %}
   {% block page_styles %}{% endblock %}
   {% if is_trainer_portal %}<link rel="stylesheet" href="{{ url_for('static', filename='css/trainer-portal.css') }}?v=1">{% endif %}
@@ -126,9 +127,6 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
   <main id="main-content" class="{% if 'admin' in portal_path or 'parcoursup' in portal_path %}admin-full{% elif 'espace' in portal_path %}container candidat{% else %}container{% endif %}">
     {% if is_trainer_portal %}{% include '_trainer_portal_nav.html' %}{% endif %}
     {% if has_student_navigation %}{% include '_student_portal_nav.html' %}{% endif %}
-    {% if (has_student_navigation and request.endpoint != 'espace_candidat') or (is_trainer_portal and request.endpoint != 'trainer_dashboard') %}
-      {{ contact_card(bts_adviser) }}
-    {% endif %}
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% if messages %}
         <div class="flash-area">
@@ -140,6 +138,9 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
     {% endwith %}
     {% if trainer_admin_preview %}<aside class="trainer-preview-banner" role="status"><div><strong>Espace de {{ trainer_admin_preview.name }}</strong><span>Consultation administrateur · aucune connexion formateur nécessaire</span></div><form method="post" action="{{ url_for('admin_trainer_close_portal') }}"><input type="hidden" name="csrf_token" value="{{ session.get('_trainer_csrf','') }}"><button type="submit" class="trainer-button">Revenir à la fiche formateur</button></form></aside>{% endif %}
     {% block content %}{% endblock %}
+    {% if show_bts_contact %}
+      {{ contact_card(bts_adviser, expanded=request.endpoint in ('espace_candidat', 'trainer_dashboard') or (request.endpoint == 'company_dashboard' and active_tab == 'students')) }}
+    {% endif %}
   </main>
 
   <footer class="footer-signature"><span>Intégrale Academy · Puget-sur-Argens, Côte d’Azur</span><a href="https://integraleacademy.com" target="_blank" rel="noopener">integraleacademy.com</a>{% if not is_trainer_space and not is_admin and not has_student_navigation %}<a href="/formateur/connexion">Espace formateur</a>{% endif %}<small>Une école Intégrale Group</small></footer>

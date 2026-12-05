@@ -2,7 +2,7 @@
   --contact-accent: #18684f;
   box-sizing: border-box;
   width: 100%;
-  margin: 0 auto 18px;
+  margin: 18px auto 0;
   overflow: hidden;
   color: #203d32;
   background: #fff;
@@ -35,7 +35,6 @@
 .bts-contact-body address a strong { font-size: 13px; overflow-wrap: anywhere; }
 .bts-contact-body .admission-contact-label, .bts-contact-body > p { display: flex; align-items: center; gap: 6px; color: #466657; font-size: 12px; }
 .bts-contact .bts-contact-body > p { margin: 9px 0 0; line-height: 1.4; }
-.daily-login-page .bts-contact { margin: 16px 0 0; }
 @media (max-width: 480px) {
   .bts-contact summary { padding: 9px 10px; gap: 8px; }
   .bts-contact .bts-contact-avatar { width: 36px; height: 36px; }
