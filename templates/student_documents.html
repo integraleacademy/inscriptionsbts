@@ -26,20 +26,24 @@
       {% endif %}
     </section>
     <section class="sw-card sw-school-document" aria-labelledby="card-heading">
-      <div class="sw-school-document-top"><span class="sw-school-document-symbol">{{ icon('person') }}</span><span class="sw-badge {{ 'pending' if card_error else 'accepted' }}">{{ 'Indisponible' if card_error else 'Disponible' }}</span></div>
-      <h2 id="card-heading">Ma carte étudiante</h2>
+      <div class="sw-school-document-top"><span class="sw-school-document-symbol">{{ icon('person') }}</span><span class="sw-badge {{ 'accepted' if card and card.signed else 'pending' }}">{{ 'Indisponible' if card_error else ('Copie signée' if card.signed else 'À signer') }}</span></div>
+      <h2 id="card-heading">Ma carte d’étudiant des métiers</h2>
       {% if card_error %}
       <p class="sw-school-document-notice">{{ card_error }}</p>
       {% else %}
-      <p>Valable du {{ card_start }} au {{ card_end }}. Clique sur la carte pour l’agrandir.</p>
+      <p>Du {{ card.start.strftime('%d/%m/%Y') }} au {{ card.end.strftime('%d/%m/%Y') }}.</p>
+      {% if not card.signed %}
+      <p>Ton exemplaire est à signer au recto. La direction du CFA signe au verso. La copie signée apparaîtra ici après son dépôt par l’école.</p>
+      {% endif %}
       {% if wallet_available %}
       <div class="sw-wallet-action">
         <a href="{{ url_for('student_card_wallet') }}"><img src="{{ url_for('static', filename='ajouter-a-cartes-apple.svg') }}" width="143" height="44" alt="Ajouter à Cartes Apple"></a>
-        <small>Sur ton iPhone, ouvre cette page dans Safari puis touche « Ajouter ».</small>
+        <small>Sur ton iPhone, touche « Ajouter ». Si tu as déjà une ancienne version, ajoute ta carte de nouveau.</small>
       </div>
       {% elif wallet_error %}
       <p class="sw-school-document-notice" role="status">{{ wallet_error }}</p>
       {% endif %}
+      <p><a class="sw-link" href="{{ url_for('student_card_document') }}" target="_blank" rel="noopener">{{ icon('file') }} Ouvrir le recto et le verso en PDF</a></p>
       <div class="sw-card-face-switch" role="group" aria-label="Face de la carte étudiante">
         {% for face, label in [('recto', 'Recto'), ('verso', 'Verso')] %}
         <button type="button" data-card-face-button="{{ face }}" aria-pressed="{{ 'true' if face == 'recto' else 'false' }}" aria-controls="student-card-{{ face }}">{{ label }}</button>

@@ -218,6 +218,12 @@ def register_candidate_access(app, db_connect, send_mail, log_event=None):
         session['_student_auth'] = dict(account_id=account['id'],candidate_id=person['id'],version=account['version'],expires_at=time.time()+SESSION_TTL)
         csrf()
 
+    def after_login():
+        destination = session.pop('_return_to_student_card', None)
+        if destination:
+            return safe_redirect('student_card_document', reference=destination if isinstance(destination, str) else None)
+        return safe_redirect('student_dashboard')
+
     def password_error(password, confirmation):
         if len(password) < 12 or len(password) > 128 or password.isdecimal():
             return 'Choisis un mot de passe de 12 à 128 caractères, avec au moins une lettre. Une phrase est facile à retenir.'
@@ -268,7 +274,7 @@ def register_candidate_access(app, db_connect, send_mail, log_event=None):
                 app.logger.info('student_login_result=success')
                 account, people = selected
                 establish(account, people[0])
-                return safe_redirect('student_change_password' if account['must_change'] else 'student_dashboard')
+                return safe_redirect('student_change_password') if account['must_change'] else after_login()
             app.logger.info('student_login_result=%s', reason)
             error = ('Plusieurs comptes correspondent. Utilise ton adresse e-mail et ton mot de passe personnel. Si l’adresse est partagée, contacte notre équipe.' if reason == 'ambiguous' else
                      'Trop de tentatives récentes. Réessaie dans 15 minutes ou utilise « Mot de passe oublié ».' if reason == 'limited' else
@@ -325,7 +331,7 @@ def register_candidate_access(app, db_connect, send_mail, log_event=None):
                     conn.commit()
                 if not error:
                     establish(dict(id=person['account_id'],version=version), dict(id=person['candidate_id']))
-                    return safe_redirect('student_dashboard')
+                    return after_login()
         return page('student_password.html', title='Mon mot de passe · Espace étudiant', error=error, initial=person['must_change'])
 
     @app.route('/espace/mot-de-passe-oublie', methods=['GET', 'POST'])
