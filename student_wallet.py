@@ -7,7 +7,7 @@ from io import BytesIO
 import json
 import os
 from pathlib import Path
-from zipfile import ZIP_DEFLATED, ZipFile
+from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 from zoneinfo import ZoneInfo
 
 from cryptography import x509
@@ -16,10 +16,10 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.hazmat.primitives.serialization import pkcs7
 from cryptography.x509.oid import NameOID
-from PIL import Image, ImageOps
 
-from person_names import person_name
 from student_card_copies import WALLET_PDF_PATH, card_faces, card_reference
+from student_cards import CARD_FACTS, card_information
+from student_wallet_artwork import wallet_images
 
 PASS_TYPE = 'pass.com.integraleacademy.etudiant'
 ASSETS = Path(__file__).parent / 'assets/student_cards/wallet'
@@ -113,69 +113,57 @@ def _artwork():
     return files
 
 
-def _card_artwork(card):
-    front, back = card_faces(card.pdf, (0, 1))
-    images = {}
-    for scale, suffix in ((1, ''), (2, '@2x'), (3, '@3x')):
-        # Older iPhones use the strip. The newer poster has room for both faces.
-        # Contain each full face within the visible area, clear of native headers.
-        for name, width, height, slots in (
-            ('strip', 375, 144, [(front, 0, 375, 144)]),
-            ('artwork', 358, 448, [(front, 64, 280, 176), (back, 250, 280, 176)]),
-        ):
-            sheet = Image.new('RGB', (width * scale, height * scale), '#f3f4f8')
-            for face, top, max_width, max_height in slots:
-                scaled = ImageOps.contain(face, (max_width * scale, max_height * scale), Image.Resampling.LANCZOS)
-                sheet.paste(scaled, ((sheet.width - scaled.width) // 2, top * scale + (max_height * scale - scaled.height) // 2))
-            output = BytesIO()
-            sheet.save(output, 'PNG')
-            images[f'{name}{suffix}.png'] = output.getvalue()
-    return images
+def _archive(files, compression):
+    output = BytesIO()
+    with ZipFile(output, 'w', compression=compression) as archive:
+        for name, content in files.items():
+            archive.writestr(name, content)
+    return output.getvalue()
 
 
-def student_pass(row, card, signer):
-    identity = person_name(row['nom'], row['prenom'])
+def _signed_face(side, image, info, card, reference, signer, document_url):
     key, cert, team = signer
     expiry = datetime.combine(card.end + timedelta(days=1), time.min, ZoneInfo('Europe/Paris'))
-    status = 'Copie signée' if card.signed else 'À signer'
-    # Use the configured public origin even when the pass was generated in the admin preview.
-    # The reference selects a card within the authenticated student's own dossiers.
-    base = os.environ.get('BASE_URL') or 'https://inscriptionsbts.onrender.com'
-    reference = card_reference(row['id'])
-    document_url = base.rstrip('/') + WALLET_PDF_PATH.replace('<reference>', reference)
-    title = 'Carte d’étudiant des métiers'
-    holder = {'key': 'holder', 'label': 'Titulaire', 'value': identity}
-    period = f'Du {card.start:%d/%m/%Y} au {card.end:%d/%m/%Y}'
-    fields = dict(headerFields=[{'key': 'status', 'label': 'CARTE', 'value': status}], backFields=[
-        {'key': 'document', 'label': 'Carte en pleine taille · Recto et verso', 'value': document_url,
-         'attributedValue': f'<a href="{escape(document_url, quote=True)}">Ouvrir les deux faces de ma carte</a>'},
-        {'key': 'document-status', 'label': title,
-         'value': 'Copie de la carte signée déposée par le CFA.' if card.signed else
-                  'Exemplaire à signer par l’apprenti au recto et par la direction du CFA au verso.'},
-        holder, {'key': 'dates', 'label': 'Période inscrite', 'value': period},
-        {'key': 'school', 'label': 'Établissement', 'value': 'CFA Intégrale Academy'},
-        {'key': 'contact', 'label': 'Téléphone', 'value': '04 22 47 07 68'},
-    ])
+    back = [{'key': 'document', 'label': 'Carte d’étudiant des métiers', 'value': document_url,
+             'attributedValue': f'<a href="{escape(document_url, quote=True)}">Agrandir le recto et le verso</a>'}]
+    back.extend({'key': name, 'label': label, 'value': info[name]} for name, label in CARD_FACTS if info[name])
+    fields = dict(headerFields=[{'key': 'face', 'label': 'FACE', 'value': side.capitalize()}], backFields=back)
+    # The original serial number is the recto. A second stable serial lets Wallet retain the verso.
+    serial = reference if side == 'recto' else reference + '-verso'
+    main_label, main_value = ('Titulaire', info['holder']) if side == 'recto' else ('Établissement', info['school'])
     payload = {
-        'formatVersion': 1, 'passTypeIdentifier': PASS_TYPE, 'teamIdentifier': team,
-        'serialNumber': reference,
-        'organizationName': 'Intégrale Academy', 'description': f'{title} · {identity} · {status}',
+        'formatVersion': 1, 'passTypeIdentifier': PASS_TYPE, 'teamIdentifier': team, 'serialNumber': serial,
+        'organizationName': 'Intégrale Academy', 'description': f'Carte d’étudiant des métiers · {side.capitalize()} · {info["holder"]}',
         'logoText': 'Intégrale Academy', 'backgroundColor': 'rgb(243, 244, 248)',
         'foregroundColor': 'rgb(34, 39, 67)', 'labelColor': 'rgb(61, 68, 96)', 'sharingProhibited': True,
         'expirationDate': expiry.isoformat(), 'posterGeneric': fields,
-        'storeCard': {**fields, 'secondaryFields': [
-            {**holder, 'key': 'name'}, {'key': 'end', 'label': 'Échéance', 'value': f'{card.end:%d/%m/%Y}'},
-        ]},
+        'storeCard': {**fields, 'secondaryFields': [{'key': 'display-name', 'label': main_label, 'value': main_value}]},
     }
-    files = {**_artwork(), **_card_artwork(card), 'pass.json': json.dumps(payload, ensure_ascii=False).encode()}
+    files = {**_artwork(), **wallet_images(image, side, info), 'pass.json': json.dumps(payload, ensure_ascii=False).encode()}
     # PassKit requires SHA-1 for the file manifest. The detached CMS signature uses SHA-256.
     manifest = json.dumps({name: sha1(content).hexdigest() for name, content in files.items()}).encode()
     files['manifest.json'] = manifest
     files['signature'] = (pkcs7.PKCS7SignatureBuilder().set_data(manifest)
                           .add_signer(cert, key, hashes.SHA256()).add_certificate(_apple_issuer())
                           .sign(ENCODING.DER, [pkcs7.PKCS7Options.Binary, pkcs7.PKCS7Options.DetachedSignature]))
-    output = BytesIO()
-    with ZipFile(output, 'w', compression=ZIP_DEFLATED) as archive:
-        for name, content in files.items():
-            archive.writestr(name, content)
-    return output.getvalue()
+    return _archive(files, ZIP_DEFLATED)
+
+
+def student_pass(row, card, signer, *, face='recto', document_path=None):
+    if face not in ('recto', 'verso', 'both'):
+        raise ValueError('Face de la carte inconnue.')
+    sides = ('recto', 'verso') if face == 'both' else (face,)
+    images = card_faces(card.pdf, [0 if side == 'recto' else 1 for side in sides])
+    info = card_information(row, card)
+    reference = card_reference(row['id'])
+    # The student's full-size PDF is always scoped to an authenticated account.
+    base = os.environ.get('BASE_URL') or 'https://inscriptionsbts.onrender.com'
+    document_url = base.rstrip('/') + (document_path or WALLET_PDF_PATH.replace('<reference>', reference))
+    passes = {}
+    for side, image in zip(sides, images):
+        content = _signed_face(side, image, info, card, reference, signer, document_url)
+        if face != 'both':
+            return content
+        filename = '01-Recto.pkpass' if side == 'recto' else '02-Verso.pkpass'
+        passes[filename] = content
+    return _archive(passes, ZIP_STORED)

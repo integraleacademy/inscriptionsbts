@@ -8,6 +8,48 @@
     <p>Ton certificat de scolarité et ta carte étudiante, toujours à portée de main.</p>
   </header>
   <div class="sw-school-documents">
+    <section id="ma-carte" class="sw-card sw-school-document" aria-labelledby="card-heading">
+      <h2 id="card-heading">Ma carte d’étudiant des métiers</h2>
+      {% if card_error %}
+      <p class="sw-school-document-notice">{{ card_error }}</p>
+      {% else %}
+      <p>Du {{ card.start.strftime('%d/%m/%Y') }} au {{ card.end.strftime('%d/%m/%Y') }}{% if card.signed %} · Copie signée{% endif %}</p>
+      <div class="sw-card-tools">
+        {% if wallet_available %}
+        <a class="sw-wallet-badge" href="{{ url_for('student_card_wallet_bundle') }}"><img src="{{ url_for('static', filename='ajouter-a-cartes-apple.svg') }}" width="143" height="44" alt="Ajouter le recto et le verso à Cartes Apple"></a>
+        {% endif %}
+        <a class="sw-link" href="{{ url_for('student_card_document') }}" target="_blank" rel="noopener">{{ icon('file') }} Ouvrir les deux faces en PDF</a>
+      </div>
+      {% if wallet_available %}
+      <p class="sw-card-instruction">Sur iPhone, ajoute les deux cartes ensemble. Tu les retrouveras dans Cartes sous « Recto » et « Verso ».</p>
+      {% elif wallet_error %}
+      <p class="sw-school-document-notice" role="status">{{ wallet_error }}</p>
+      {% endif %}
+      <div class="sw-card-faces">
+        {% for face, label in [('recto', 'Recto'), ('verso', 'Verso')] %}
+        <figure id="student-card-{{ face }}" data-card-face="{{ face }}">
+          <figcaption>{{ label }}</figcaption>
+          <a class="sw-card-zoom" href="{{ url_for('student_card_image', face=face) }}" target="_blank" rel="noopener" aria-label="Agrandir le {{ face }} de ma carte étudiante">
+            <img src="{{ url_for('student_card_image', face=face) }}" alt="{{ label }} de la carte étudiante de {{ person_name(row.nom, row.prenom) }}" width="1016" height="638" decoding="async" data-student-card-image>
+          </a>
+          <p class="sw-school-document-notice" data-card-image-error hidden>L’image n’a pas pu être chargée. <a class="sw-link" href="{{ url_for('student_documents') }}">Réessayer</a></p>
+          <div class="sw-face-links">
+            {% if wallet_available %}<a class="sw-link" href="{{ url_for('student_card_wallet', face=face) }}">Ajouter le {{ face }} seul à Cartes</a>{% endif %}
+            <a class="sw-link" href="{{ url_for('student_card_image', face=face, download=1) }}">{{ icon('download') }} Télécharger le {{ face }} · PNG</a>
+          </div>
+        </figure>
+        {% endfor %}
+      </div>
+      <details class="sw-card-info">
+        <summary>Lire toutes les informations de ma carte</summary>
+        <dl class="sw-details">
+          {% for key, label in card_facts if card_info[key] %}
+          <div><dt>{{ label }}</dt><dd>{{ card_info[key] }}</dd></div>
+          {% endfor %}
+        </dl>
+      </details>
+      {% endif %}
+    </section>
     <section class="sw-card sw-school-document" aria-labelledby="certificate-heading">
       <div class="sw-school-document-top"><span class="sw-school-document-symbol">{{ icon('file') }}</span><span class="sw-badge {{ 'pending' if certificate_error else 'accepted' }}">{{ 'Indisponible' if certificate_error else 'Disponible · PDF' }}</span></div>
       <h2 id="certificate-heading">Mon certificat de scolarité</h2>
@@ -25,45 +67,8 @@
       </div>
       {% endif %}
     </section>
-    <section class="sw-card sw-school-document" aria-labelledby="card-heading">
-      <div class="sw-school-document-top"><span class="sw-school-document-symbol">{{ icon('person') }}</span><span class="sw-badge {{ 'accepted' if card and card.signed else 'pending' }}">{{ 'Indisponible' if card_error else ('Copie signée' if card.signed else 'À signer') }}</span></div>
-      <h2 id="card-heading">Ma carte d’étudiant des métiers</h2>
-      {% if card_error %}
-      <p class="sw-school-document-notice">{{ card_error }}</p>
-      {% else %}
-      <p>Du {{ card.start.strftime('%d/%m/%Y') }} au {{ card.end.strftime('%d/%m/%Y') }}.</p>
-      {% if not card.signed %}
-      <p>Ton exemplaire est à signer au recto. La direction du CFA signe au verso. La copie signée apparaîtra ici après son dépôt par l’école.</p>
-      {% endif %}
-      {% if wallet_available %}
-      <div class="sw-wallet-action">
-        <a href="{{ url_for('student_card_wallet') }}"><img src="{{ url_for('static', filename='ajouter-a-cartes-apple.svg') }}" width="143" height="44" alt="Ajouter à Cartes Apple"></a>
-        <small>Sur ton iPhone, touche « Ajouter ». Si tu as déjà une ancienne version, ajoute ta carte de nouveau.</small>
-      </div>
-      {% elif wallet_error %}
-      <p class="sw-school-document-notice" role="status">{{ wallet_error }}</p>
-      {% endif %}
-      <p><a class="sw-link" href="{{ url_for('student_card_document') }}" target="_blank" rel="noopener">{{ icon('file') }} Ouvrir le recto et le verso en PDF</a></p>
-      <div class="sw-card-face-switch" role="group" aria-label="Face de la carte étudiante">
-        {% for face, label in [('recto', 'Recto'), ('verso', 'Verso')] %}
-        <button type="button" data-card-face-button="{{ face }}" aria-pressed="{{ 'true' if face == 'recto' else 'false' }}" aria-controls="student-card-{{ face }}">{{ label }}</button>
-        {% endfor %}
-      </div>
-      <div class="sw-card-faces">
-        {% for face, label in [('recto', 'Recto'), ('verso', 'Verso')] %}
-        <figure id="student-card-{{ face }}" data-card-face="{{ face }}"{% if face != 'recto' %} hidden{% endif %}>
-          <a href="{{ url_for('student_card_image', face=face) }}" target="_blank" rel="noopener" aria-label="Agrandir le {{ face }} de ma carte étudiante">
-            <img src="{{ url_for('student_card_image', face=face) }}" alt="{{ label }} de la carte étudiante de {{ person_name(row.nom, row.prenom) }}" width="1016" height="638" decoding="async" data-student-card-image>
-          </a>
-          <p class="sw-school-document-notice" data-card-image-error hidden>L’image n’a pas pu être chargée. <a class="sw-link" href="{{ url_for('student_documents') }}">Réessayer</a></p>
-          <a class="sw-link" href="{{ url_for('student_card_image', face=face, download=1) }}">{{ icon('download') }} Télécharger le {{ face }} · PNG</a>
-        </figure>
-        {% endfor %}
-      </div>
-      {% endif %}
-    </section>
   </div>
   <section class="sw-help"><h2>Une information à corriger ou un document indisponible ?</h2><p>Contacte l’équipe pour mettre à jour ton dossier.</p><a class="sw-link" href="tel:+33422470768">Contacter l’école · 04 22 47 07 68</a></section>
 </div>
-<script src="{{ url_for('static', filename='js/student-documents.js') }}?v=2" defer></script>
+<script src="{{ url_for('static', filename='js/student-documents.js') }}?v=3" defer></script>
 {% endblock %}

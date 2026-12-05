@@ -15,7 +15,7 @@ from candidate_access import get_authenticated_student
 from candidate_photos import load_candidate_portrait
 from certificates import certificate_pdf
 from student_card_copies import CARD_PDF_PATH, WALLET_PDF_PATH, StudentCard, card_faces, card_reference, signed_card
-from student_cards import student_card_dates, student_card_pdf
+from student_cards import CARD_FACTS, card_information, student_card_dates, student_card_pdf
 from student_wallet import current_signer, student_pass
 
 def enrollment_message(row):
@@ -134,7 +134,7 @@ def register_student_documents(app, db_connect, upload_dir):
             'student_documents.html', title='Mes documents · Intégrale Academy', row=row,
             year=candidate_year(row), certificate_error=certificate_error, card_error=card_error,
             wallet_available=not card_error and wallet_signer() is not None, wallet_error=wallet_error,
-            card=card,
+            card=card, card_facts=CARD_FACTS, card_info=card_information(row, card) if card else {},
         ), status
 
     def file_response(content, row, title, extension, mimetype):
@@ -160,19 +160,32 @@ def register_student_documents(app, db_connect, upload_dir):
             return documents_page(row, status=409)
         return file_response(card.pdf, row, 'Carte_etudiant_des_metiers', 'pdf', 'application/pdf')
 
-    @app.get('/espace/documents/carte-etudiante.pkpass')
-    @student_required
-    def student_card_wallet(row):
+    def wallet_response(row, face):
         if enrollment_message(row):
             return documents_page(row, status=403)
         signer = wallet_signer()
         if signer is None:
             return documents_page(row, status=503, wallet_error='L’ajout à Cartes Apple est momentanément indisponible.')
         try:
-            content = student_pass(row, card_document(row), signer)
+            content = student_pass(row, card_document(row), signer, face=face)
         except ValueError:
             return documents_page(row, status=409)
-        return file_response(content, row, 'Carte_etudiante', 'pkpass', 'application/vnd.apple.pkpass')
+        if face == 'both':
+            return file_response(content, row, 'Carte_recto_verso', 'pkpasses', 'application/vnd.apple.pkpasses')
+        return file_response(content, row, f'Carte_{face}', 'pkpass', 'application/vnd.apple.pkpass')
+
+    @app.get('/espace/documents/carte-etudiante.pkpasses')
+    @student_required
+    def student_card_wallet_bundle(row):
+        return wallet_response(row, 'both')
+
+    @app.get('/espace/documents/carte-etudiante/<face>.pkpass')
+    @app.get('/espace/documents/carte-etudiante.pkpass')
+    @student_required
+    def student_card_wallet(row, face='recto'):
+        if face not in ('recto', 'verso'):
+            abort(404)
+        return wallet_response(row, face)
 
     @app.get('/espace/documents/certificat-scolarite.pdf')
     @student_required

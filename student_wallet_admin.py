@@ -1,24 +1,65 @@
 """One-time certificate setup and renewal by the school's administrators."""
 from contextlib import closing
+from datetime import date
 from io import BytesIO
 
 from flask import abort, redirect, render_template, request, send_file, session, url_for
+from PIL import Image, ImageDraw
 
 from candidate_messages import _equal
-from student_wallet import PASS_TYPE, activate_certificate, certificate_request, current_signer
+from security_intake import today as paris_today
+from student_card_copies import StudentCard
+from student_cards import student_card_dates, student_card_pdf
+from student_wallet import PASS_TYPE, activate_certificate, certificate_request, current_signer, student_pass
+
+
+SPECIMEN_PDF = '/admin/parametres/apple-wallet/specimen.pdf'
+
+
+def _specimen():
+    today = paris_today()
+    year = today.year if today.month >= 9 else today.year - 1
+    row = dict(id='wallet-specimen', nom='SPÉCIMEN', prenom='Camille', date_naissance='2005-04-12',
+               rentree_annee=year, mode='presentiel', bts='PI')
+    photo = Image.new('RGB', (240, 300), '#e6e9ef')
+    drawing = ImageDraw.Draw(photo)
+    drawing.ellipse((75, 35, 165, 135), fill='#8795a7')
+    drawing.ellipse((20, 145, 220, 350), fill='#8795a7')
+    dates = student_card_dates(row, today)
+    pdf = student_card_pdf(row, photo, start=dates['start'], end=dates['end'], specimen=True)
+    return row, StudentCard(pdf, date.fromisoformat(dates['start']), date.fromisoformat(dates['end']), False)
 
 
 def register_wallet_settings(app, db_connect, require_admin):
     app.jinja_env.globals['has_student_wallet_settings'] = True
     @app.after_request
     def private_wallet_settings(response):
-        if request.endpoint == 'admin_student_wallet':
+        if request.endpoint in ('admin_student_wallet', 'admin_wallet_specimen'):
             response.cache_control.private = True
             response.cache_control.no_store = True
             response.headers['X-Content-Type-Options'] = 'nosniff'
             response.headers['Referrer-Policy'] = 'no-referrer'
             response.vary.add('Cookie')
         return response
+
+    @app.get('/admin/parametres/apple-wallet/specimen.<extension>')
+    def admin_wallet_specimen(extension):
+        if extension not in ('pdf', 'pkpasses'):
+            abort(404)
+        if not require_admin():
+            return redirect(url_for('login', next=request.path))
+        row, card = _specimen()
+        if extension == 'pdf':
+            return send_file(BytesIO(card.pdf), mimetype='application/pdf', download_name='Specimen_recto_verso.pdf')
+        with closing(db_connect()) as conn:
+            try:
+                signer = current_signer(conn, app.secret_key)
+            except ValueError:
+                signer = None
+        if not signer:
+            abort(503, 'Cartes Apple est momentanément indisponible.')
+        bundle = student_pass(row, card, signer, face='both', document_path=SPECIMEN_PDF)
+        return send_file(BytesIO(bundle), mimetype='application/vnd.apple.pkpasses', download_name='Specimen_recto_verso.pkpasses')
 
     @app.route('/admin/parametres/apple-wallet', methods=['GET', 'POST'])
     def admin_student_wallet():

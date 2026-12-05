@@ -18,7 +18,8 @@ CERTIFICATE = PAGE + '/certificat-scolarite.pdf'
 CARD_PDF = PAGE + '/carte-etudiante.pdf'
 RECTO = PAGE + '/carte-etudiante/recto.png'
 VERSO = PAGE + '/carte-etudiante/verso.png'
-PATHS = (PAGE, CERTIFICATE, CARD_PDF, RECTO, VERSO, PAGE + '/carte-etudiante.pkpass')
+PATHS = (PAGE, CERTIFICATE, CARD_PDF, RECTO, VERSO, PAGE + '/carte-etudiante.pkpass', PAGE + '/carte-etudiante.pkpasses',
+         PAGE + '/carte-etudiante/verso.pkpass')
 
 
 @pytest.fixture
@@ -64,7 +65,8 @@ def test_documents_are_easy_to_find_and_link_only_to_own_private_routes(document
     assert certificate_link['target'] == '_blank' and 'noopener' in certificate_link['rel']
     assert not soup.select_one(f'a[href="{CERTIFICATE}?download=1"]')
     assert [img['src'] for img in soup.select('[data-student-card-image]')] == [RECTO, VERSO]
-    assert soup.select_one(f'a[href="{CARD_PDF}"]') and 'À signer' in page.text
+    assert soup.select_one(f'a[href="{CARD_PDF}"]') and 'À signer' not in page.text
+    assert [face.figcaption.get_text(strip=True) for face in soup.select('[data-card-face]:not([hidden])')] == ['Recto', 'Verso']
     assert 'Alice DUPONT' in page.text and 'MARTIN' not in page.text
     assert '/admin/' not in str(soup.select_one('.sw-school-documents'))
     assert not soup.select('iframe')
@@ -238,3 +240,19 @@ def test_wallet_link_always_opens_the_matching_authorized_dossier(documents, mon
     with documents.session_transaction() as state:
         state['admin_ok'] = True
     assert documents.get('/consultation-etudiant/alice'+link).status_code == 404
+
+
+def test_printed_card_prefills_the_holder_name_in_handwriting(documents):
+    import pdfplumber
+    with pdfplumber.open(BytesIO(documents.get(CARD_PDF).data)) as student_card:
+        recto, verso = student_card.pages
+        words = recto.extract_words(extra_attrs=['fontname'])
+        identity = next(word for word in words if word['text'] == 'DUPONT')
+        handwritten = next(word for word in words if word['text'] == 'Dupont')
+        assert identity['top'] < 70 and 'LiberationSans' in identity['fontname']
+        assert handwritten['top'] > 119 and 'Kalam' in handwritten['fontname']
+        assert 'Nom prérempli' in recto.extract_text()
+        assert 'Nom prérempli' not in verso.extract_text()
+    update(nom='DURAND')
+    recto_text = PdfReader(BytesIO(documents.get(CARD_PDF).data)).pages[0].extract_text()
+    assert 'Durand' in recto_text and 'Dupont' not in recto_text
