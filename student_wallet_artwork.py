@@ -47,18 +47,18 @@ def _paste_face(sheet, image, x, y, width, height, scale):
 
 
 def _poster(image, side, info, scale):
-    # Keep the header and the side crop clear on varying phone sizes.
+    # The complete landscape card spans the poster below Wallet's native header.
     sheet = Image.new('RGB', (358 * scale, 448 * scale), PAPER)
-    _paste_face(sheet, image, 9, 58, 340, 214, scale)
+    _paste_face(sheet, image, 0, 58, 358, 225, scale)
     draw = ImageDraw.Draw(sheet)
     if side == 'recto':
-        _field(draw, 26, 276, 306, 'Titulaire', info['holder'], scale, size=23, wrap=True)
-        _field(draw, 26, 334, 306, 'Formation', info['course'], scale, size=18, wrap=True)
-        _field(draw, 26, 395, 96, 'Né(e) le', info['birth'], scale, size=16)
-        _field(draw, 130, 395, 96, 'Valable du', info['start'], scale, size=16)
-        _field(draw, 235, 395, 97, 'Au', info['end'], scale, size=16)
+        _field(draw, 26, 289, 306, 'Titulaire', info['holder'], scale, size=23, wrap=True)
+        _field(draw, 26, 346, 306, 'Formation', info['course'], scale, size=18, wrap=True)
+        _field(draw, 26, 400, 96, 'Né(e) le', info['birth'], scale, size=16)
+        _field(draw, 130, 400, 96, 'Valable du', info['start'], scale, size=16)
+        _field(draw, 235, 400, 97, 'Au', info['end'], scale, size=16)
     else:
-        _field(draw, 26, 279, 306, 'Établissement', info['school'], scale, size=23)
+        _field(draw, 26, 289, 306, 'Établissement', info['school'], scale, size=23)
         _line(draw, 26, 334, 306, info['street'], 17, scale)
         _line(draw, 26, 357, 306, info['city'], 17, scale)
         _field(draw, 26, 391, 149, 'Direction', info['director'], scale, size=16)

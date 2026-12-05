@@ -22,7 +22,7 @@
         <a class="sw-link" href="{{ url_for('student_card_document') }}" target="_blank" rel="noopener">{{ icon('file') }} Ouvrir les deux faces en PDF</a>
       </div>
       {% if wallet_available %}
-      <p class="sw-card-instruction">Le bouton ajoute les deux faces de ta carte du ministère. Dans Cartes, balaie pour passer du recto au verso.</p>
+      <p class="sw-card-instruction">Le bouton ajoute les deux faces de ta carte du ministère. Pour agrandir une face depuis Cartes, ouvre les détails de la carte, puis « Carte en grand ».</p>
       {% elif wallet_error %}
       <p class="sw-school-document-notice" role="status">{{ wallet_error }}</p>
       {% endif %}

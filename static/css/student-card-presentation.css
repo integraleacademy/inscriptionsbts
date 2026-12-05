@@ -23,7 +23,7 @@ header, .toolbar {
 header { border-bottom: 1px solid #d5d9e3 }
 h1 { margin: 0; font-size: clamp(16px, 2.4vw, 21px); letter-spacing: -.025em }
 header a { color: #343c68; white-space: nowrap; padding: 12px 0; font-size: 14px; text-underline-offset: .2em }
-.paper { min-width: 0; min-height: 0; padding: 8px; overflow: auto; overscroll-behavior: contain }
+.paper { min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain }
 .paper img {
   display: none;
   width: 100%;
@@ -47,14 +47,36 @@ header a { color: #343c68; white-space: nowrap; padding: 12px 0; font-size: 14px
 .zoom { border: 1px solid #c9cddc; background: white }
 .reduce, #zoom:checked ~ .toolbar .enlarge { display: none }
 #zoom:checked ~ .toolbar .reduce { display: inline }
+#paysage, .toolbar label[for="paysage"], .straighten, .rotation-hint { display: none }
 #recto:focus-visible ~ .toolbar label[for="recto"],
 #verso:focus-visible ~ .toolbar label[for="verso"],
+#paysage:focus-visible ~ .toolbar label[for="paysage"],
 #zoom:focus-visible ~ .toolbar label[for="zoom"], :focus-visible { outline: 3px solid #3367ad; outline-offset: 3px }
+@supports (width: 1cqh) {
+  @media (orientation: portrait) and (max-width: 650px) and (max-aspect-ratio: 2/3) {
+    .paper { position: relative; container-type: size }
+    .toolbar { flex-wrap: wrap; gap: 6px; padding: 6px 8px; font-size: clamp(14px, 4vw, 16px) }
+    .toolbar label { padding-inline: 7px }
+    #zoom:not(:checked) ~ #paysage { display: block }
+    #zoom:not(:checked) ~ .toolbar label[for="paysage"] { display: grid; border: 1px solid #c9cddc }
+    #paysage:checked ~ .toolbar .turn { display: none }
+    #paysage:checked ~ .toolbar .straighten { display: inline }
+    #zoom:not(:checked) ~ #paysage:checked ~ .toolbar .rotation-hint {
+      display: block; flex-basis: 100%; order: -1; margin: 0; text-align: center; font-size: 13px;
+    }
+    #zoom:not(:checked) ~ #paysage:checked ~ .paper { overflow: hidden; --card-rotation: 90deg }
+    #zoom:not(:checked) ~ #paysage:checked ~ .paper img {
+      position: absolute; top: 50%; left: 50%;
+      width: 100cqh; height: 100cqw;
+      transform: translate(-50%, -50%) rotate(var(--card-rotation));
+    }
+  }
+}
 @media (orientation: landscape) and (max-height: 550px) {
   .presentation { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: minmax(0, 1fr) }
   header { grid-column: 2; grid-row: 1; align-self: start; z-index: 1; justify-self: center; border: 0; padding: 0 8px }
   header h1 { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden }
-  .paper { grid-column: 1; grid-row: 1; padding: 4px }
+  .paper { grid-column: 1; grid-row: 1 }
   .toolbar { grid-column: 2; grid-row: 1; flex-direction: column; border: 0; border-left: 1px solid #d5d9e3; padding: 42px 10px 8px }
   .faces { flex-direction: column }
 }

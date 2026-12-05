@@ -12,8 +12,11 @@
     const dx = event.changedTouches[0].clientX - start[0];
     const dy = event.changedTouches[0].clientY - start[1];
     start = null;
-    if (Math.abs(dx) > 55 && Math.abs(dx) > 2 * Math.abs(dy)) {
-      document.getElementById(dx < 0 ? 'verso' : 'recto').click();
+    const vertical = Math.abs(dy) > Math.abs(dx);
+    if (vertical && !getComputedStyle(panel).getPropertyValue('--card-rotation')) return;
+    const [along, across] = vertical ? [dy, dx] : [dx, dy];
+    if (Math.abs(along) > 55 && Math.abs(along) > 2 * Math.abs(across)) {
+      document.getElementById(along < 0 ? 'verso' : 'recto').click();
     }
   }, {passive: true});
   document.querySelectorAll('.control').forEach(input => {

@@ -176,6 +176,8 @@ def test_wallet_bundle_has_two_individually_signed_faces_with_distinct_stable_id
                 expiry = datetime.fromisoformat(payload['expirationDate'])
                 assert (expiry.date() - timedelta(days=1)).strftime('%d/%m/%Y') == facts['end']
                 presentation = fields['backFields'][0]
+                assert presentation['label'] == 'Carte en grand'
+                assert BeautifulSoup(presentation['attributedValue'], 'html.parser').a.text == f'Agrandir le {side}'
                 expected_view = f'https://school.example.test{PAGE}/carte-etudiante/{reference}/presenter/{side}'
                 assert presentation['value'] == expected_view and payload['featuredActions'] == [
                     {'identifier': 'present-card', 'type': 'viewMembership', 'url': expected_view}]
@@ -190,9 +192,10 @@ def test_wallet_bundle_has_two_individually_signed_faces_with_distinct_stable_id
                         assert role+suffix+'.png' in manifest
                     artwork = Image.open(BytesIO(archive.read('artwork' + suffix + '.png')))
                     assert artwork.size == (358*scale, 448*scale)
-                    original = ImageOps.contain(source, (340*scale,214*scale), Image.Resampling.LANCZOS)
-                    x = 9*scale + (340*scale-original.width)//2
-                    y = 58*scale + (214*scale-original.height)//2
+                    original = ImageOps.contain(source, (artwork.width, 225*scale), Image.Resampling.LANCZOS)
+                    assert original.width == artwork.width
+                    x = 0
+                    y = 58*scale + (225*scale-original.height)//2
                     assert ImageChops.difference(original, artwork.crop((x,y,x+original.width,y+original.height))).getbbox() is None
                     strip = Image.open(BytesIO(archive.read('strip' + suffix + '.png')))
                     assert strip.size == (375 * scale, 144 * scale)
