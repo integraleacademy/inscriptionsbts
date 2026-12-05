@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="referrer" content="no-referrer">
   <title>Carte d’étudiant des métiers · Intégrale Academy</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/student-card-presentation.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/student-card-presentation.css', v=2) }}">
 </head>
 <body>
   <main class="presentation">
@@ -16,15 +16,18 @@
     <input class="control" type="radio" name="face" id="recto" aria-label="Recto" {% if initial_face == 'recto' %}checked{% endif %}>
     <input class="control" type="radio" name="face" id="verso" aria-label="Verso" {% if initial_face == 'verso' %}checked{% endif %}>
     <input class="control" type="checkbox" id="zoom" aria-label="Agrandir la carte">
+    <input class="control" type="checkbox" id="paysage" aria-label="Afficher la carte sur le grand côté de l’écran" checked>
     <div class="paper" tabindex="0" role="region" aria-label="Carte étudiante">
       <img class="front" width="1016" height="638" src="{{ recto }}" alt="Recto du modèle original de la carte étudiante">
       <img class="back" width="1016" height="638" src="{{ verso }}" alt="Verso du modèle original de la carte étudiante">
     </div>
     <div class="toolbar">
       <div class="faces"><label for="recto">Recto</label><label for="verso">Verso</label></div>
+      <label for="paysage"><span class="turn">Tourner</span><span class="straighten">Redresser</span></label>
       <label for="zoom" class="zoom"><span class="enlarge">Agrandir</span><span class="reduce">Réduire</span></label>
+      <p class="rotation-hint">Tiens ton téléphone de côté pour présenter la carte.</p>
     </div>
   </main>
-  <script defer src="{{ url_for('static', filename='js/student-card-presentation.js') }}"></script>
+  <script defer src="{{ url_for('static', filename='js/student-card-presentation.js', v=2) }}"></script>
 </body>
 </html>

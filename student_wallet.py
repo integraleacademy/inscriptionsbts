@@ -126,8 +126,8 @@ def _signed_face(side, image, info, card, reference, signer, document_url, prese
     key, cert, team = signer
     expiry = datetime.combine(card.end + timedelta(days=1), time.min, ZoneInfo('Europe/Paris'))
     back = [
-        {'key': 'presentation', 'label': side.capitalize(), 'value': presentation_url,
-         'attributedValue': f'<a href="{escape(presentation_url, quote=True)}">Présenter ma carte en grand</a>'},
+        {'key': 'presentation', 'label': 'Carte en grand', 'value': presentation_url,
+         'attributedValue': f'<a href="{escape(presentation_url, quote=True)}">Agrandir le {side}</a>'},
         {'key': 'document', 'label': 'Document original', 'value': document_url,
          'attributedValue': f'<a href="{escape(document_url, quote=True)}">Ouvrir les deux faces en PDF</a>'},
     ]
