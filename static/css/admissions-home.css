@@ -42,3 +42,19 @@ body.academy-ui.waiting-page { background:#f7f6f2; color:#172d49; }
   .admission-grid { grid-template-columns:1fr; }
   .admission-card img { aspect-ratio:2.65; }
 }
+
+.admissions-signature {
+  display: inline-flex; align-items: center; align-self: flex-start; gap: .55rem;
+  width: max-content; max-width: 100%; padding: .2rem .8rem .2rem .25rem;
+  color: #172a3d; border: 1px solid #dfe4e9; border-radius: .7rem; background: #fff;
+  vertical-align: middle;
+}
+.admissions-wordmark {
+  width: 7.7rem; height: 3.1rem; flex: 0 1 7.7rem;
+  background: #fff url('/static/admissions/integrale-connect.webp') no-repeat .02rem center / 10.1rem auto;
+}
+.admissions-signature > strong {
+  padding: .42rem 0 .42rem .65rem; border-inline-start: 1px solid #cdd6dc;
+  font-family: inherit; font-size: .9rem; line-height: 1.1; font-weight: 750; letter-spacing: -.025em;
+}
+.home-intro .admissions-signature { margin-bottom: .85rem; }
