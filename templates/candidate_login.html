@@ -25,6 +25,7 @@
     <button type="submit" class="access-submit">Me connecter</button>
   </form><a href="{{ url_for('student_forgot_password') }}" class="access-forgot">Mot de passe oublié ?</a>
   <div class="access-first"><b>Première connexion ?</b><p>Ton mot de passe initial est ta date de naissance, au format <strong>JJMMAAAA</strong>, sans espaces ni séparateurs.<br>Exemple : 02/01/2000 devient <strong>02012000</strong>.</p><small>Tu choisiras ensuite ton mot de passe personnel.</small></div>
+  <a href="/application" class="access-back">Accès sur iPhone et iPad</a>
   <a href="/" class="access-back">Revenir à l’accueil</a></div>
 </section>
 <script src="{{ url_for('static', filename='js/student-login.js') }}?v=1" defer></script>

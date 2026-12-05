@@ -37,6 +37,7 @@ from student_wallet import wallet_schema
 from student_wallet_admin import register_wallet_settings
 from student_preview import register_student_preview
 from trainer_access import register_trainer_access
+from apple_campus import register_apple_campus
 from company_portal import register_company_portal
 from daily_login import register_daily_login
 from promotions import register_promotions, ensure_promotions_schema, get_candidate_promotion, list_promotions
@@ -1155,6 +1156,7 @@ register_promotions(app, db, require_admin)
 register_trainer_access(app, db, lambda *args, **kwargs: send_mail(*args, copy_admin=False, **kwargs), require_admin, upload_dir=lambda: UPLOAD_DIR)
 register_planning(app, db, require_admin)
 register_planning_portal(app, db)
+register_apple_campus(app, db)
 register_company_portal(app, db, lambda *args, **kwargs: send_mail(*args, copy_admin=False, **kwargs), require_admin,
                         upload_dir=lambda: UPLOAD_DIR)
 register_trainer_availability(app, db, lambda *args, **kwargs: send_mail(*args, copy_admin=False, **kwargs))

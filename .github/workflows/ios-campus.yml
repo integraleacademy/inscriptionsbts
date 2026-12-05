@@ -1,0 +1,53 @@
+name: Application iPhone et iPad
+on:
+  pull_request:
+    paths:
+      - 'ios/**'
+      - '.github/workflows/ios-campus.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  simulator:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sélectionner Xcode et compiler le simulateur
+        run: |
+          set -eu
+          xcode=$(python3 -c 'from pathlib import Path; import re; apps=[p for p in Path("/Applications").glob("Xcode_26*.app") if re.fullmatch(r"Xcode_26[.0-9]*", p.stem)]; print(max(apps, key=lambda p: tuple(map(int,p.stem[6:].split(".")))))')
+          test -d "$xcode"
+          sudo xcode-select --switch "$xcode/Contents/Developer"
+          xcodebuild -version
+          xcodebuild -project ios/IntegraleAcademy.xcodeproj -scheme IntegraleAcademy -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/campus" CODE_SIGNING_ALLOWED=NO build
+      - name: Préparer une archive pour les appareils Apple
+        run: |
+          set -eu
+          xcodebuild -project ios/IntegraleAcademy.xcodeproj -scheme IntegraleAcademy -configuration Release -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/IntegraleAcademy.xcarchive" CODE_SIGNING_ALLOWED=NO archive
+          ditto -c -k --sequesterRsrc --keepParent "$RUNNER_TEMP/IntegraleAcademy.xcarchive" "$RUNNER_TEMP/IntegraleAcademy.xcarchive.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: archive-iphone-ipad-a-signer
+          path: ${{ runner.temp }}/IntegraleAcademy.xcarchive.zip
+          retention-days: 14
+      - name: Démarrer l’application sur iPhone et iPad
+        run: |
+          set -eu
+          for family in iPhone iPad; do
+            udid=$(xcrun simctl list -j devices available | python3 -c 'import json,sys; groups=json.load(sys.stdin)["devices"]; print(next(d["udid"] for runtime,devices in reversed(sorted(groups.items())) if "iOS-" in runtime for d in devices if d["name"].startswith(sys.argv[1])))' "$family")
+            xcrun simctl boot "$udid"
+            xcrun simctl bootstatus "$udid" -b
+            xcrun simctl install "$udid" "$RUNNER_TEMP/campus/Build/Products/Debug-iphonesimulator/IntegraleAcademy.app"
+            xcrun simctl launch "$udid" com.integraleacademy.campus
+            sleep 3
+            xcrun simctl io "$udid" screenshot "$RUNNER_TEMP/$family.png"
+            xcrun simctl shutdown "$udid"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apercus-iphone-ipad
+          path: |
+            ${{ runner.temp }}/iPhone.png
+            ${{ runner.temp }}/iPad.png
