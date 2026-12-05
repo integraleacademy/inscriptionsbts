@@ -1,12 +1,9 @@
-"""Render the complete Ministry document for posters and the portrait for classic Wallet."""
+"""Embed each complete page of the Ministry card in both Wallet layouts."""
 from functools import lru_cache
 from io import BytesIO
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont, ImageOps
-
-from student_cards import PHOTO_BOX, TEMPLATE_SIZE
-
 
 FONT_DIR = Path(__file__).parent / 'assets/certificates/fonts'
 PAPER = '#ffffff'
@@ -49,17 +46,6 @@ def _paste_face(sheet, image, x, y, width, height, scale):
                          y * scale + (height * scale - scaled.height) // 2))
 
 
-def _thumbnail(image, signed):
-    if signed:
-        # A scan can have different margins or alignment. Keep its entire face.
-        return ImageOps.pad(image, (270, 180), Image.Resampling.LANCZOS, color='white')
-    # The original PDF uses the ISO badge format. Reuse the exact portrait
-    # rectangle used to draw it, including its white margins and the whole face.
-    sx, sy = image.width / TEMPLATE_SIZE[0], image.height / TEMPLATE_SIZE[1]
-    left, top, right, bottom = PHOTO_BOX
-    return image.crop((round(left*sx), round(top*sy), round(right*sx), round(bottom*sy)))
-
-
 def _poster(image, side, info, scale):
     # Keep the header and the side crop clear on varying phone sizes.
     sheet = Image.new('RGB', (358 * scale, 448 * scale), PAPER)
@@ -80,18 +66,12 @@ def _poster(image, side, info, scale):
     return sheet
 
 
-def wallet_images(image, side, info, *, signed, facsimile=False):
+def wallet_images(image, side, info):
     images = {}
-    portrait = _thumbnail(image, signed) if side == 'recto' and not facsimile else None
     for scale, suffix in ((1, ''), (2, '@2x'), (3, '@3x')):
-        assets = {'artwork': _poster(image, side, info, scale)}
-        if facsimile:
-            strip = Image.new('RGB', (375*scale, 144*scale), PAPER)
-            _paste_face(strip, image, 0, 0, 375, 144, scale)
-            assets['strip'] = strip
-        if portrait is not None:
-            assets['thumbnail'] = ImageOps.contain(portrait, (90*scale, 90*scale), Image.Resampling.LANCZOS)
-        for name, asset in assets.items():
+        strip = Image.new('RGB', (375 * scale, 144 * scale), PAPER)
+        _paste_face(strip, image, 0, 0, 375, 144, scale)
+        for name, asset in (('strip', strip), ('artwork', _poster(image, side, info, scale))):
             output = BytesIO()
             asset.save(output, 'PNG')
             images[f'{name}{suffix}.png'] = output.getvalue()

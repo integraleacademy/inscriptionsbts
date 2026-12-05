@@ -45,7 +45,6 @@ FIELDS = {
     'city': (63.07, 107.59, 222.87, 118.95),
     'phone': (63.07, 119.41, 222.21, 130.75),
 }
-TEMPLATE_SIZE = (243.779, 153.071)  # Media box of carte_etudiante_original.pdf, in points.
 PHOTO_BOX = (166.0, 48.2, 231.5, 139.3)
 LOGO_BOX = (178.0, 89.0, 221.0, 132.0)
 ADDRESSES = {

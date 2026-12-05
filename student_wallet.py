@@ -122,28 +122,7 @@ def _archive(files, compression):
     return output.getvalue()
 
 
-def _classic_layout(side, info, fields):
-    def field(key, label, value):
-        # Wallet requires each key to be unique on the front and back.
-        return {'key': 'visible-' + key, 'label': label, 'value': value}
-
-    if side == 'recto':
-        # The name gets a full-width row even when the portrait is present.
-        primary = [field('formation', 'Formation', info['course'])] if info['course'] else []
-        secondary = [field('holder', 'Titulaire', info['holder'])]
-        auxiliary = []
-        if info['birth']:
-            auxiliary.append(field('birth', 'Né(e) le', info['birth']))
-        auxiliary += [field('start', 'Valable du', info['start']), field('end', 'Au', info['end'])]
-    else:
-        primary = [field('school', 'Établissement', info['school'])]
-        # Give both address lines the same full width, like an envelope.
-        secondary = [field('address', info['street'] or 'Adresse', info['city'] or info['street'])] if info['street'] or info['city'] else []
-        auxiliary = [field('director', 'Direction', info['director']), field('phone', 'Téléphone', info['phone'])]
-    return {**fields, 'primaryFields': primary, 'secondaryFields': secondary, 'auxiliaryFields': auxiliary}
-
-
-def _signed_face(side, image, info, card, reference, signer, document_url, presentation_url, facsimile):
+def _signed_face(side, image, info, card, reference, signer, document_url, presentation_url):
     key, cert, team = signer
     expiry = datetime.combine(card.end + timedelta(days=1), time.min, ZoneInfo('Europe/Paris'))
     back = [
@@ -154,6 +133,7 @@ def _signed_face(side, image, info, card, reference, signer, document_url, prese
     ]
     back.extend({'key': name, 'label': label, 'value': info[name]} for name, label in CARD_FACTS if info[name])
     fields = dict(headerFields=[{'key': 'face', 'value': side.capitalize()}], backFields=back)
+    label, value = ('Titulaire', info['holder']) if side == 'recto' else ('Établissement', info['school'])
     # The original serial number is the recto. A second stable serial lets Wallet retain the verso.
     serial = reference if side == 'recto' else reference + '-verso'
     payload = {
@@ -162,14 +142,11 @@ def _signed_face(side, image, info, card, reference, signer, document_url, prese
         'backgroundColor': 'rgb(255, 255, 255)',
         'foregroundColor': 'rgb(34, 39, 67)', 'labelColor': 'rgb(61, 68, 96)', 'sharingProhibited': True,
         'expirationDate': expiry.isoformat(), 'posterGeneric': fields,
+        'storeCard': {**fields, 'secondaryFields': [{'key': 'visible-card', 'label': label, 'value': value}]},
         'featuredActions': [{'identifier': 'present-card', 'type': 'viewMembership', 'url': presentation_url}],
     }
-    if facsimile:
-        label, value = ('Titulaire', info['holder']) if side == 'recto' else ('Établissement', info['school'])
-        payload['storeCard'] = {**fields, 'secondaryFields': [{'key': 'visible-card', 'label': label, 'value': value}]}
-    else:
-        payload['generic'] = _classic_layout(side, info, fields)
-    files = {**_artwork(), **wallet_images(image, side, info, signed=card.signed, facsimile=facsimile), 'pass.json': json.dumps(payload, ensure_ascii=False).encode()}
+    files = {**_artwork(), **wallet_images(image, side, info),
+             'pass.json': json.dumps(payload, ensure_ascii=False).encode()}
     # PassKit requires SHA-1 for the file manifest. The detached CMS signature uses SHA-256.
     manifest = json.dumps({name: sha1(content).hexdigest() for name, content in files.items()}).encode()
     files['manifest.json'] = manifest
@@ -179,7 +156,7 @@ def _signed_face(side, image, info, card, reference, signer, document_url, prese
     return _archive(files, ZIP_DEFLATED)
 
 
-def student_pass(row, card, signer, *, face='recto', facsimile=False, document_path=None,
+def student_pass(row, card, signer, *, face='recto', document_path=None,
                  presentation_path=WALLET_PRESENTATION_PATH):
     if face not in ('recto', 'verso', 'both'):
         raise ValueError('Face de la carte inconnue.')
@@ -193,7 +170,7 @@ def student_pass(row, card, signer, *, face='recto', facsimile=False, document_p
     passes = {}
     for side, image in zip(sides, images):
         presentation_url = base + presentation_path.replace('<reference>', reference).replace('<face>', side)
-        content = _signed_face(side, image, info, card, reference, signer, document_url, presentation_url, facsimile)
+        content = _signed_face(side, image, info, card, reference, signer, document_url, presentation_url)
         if face != 'both':
             return content
         filename = '01-Recto.pkpass' if side == 'recto' else '02-Verso.pkpass'
