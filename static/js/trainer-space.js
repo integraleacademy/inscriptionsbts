@@ -13,7 +13,7 @@
     const report = message => { error.textContent = message; error.hidden = !message; };
     const firstName = value => value.trim().toLocaleLowerCase('fr').replace(/(^|[\s'’\-])(\p{L})/gu, (_, prefix, letter) => prefix + letter.toLocaleUpperCase('fr'));
     function updateActionButtons() {
-      $('trainer-send-access').disabled = busy || dirty || !current?.active || !current.email;
+      $('trainer-send-access').disabled = busy || dirty || !current;
       $('trainer-toggle-status').disabled = busy || dirty;
       $('trainer-account-save-note').textContent = dirty && current ? 'Enregistrez vos modifications avant d’utiliser les actions du compte.' : 'Les accès restent limités aux promotions sélectionnées.';
     }
@@ -116,7 +116,7 @@
       finally { setBusy(false); }
     });
     $('trainer-send-access').addEventListener('click', () => {
-      if (!busy && !dirty && current?.active && current.email) {
+      if (!busy && !dirty && current) {
         window.location.assign('/admin/formateurs/' + encodeURIComponent(current.id) + '/apercu-acces');
       }
     });

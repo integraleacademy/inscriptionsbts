@@ -89,7 +89,9 @@ def admin_post(access,trainer_id,action,**fields):
     if action == 'send-access' and 'preview_token' not in fields:
         preview = client.get(f'/admin/formateurs/{trainer_id}/apercu-acces')
         if preview.status_code == 200:
-            fields['preview_token'] = html.fromstring(preview.data).xpath('//input[@name="preview_token"]/@value')[0]
+            tokens = html.fromstring(preview.data).xpath('//input[@name="preview_token"]/@value')
+            if tokens:
+                fields['preview_token'] = tokens[0]
     return client.post(f'/admin/formateurs/{trainer_id}/{action}',json=dict(csrf_token=csrf(client),**fields))
 
 
@@ -252,6 +254,23 @@ def test_trainer_invitation_requires_current_review_of_same_recipient(access):
     assert admin_post(access, tid, 'update', nom='DUPONT', prenom='Camille',
                       email='updated@example.test', assignments=[]).status_code == 200
     assert admin_post(access, tid, 'send-access', preview_token=token).status_code == 409
+    assert not mails
+
+
+@pytest.mark.parametrize('email,enabled,notice', [
+    (None, True, 'Renseignez l’adresse e-mail'), ('teacher@example.test', False, 'Réactivez le compte'),
+])
+def test_incomplete_or_inactive_trainer_can_preview_without_a_send_action(access, email, enabled, notice):
+    client, db, mails, _ = access
+    tid = create(access)
+    with db() as conn:
+        conn.execute('UPDATE trainers SET email=?,active=? WHERE id=?', (email, enabled, tid))
+    preview = client.get(f'/admin/formateurs/{tid}/apercu-acces')
+    assert preview.status_code == 200
+    page = html.fromstring(preview.text)
+    assert notice in page.text_content() and page.xpath('//iframe/@srcdoc')
+    assert not page.xpath('//input[@name="preview_token"]')
+    assert admin_post(access, tid, 'send-access').status_code == 400
     assert not mails
 
 

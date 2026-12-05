@@ -581,10 +581,13 @@ def register_trainer_access(app, db_connect, send_mail, require_admin, *, upload
             ''', (trainer_id,)).fetchone()
             if not trainer:
                 abort(404)
+            unavailable = ''
             if not trainer['active']:
-                return admin_reply(False,'Réactivez le compte avant d’envoyer un accès.',400,return_url=account_url)
-            if not trainer['email']:
-                return admin_reply(False,'Renseignez l’adresse e-mail du formateur avant d’envoyer ses accès.',400,return_url=account_url)
+                unavailable = 'Réactivez le compte avant d’envoyer un accès.'
+            elif not trainer['email']:
+                unavailable = 'Renseignez l’adresse e-mail du formateur avant d’envoyer ses accès.'
+            if confirming and unavailable:
+                return admin_reply(False,unavailable,400,return_url=account_url)
             purpose = trainer['purpose']
             subject, html = access_message(purpose, 'apercu')
             # Bind the reviewed message to this admin session, recipient and latest grant.
@@ -593,9 +596,9 @@ def register_trainer_access(app, db_connect, send_mail, require_admin, *, upload
             if not confirming:
                 return page('trainer_access_preview.html', title='Aperçu de l’e-mail formateur',
                             name=person_name(trainer['nom'], trainer['prenom']), email=trainer['email'],
-                            subject=subject, email_html=html, account_url=account_url,
+                            subject=subject, email_html=html, account_url=account_url, unavailable=unavailable,
                             send_url=url_for('admin_trainer_send_access', trainer_id=trainer_id, **period),
-                            preview_token=signer.sign(fingerprint).decode('ascii'))
+                            preview_token=signer.sign(fingerprint).decode('ascii') if not unavailable else None)
             receipt = payload().get('preview_token')
             try:
                 reviewed = signer.unsign(receipt, max_age=PREVIEW_TTL) if isinstance(receipt, str) else b''
