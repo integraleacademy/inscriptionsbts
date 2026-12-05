@@ -22,6 +22,16 @@ jobs:
           sudo xcode-select --switch "$xcode/Contents/Developer"
           xcodebuild -version
           xcodebuild -project ios/IntegraleAcademy.xcodeproj -scheme IntegraleAcademy -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/campus" CODE_SIGNING_ALLOWED=NO build
+      - name: Préparer une archive pour les appareils Apple
+        run: |
+          set -eu
+          xcodebuild -project ios/IntegraleAcademy.xcodeproj -scheme IntegraleAcademy -configuration Release -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/IntegraleAcademy.xcarchive" CODE_SIGNING_ALLOWED=NO archive
+          ditto -c -k --sequesterRsrc --keepParent "$RUNNER_TEMP/IntegraleAcademy.xcarchive" "$RUNNER_TEMP/IntegraleAcademy.xcarchive.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: archive-iphone-ipad-a-signer
+          path: ${{ runner.temp }}/IntegraleAcademy.xcarchive.zip
+          retention-days: 14
       - name: Démarrer l’application sur iPhone et iPad
         run: |
           set -eu
