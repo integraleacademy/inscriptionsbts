@@ -53,6 +53,7 @@ def issue(csr, authority, *, uid=wallet.PASS_TYPE, expired=False):
 def setup_csr(client):
     auth(client)
     page = client.get(SETTINGS)
+    assert 'js/main_admin.js' not in page.text
     token = BeautifulSoup(page.data, 'html.parser').select_one('[name=csrf_token]')['value']
     result = client.post(SETTINGS, data={'action': 'csr', 'csrf_token': token})
     assert result.status_code == 200 and result.mimetype == 'application/pkcs10'

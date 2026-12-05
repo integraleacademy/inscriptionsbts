@@ -10,7 +10,7 @@
 {% set is_trainer_admin = request.path.startswith('/admin/formateurs') %}
 {% set is_promotions_admin = request.path.startswith('/admin/promotions') %}
 {% set is_planning_admin = request.path.startswith('/admin/planning') %}
-{% set is_admin_settings = request.path == '/admin/parametres' %}
+{% set is_admin_settings = request.path == '/admin/parametres' or request.endpoint == 'admin_student_wallet' %}
 {% set is_planning_catalog = request.path in ['/admin/matieres', '/admin/salles'] %}
 {% set is_portal_planning = request.endpoint in ['trainer_planning', 'student_planning'] %}
 {% set is_admin = (request.path.startswith('/admin') and 'login' not in request.path) or request.path.startswith('/parcoursup') %}
