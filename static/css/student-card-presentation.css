@@ -53,7 +53,8 @@ header a { color: #343c68; white-space: nowrap; padding: 12px 0; font-size: 14px
 #paysage:focus-visible ~ .toolbar label[for="paysage"],
 #zoom:focus-visible ~ .toolbar label[for="zoom"], :focus-visible { outline: 3px solid #3367ad; outline-offset: 3px }
 @supports (width: 1cqh) {
-  @media (orientation: portrait) and (max-width: 650px) and (max-aspect-ratio: 2/3) {
+  /* Rotate only when the long side still has room for the header and the face controls. */
+  @media (orientation: portrait) and (max-width: 650px) and (min-height: calc(100vw + 9rem)) {
     .paper { position: relative; container-type: size }
     .toolbar { flex-wrap: wrap; gap: 6px; padding: 6px 8px; font-size: clamp(14px, 4vw, 16px) }
     .toolbar label { padding-inline: 7px }
