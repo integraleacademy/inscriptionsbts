@@ -1,4 +1,5 @@
 """Use the same two-sided card for the student PDF, previews and Wallet."""
+from base64 import b64encode
 from contextlib import closing
 from dataclasses import dataclass
 from datetime import date
@@ -20,6 +21,7 @@ from candidate_messages import _equal
 
 CARD_PDF_PATH = '/espace/documents/carte-etudiante.pdf'
 WALLET_PDF_PATH = '/espace/documents/carte-etudiante/<reference>.pdf'
+WALLET_PRESENTATION_PATH = '/espace/documents/carte-etudiante/<reference>/presenter/<face>'
 _RENDER_LOCK = Lock()  # All PDFium card rendering must be serialized across Flask threads.
 _MAX_FACE_BYTES = 12 * 1024 * 1024
 
@@ -57,6 +59,17 @@ def card_faces(content, pages):
     # Both the portal and Wallet rasterize this exact PDF at the same resolution.
     with _RENDER_LOCK, pdfplumber.open(BytesIO(content)) as pdf:
         return [pdf.pages[index].to_image(resolution=300, antialias=True).original.convert('RGB') for index in pages]
+
+
+def present_card(card, face, pdf_url):
+    # Load both sides from the same PDF revision, including previously filed scans.
+    images = []
+    for image in card_faces(card.pdf, (0, 1)):
+        output = BytesIO()
+        image.save(output, 'PNG')
+        images.append('data:image/png;base64,' + b64encode(output.getvalue()).decode('ascii'))
+    return render_template('student_card_presentation.html', recto=images[0], verso=images[1],
+                           initial_face=face, pdf_url=pdf_url)
 
 
 def _read_face(upload, side):

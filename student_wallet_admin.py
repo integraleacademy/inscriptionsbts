@@ -8,12 +8,13 @@ from PIL import Image, ImageDraw
 
 from candidate_messages import _equal
 from security_intake import today as paris_today
-from student_card_copies import StudentCard
+from student_card_copies import StudentCard, present_card
 from student_cards import student_card_dates, student_card_pdf
 from student_wallet import PASS_TYPE, activate_certificate, certificate_request, current_signer, student_pass
 
 
 SPECIMEN_PDF = '/admin/parametres/apple-wallet/specimen.pdf'
+SPECIMEN_PRESENTATION = '/admin/parametres/apple-wallet/specimen/presenter/<face>'
 
 
 def _specimen():
@@ -42,13 +43,19 @@ def register_wallet_settings(app, db_connect, require_admin):
             response.vary.add('Cookie')
         return response
 
+    @app.get(SPECIMEN_PRESENTATION, defaults={'extension': 'presentation'})
+    @app.get('/admin/parametres/apple-wallet/specimen-<style>.<extension>')
     @app.get('/admin/parametres/apple-wallet/specimen.<extension>')
-    def admin_wallet_specimen(extension):
-        if extension not in ('pdf', 'pkpasses'):
+    def admin_wallet_specimen(extension, face=None, style=None):
+        if style is not None and (style != 'modele' or extension != 'pkpasses'):
+            abort(404)
+        if extension not in ('pdf', 'pkpasses') and not (extension == 'presentation' and face in ('recto', 'verso')):
             abort(404)
         if not require_admin():
             return redirect(url_for('login', next=request.path))
         row, card = _specimen()
+        if face:
+            return present_card(card, face, SPECIMEN_PDF)
         if extension == 'pdf':
             return send_file(BytesIO(card.pdf), mimetype='application/pdf', download_name='Specimen_recto_verso.pdf')
         with closing(db_connect()) as conn:
@@ -58,7 +65,8 @@ def register_wallet_settings(app, db_connect, require_admin):
                 signer = None
         if not signer:
             abort(503, 'Cartes Apple est momentanément indisponible.')
-        bundle = student_pass(row, card, signer, face='both', document_path=SPECIMEN_PDF)
+        bundle = student_pass(row, card, signer, face='both', facsimile=style == 'modele', document_path=SPECIMEN_PDF,
+                              presentation_path=SPECIMEN_PRESENTATION)
         return send_file(BytesIO(bundle), mimetype='application/vnd.apple.pkpasses', download_name='Specimen_recto_verso.pkpasses')
 
     @app.route('/admin/parametres/apple-wallet', methods=['GET', 'POST'])

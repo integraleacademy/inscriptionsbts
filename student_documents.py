@@ -5,7 +5,7 @@ from functools import wraps
 from io import BytesIO
 import re
 
-from flask import abort, g, redirect, render_template, request, send_file, session
+from flask import abort, g, redirect, render_template, request, send_file, session, url_for
 from werkzeug.exceptions import NotFound
 from werkzeug.utils import secure_filename
 
@@ -14,7 +14,8 @@ from admission_journey import confirmed_enrollment
 from candidate_access import get_authenticated_student
 from candidate_photos import load_candidate_portrait
 from certificates import certificate_pdf
-from student_card_copies import CARD_PDF_PATH, WALLET_PDF_PATH, StudentCard, card_faces, card_reference, signed_card
+from student_card_copies import (CARD_PDF_PATH, WALLET_PDF_PATH, WALLET_PRESENTATION_PATH,
+                                 StudentCard, card_faces, card_reference, present_card, signed_card)
 from student_cards import CARD_FACTS, card_information, student_card_dates, student_card_pdf
 from student_wallet import current_signer, student_pass
 
@@ -48,8 +49,12 @@ def register_student_documents(app, db_connect, upload_dir):
             if reference and not re.fullmatch('[a-f0-9]{64}', reference):
                 abort(404)
             identity = get_authenticated_student(app, db_connect, allow_initial=True)
-            if request.endpoint == 'student_card_document' and (not identity or identity['must_change']):
-                session['_return_to_student_card'] = reference or True
+            if request.endpoint == 'student_card_document':
+                face = kwargs.get('face')
+                if face is not None and face not in ('recto', 'verso'):
+                    abort(404)
+                if not identity or identity['must_change']:
+                    session['_return_to_student_card'] = {'reference': reference, 'face': face} if face else reference or True
             if not identity:
                 return redirect('/espace/connexion')
             if identity['must_change']:
@@ -134,7 +139,7 @@ def register_student_documents(app, db_connect, upload_dir):
             'student_documents.html', title='Mes documents · Intégrale Academy', row=row,
             year=candidate_year(row), certificate_error=certificate_error, card_error=card_error,
             wallet_available=not card_error and wallet_signer() is not None, wallet_error=wallet_error,
-            card=card, card_facts=CARD_FACTS, card_info=card_information(row, card) if card else {},
+            reference=card_reference(row['id']), card=card, card_facts=CARD_FACTS, card_info=card_information(row, card) if card else {},
         ), status
 
     def file_response(content, row, title, extension, mimetype):
@@ -148,36 +153,42 @@ def register_student_documents(app, db_connect, upload_dir):
     def student_documents(row):
         return documents_page(row)
 
+    @app.get(WALLET_PRESENTATION_PATH)
     @app.get(WALLET_PDF_PATH)
     @app.get(CARD_PDF_PATH)
     @student_required
-    def student_card_document(row, reference=None):
+    def student_card_document(row, reference=None, face=None):
         if enrollment_message(row):
             return documents_page(row, status=403)
         try:
             card = card_document(row)
         except ValueError:
             return documents_page(row, status=409)
+        if face:
+            return present_card(card, face, url_for('student_card_document', reference=reference))
         return file_response(card.pdf, row, 'Carte_etudiant_des_metiers', 'pdf', 'application/pdf')
 
-    def wallet_response(row, face):
+    def wallet_response(row, face, *, facsimile=False):
         if enrollment_message(row):
             return documents_page(row, status=403)
         signer = wallet_signer()
         if signer is None:
             return documents_page(row, status=503, wallet_error='L’ajout à Cartes Apple est momentanément indisponible.')
         try:
-            content = student_pass(row, card_document(row), signer, face=face)
+            content = student_pass(row, card_document(row), signer, face=face, facsimile=facsimile)
         except ValueError:
             return documents_page(row, status=409)
         if face == 'both':
             return file_response(content, row, 'Carte_recto_verso', 'pkpasses', 'application/vnd.apple.pkpasses')
         return file_response(content, row, f'Carte_{face}', 'pkpass', 'application/vnd.apple.pkpass')
 
+    @app.get('/espace/documents/carte-etudiante/<style>.pkpasses')
     @app.get('/espace/documents/carte-etudiante.pkpasses')
     @student_required
-    def student_card_wallet_bundle(row):
-        return wallet_response(row, 'both')
+    def student_card_wallet_bundle(row, style=None):
+        if style not in (None, 'modele'):
+            abort(404)
+        return wallet_response(row, 'both', facsimile=style == 'modele')
 
     @app.get('/espace/documents/carte-etudiante/<face>.pkpass')
     @app.get('/espace/documents/carte-etudiante.pkpass')

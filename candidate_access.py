@@ -220,6 +220,8 @@ def register_candidate_access(app, db_connect, send_mail, log_event=None):
 
     def after_login():
         destination = session.pop('_return_to_student_card', None)
+        if isinstance(destination, dict) and destination.get('face') in ('recto', 'verso'):
+            return safe_redirect('student_card_document', reference=destination['reference'], face=destination['face'])
         if destination:
             return safe_redirect('student_card_document', reference=destination if isinstance(destination, str) else None)
         return safe_redirect('student_dashboard')

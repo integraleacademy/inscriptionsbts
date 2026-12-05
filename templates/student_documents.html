@@ -18,10 +18,11 @@
         {% if wallet_available %}
         <a class="sw-wallet-badge" href="{{ url_for('student_card_wallet_bundle') }}"><img src="{{ url_for('static', filename='ajouter-a-cartes-apple.svg') }}" width="143" height="44" alt="Ajouter le recto et le verso à Cartes Apple"></a>
         {% endif %}
+        <a class="sw-link" href="{{ url_for('student_card_document', reference=reference, face='recto') }}" target="_blank" rel="noopener">Présenter ma carte en grand</a>
         <a class="sw-link" href="{{ url_for('student_card_document') }}" target="_blank" rel="noopener">{{ icon('file') }} Ouvrir les deux faces en PDF</a>
       </div>
       {% if wallet_available %}
-      <p class="sw-card-instruction">Sur iPhone, ajoute les deux cartes ensemble. Tu les retrouveras dans Cartes sous « Recto » et « Verso ».</p>
+      <p class="sw-card-instruction">Sur iPhone, le bouton ajoute le recto et le verso ensemble. Tu préfères voir les deux faces telles qu’elles sont imprimées dans Cartes ? <a class="sw-link" href="{{ url_for('student_card_wallet_bundle', style='modele') }}">Ajouter le modèle original</a>.</p>
       {% elif wallet_error %}
       <p class="sw-school-document-notice" role="status">{{ wallet_error }}</p>
       {% endif %}
@@ -29,7 +30,7 @@
         {% for face, label in [('recto', 'Recto'), ('verso', 'Verso')] %}
         <figure id="student-card-{{ face }}" data-card-face="{{ face }}">
           <figcaption>{{ label }}</figcaption>
-          <a class="sw-card-zoom" href="{{ url_for('student_card_image', face=face) }}" target="_blank" rel="noopener" aria-label="Agrandir le {{ face }} de ma carte étudiante">
+          <a class="sw-card-zoom" href="{{ url_for('student_card_document', reference=reference, face=face) }}" target="_blank" rel="noopener" aria-label="Agrandir le {{ face }} de ma carte étudiante">
             <img src="{{ url_for('student_card_image', face=face) }}" alt="{{ label }} de la carte étudiante de {{ person_name(row.nom, row.prenom) }}" width="1016" height="638" decoding="async" data-student-card-image>
           </a>
           <p class="sw-school-document-notice" data-card-image-error hidden>L’image n’a pas pu être chargée. <a class="sw-link" href="{{ url_for('student_documents') }}">Réessayer</a></p>
