@@ -69,6 +69,7 @@ body.academy-ui.workspace-page.enrollments-page{--academy-workspace-gutter:20px}
 .access-recipients [role=status] { margin: 10px 0 0; font-size: 14px; }
 .access-recipients [role=status]:empty { margin: 0; }
 .enrollment-access iframe { width: 100%; height: clamp(440px, 72vh, 830px); box-sizing: border-box; border: 1px solid #d5e2d9; border-radius: 16px; background: #fff; }
+.enrollment-access .access-confirm { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; margin: 18px 0; }
 .enrollment-access .access-exclusions { margin-bottom: 16px; background: #fff8eb; border-color: #e7d4a9; }
 .access-exclusions ul { margin-bottom: 0; }
 .access-results { margin-top: 16px; }

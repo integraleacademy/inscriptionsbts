@@ -232,6 +232,7 @@ def run_startup_integrity_checks():
         "static/css/academy-vibrant.css",
         "templates/trainer_availability.html",
         "templates/trainer_detail.html",
+        "templates/trainer_access_preview.html",
         "static/css/trainer-availability.css",
         "static/js/trainer-availability.js",
         "static/css/trainer-workload.css",
