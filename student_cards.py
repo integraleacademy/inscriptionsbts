@@ -95,10 +95,7 @@ def _text(drawing, key, value, height, size=7):
     drawing.drawString(left + 1, height - (top + bottom) / 2 - fitted * .34, value)
 
 
-def student_card_pdf(row, photo, *, start=None, end=None, layout='carte'):
-    row = dict(row)
-    if layout not in ('a4', 'carte'):
-        raise ValueError('Choisissez le format carte pour l’impression sur badge.')
+def student_card_details(row, photo, *, start=None, end=None):
     if not row.get('nom') or not row.get('prenom'):
         raise ValueError('Renseignez le nom et le prénom dans l’onglet Informations.')
     birth = _date(row.get('date_naissance'), 'date de naissance')
@@ -113,6 +110,14 @@ def student_card_pdf(row, photo, *, start=None, end=None, layout='carte'):
         raise ValueError('Renseignez le parcours présentiel ou distanciel dans la fiche.')
     if photo is None:
         raise ValueError('Ajoutez une photo d’identité au dossier avant de générer la carte.')
+    return birth, first, last
+
+
+def student_card_pdf(row, photo, *, start=None, end=None, layout='carte'):
+    row = dict(row)
+    if layout not in ('a4', 'carte'):
+        raise ValueError('Choisissez le format carte pour l’impression sur badge.')
+    birth, first, last = student_card_details(row, photo, start=start, end=end)
     if FONT not in pdfmetrics.getRegisteredFontNames():
         pdfmetrics.registerFont(TTFont(FONT, str(ROOT / 'assets/certificates/fonts/LiberationSans-Regular.ttf')))
     street, city = ADDRESSES[row['mode']]

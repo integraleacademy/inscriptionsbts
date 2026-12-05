@@ -32,6 +32,8 @@ from candidate_documents import DOC_FIELDS, document_name, load_verif_docs, regi
 from london_mobility import has_mobility_archive, london_context, register_london_mobility
 from student_cards import register_student_cards, student_card_dates
 from student_documents import register_student_documents
+from student_wallet import wallet_schema
+from student_wallet_admin import register_wallet_settings
 from student_preview import register_student_preview
 from trainer_access import register_trainer_access
 from company_portal import register_company_portal
@@ -741,6 +743,7 @@ CREATE TABLE IF NOT EXISTS candidats (
     """)
     ensure_cyclades_schema(conn)
     ensure_formation_schema(conn)
+    wallet_schema(conn)
     conn.commit()
     conn.close()
 
@@ -1131,6 +1134,7 @@ register_candidate_creation(app, db, require_admin, normalize_candidate_names, l
 register_candidate_import(app, db, require_admin, normalize_candidate_names)
 register_student_cards(app, db, lambda: UPLOAD_DIR, require_admin)
 register_student_documents(app, db, lambda: UPLOAD_DIR)
+register_wallet_settings(app, db, require_admin)
 candidate_workflow_response = register_candidate_workflows(
     app, db, lambda *args, **kwargs: send_mail(*args, **kwargs),
     lambda *args, **kwargs: send_sms_brevo(*args, **kwargs), log_event,

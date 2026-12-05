@@ -10,4 +10,5 @@
     {% if not row.date_naissance %}<p class="student-card-missing" role="status">Complétez la date de naissance dans l’onglet Informations.</p>{% endif %}
     <div class="certificate-actions"><button type="submit" class="btn" name="download" value="0">Prévisualiser la carte</button><button type="submit" class="btn primary" name="download" value="1">Générer le PDF à imprimer</button></div>
   </form>
+  {% if has_student_wallet_settings %}<a class="sw-link" href="{{ url_for('admin_student_wallet') }}">Configurer les cartes étudiantes sur iPhone</a>{% endif %}
 </section>

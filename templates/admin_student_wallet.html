@@ -1,0 +1,33 @@
+{% extends 'base.html' %}
+{% block page_styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/admin-settings.css') }}?v=2">{% endblock %}
+{% block body_class %}settings-page{% endblock %}
+{% block content %}
+<div class="settings-app">
+  <header class="settings-heading"><a href="/admin/parametres">← Paramètres</a><h1>Cartes <em>Apple.</em></h1><span>Carte étudiante Intégrale Academy sur iPhone</span></header>
+  <section class="settings-card" aria-label="Certificat Apple Wallet">
+    <div class="settings-content">
+      {% if problem %}<p class="settings-message error" role="alert">{{ problem }}</p>{% endif %}
+      {% if expires %}
+        <p class="settings-message" role="status"><strong>Cartes Apple est activé.</strong> Le certificat de signature est valable jusqu’au {{ expires }}. Les étudiants peuvent ajouter leur carte depuis « Mes documents ».</p>
+      {% else %}
+        <p class="settings-message" role="status">Le bouton apparaîtra dans « Mes documents » dès que vous aurez importé le certificat Apple.</p>
+      {% endif %}
+      <h2>1. Télécharger la demande</h2>
+      <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ candidate_message_csrf() }}">
+        <button class="settings-button" type="submit" name="action" value="csr">Télécharger la demande de certificat</button>
+      </form>
+      <h2>2. Obtenir le certificat auprès d’Apple</h2>
+      <p>Dans <a href="https://developer.apple.com/account/resources/identifiers/list/passTypeId" target="_blank" rel="noopener noreferrer" lang="en">Identifiers</a>, cliquez sur « + », choisissez « Pass Type IDs » et enregistrez l’identifiant <strong>{{ pass_type }}</strong> avec la description « Carte étudiante Intégrale Academy ». Si cet identifiant existe déjà dans votre équipe, sélectionnez-le.</p>
+      <p>Dans <a href="https://developer.apple.com/account/resources/certificates/add" target="_blank" rel="noopener noreferrer" lang="en">Certificates</a>, choisissez « Pass Type ID Certificate » et l’identifiant de la carte. Envoyez la demande téléchargée à l’étape 1, puis téléchargez le certificat délivré par Apple.</p>
+      <h2>3. Importer le certificat</h2>
+      <form method="post" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ candidate_message_csrf() }}">
+        <label for="wallet-certificate">Certificat Apple (.cer)</label>
+        <input id="wallet-certificate" name="certificate" type="file" accept=".cer" required>
+        <button class="settings-button primary" type="submit" name="action" value="install">{{ 'Renouveler le certificat' if expires else 'Activer les cartes sur iPhone' }}</button>
+      </form>
+    </div>
+  </section>
+</div>
+{% endblock %}
