@@ -9,6 +9,7 @@
       {% if problem %}<p class="settings-message error" role="alert">{{ problem }}</p>{% endif %}
       {% if expires %}
         <p class="settings-message" role="status"><strong>Cartes Apple est activé.</strong> Le certificat de signature est valable jusqu’au {{ expires }}. Les étudiants peuvent ajouter leur carte depuis « Mes documents ».</p>
+        <p><a class="settings-button" href="{{ url_for('admin_wallet_specimen', extension='pkpasses') }}">Tester le recto et le verso avec un spécimen</a></p>
       {% else %}
         <p class="settings-message" role="status">Le bouton apparaîtra dans « Mes documents » dès que vous aurez importé le certificat Apple.</p>
       {% endif %}

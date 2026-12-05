@@ -1,5 +1,5 @@
 <section class="sheet-card student-card-section" aria-labelledby="student-card-title">
-  <div class="sheet-section-heading"><div><h2 id="student-card-title">Carte d’étudiant des métiers</h2><p>Imprimez la carte. Faites signer l’apprenti au recto et la direction du CFA au verso.</p></div></div>
+  <div class="sheet-section-heading"><div><h2 id="student-card-title">Carte d’étudiant des métiers</h2><p>Les deux faces du modèle sont disponibles dans l’espace étudiant et dans Cartes Apple.</p></div></div>
   <form action="{{ url_for('admin_candidate_student_card', cid=row.id) }}" method="get" target="_blank" rel="noopener" class="student-card-form">
     <div class="student-card-fields">
       <label class="sheet-field"><span>Valable du</span><input type="date" name="debut" value="{{ student_card_dates.start }}" required></label>
