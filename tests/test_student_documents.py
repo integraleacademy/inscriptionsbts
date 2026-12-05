@@ -207,7 +207,8 @@ def test_card_rejects_unknown_face_and_deleted_membership(documents):
     assert documents.get(RECTO).headers['Location'] == '/espace/connexion'
 
 
-def test_full_size_card_returns_after_student_login_and_initial_password_change(documents, monkeypatch):
+@pytest.mark.parametrize('presentation', [False, True])
+def test_full_size_card_returns_after_student_login_and_initial_password_change(documents, monkeypatch, presentation):
     from werkzeug.security import generate_password_hash
     monkeypatch.setattr(application.app, 'secret_key', 'student-documents-login-test')
     documents = application.app.test_client()
@@ -218,13 +219,15 @@ def test_full_size_card_returns_after_student_login_and_initial_password_change(
     def csrf(path):
         return BeautifulSoup(documents.get(path).data, 'html.parser').select_one('[name=csrf_token]')['value']
 
-    link = f"{PAGE}/carte-etudiante/{card_reference('alice')}.pdf"
+    base = f"{PAGE}/carte-etudiante/{card_reference('alice')}"
+    link = base + ('/presenter/verso' if presentation else '.pdf')
     assert documents.get(link).location == '/espace/connexion'
     login = documents.post('/espace/connexion', data=dict(nom='DUPONT', password=password, csrf_token=csrf('/espace/connexion')))
     assert login.location == '/espace/mot-de-passe'
     changed = documents.post(login.location, data=dict(current_password=password, new_password='New student password',
                              confirm_password='New student password', csrf_token=csrf(login.location)))
-    assert changed.location == link and documents.get(changed.location).mimetype == 'application/pdf'
+    assert changed.location == link
+    assert documents.get(changed.location).mimetype == ('text/html' if presentation else 'application/pdf')
 
 
 def test_wallet_link_always_opens_the_matching_authorized_dossier(documents, monkeypatch):
@@ -256,3 +259,22 @@ def test_printed_card_prefills_the_holder_name_in_handwriting(documents):
     update(nom='DURAND')
     recto_text = PdfReader(BytesIO(documents.get(CARD_PDF).data)).pages[0].extract_text()
     assert 'Durand' in recto_text and 'Dupont' not in recto_text
+
+def test_presentation_contains_both_originals_and_opens_to_requested_face(documents):
+    from base64 import b64decode
+    reference = card_reference('alice')
+    for index, face in enumerate(('recto', 'verso')):
+        path = f"{PAGE}/carte-etudiante/{reference}/presenter/{face}"
+        response = documents.get(path)
+        private(response)
+        soup = BeautifulSoup(response.data, 'html.parser')
+        assert soup.select_one('input[type=radio][checked]')['id'] == face
+        assert soup.select_one('a')['href'] == f"{PAGE}/carte-etudiante/{reference}.pdf"
+        images = soup.select('.paper img')
+        assert len(images) == 2
+        encoded = images[index]['src'].split(',', 1)[1]
+        assert b64decode(encoded) == documents.get((RECTO, VERSO)[index]).data
+    assert documents.get(f"{PAGE}/carte-etudiante/{card_reference('bob')}/presenter/recto").status_code == 404
+    assert documents.get(f"{PAGE}/carte-etudiante/{reference}/presenter/bad").status_code == 404
+    update(statut='annulee')
+    assert documents.get(path).status_code == 403

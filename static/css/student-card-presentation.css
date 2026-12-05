@@ -1,0 +1,60 @@
+:root {
+  font: 16px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #242a49;
+  background: #e9ebf1;
+}
+* { box-sizing: border-box }
+body { margin: 0 }
+.presentation {
+  height: 100vh;
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+header, .toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px clamp(12px, 3vw, 36px);
+  background: #fff;
+}
+header { border-bottom: 1px solid #d5d9e3 }
+h1 { margin: 0; font-size: clamp(16px, 2.4vw, 21px); letter-spacing: -.025em }
+header a { color: #343c68; white-space: nowrap; padding: 12px 0; font-size: 14px; text-underline-offset: .2em }
+.paper { min-width: 0; min-height: 0; padding: 8px; overflow: auto; overscroll-behavior: contain }
+.paper img {
+  display: none;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.control {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+#recto:checked ~ .paper .front, #verso:checked ~ .paper .back { display: block }
+#zoom:checked ~ .paper img { width: max(155%, 1016px); height: auto }
+.toolbar { justify-content: center; border-top: 1px solid #d5d9e3 }
+.faces { display: flex; padding: 3px; border-radius: 12px; background: #edf0f5 }
+.toolbar label { display: grid; place-items: center; min-height: 44px; padding: 0 18px; border-radius: 9px; font-weight: 600; cursor: pointer }
+#recto:checked ~ .toolbar label[for="recto"], #verso:checked ~ .toolbar label[for="verso"] { background: #343b66; color: white }
+.zoom { border: 1px solid #c9cddc; background: white }
+.reduce, #zoom:checked ~ .toolbar .enlarge { display: none }
+#zoom:checked ~ .toolbar .reduce { display: inline }
+#recto:focus-visible ~ .toolbar label[for="recto"],
+#verso:focus-visible ~ .toolbar label[for="verso"],
+#zoom:focus-visible ~ .toolbar label[for="zoom"], :focus-visible { outline: 3px solid #3367ad; outline-offset: 3px }
+@media (orientation: landscape) and (max-height: 550px) {
+  .presentation { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: minmax(0, 1fr) }
+  header { grid-column: 2; grid-row: 1; align-self: start; z-index: 1; justify-self: center; border: 0; padding: 0 8px }
+  header h1 { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden }
+  .paper { grid-column: 1; grid-row: 1; padding: 4px }
+  .toolbar { grid-column: 2; grid-row: 1; flex-direction: column; border: 0; border-left: 1px solid #d5d9e3; padding: 42px 10px 8px }
+  .faces { flex-direction: column }
+}

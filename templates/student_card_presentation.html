@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <title>Carte d’étudiant des métiers · Intégrale Academy</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/student-card-presentation.css') }}">
+</head>
+<body>
+  <main class="presentation">
+    <header>
+      <h1>Carte d’étudiant des métiers</h1>
+      <a href="{{ pdf_url }}">Ouvrir le PDF</a>
+    </header>
+    <input class="control" type="radio" name="face" id="recto" aria-label="Recto" {% if initial_face == 'recto' %}checked{% endif %}>
+    <input class="control" type="radio" name="face" id="verso" aria-label="Verso" {% if initial_face == 'verso' %}checked{% endif %}>
+    <input class="control" type="checkbox" id="zoom" aria-label="Agrandir la carte">
+    <div class="paper" tabindex="0" role="region" aria-label="Carte étudiante">
+      <img class="front" width="1016" height="638" src="{{ recto }}" alt="Recto du modèle original de la carte étudiante">
+      <img class="back" width="1016" height="638" src="{{ verso }}" alt="Verso du modèle original de la carte étudiante">
+    </div>
+    <div class="toolbar">
+      <div class="faces"><label for="recto">Recto</label><label for="verso">Verso</label></div>
+      <label for="zoom" class="zoom"><span class="enlarge">Agrandir</span><span class="reduce">Réduire</span></label>
+    </div>
+  </main>
+  <script defer src="{{ url_for('static', filename='js/student-card-presentation.js') }}"></script>
+</body>
+</html>

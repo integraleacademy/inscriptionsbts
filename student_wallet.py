@@ -17,7 +17,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.hazmat.primitives.serialization import pkcs7
 from cryptography.x509.oid import NameOID
 
-from student_card_copies import WALLET_PDF_PATH, card_faces, card_reference
+from student_card_copies import WALLET_PDF_PATH, WALLET_PRESENTATION_PATH, card_faces, card_reference
 from student_cards import CARD_FACTS, card_information
 from student_wallet_artwork import wallet_images
 
@@ -106,10 +106,11 @@ def current_signer(conn, secret):
 @lru_cache(maxsize=1)
 def _artwork():
     files = {}
-    for path in ASSETS.glob('icon*.png'):
-        icon = path.read_bytes()
-        for role in ('icon', 'logo', 'primaryLogo'):
-            files[path.name.replace('icon', role, 1)] = icon
+    for suffix in ('', '@2x', '@3x'):
+        files['icon' + suffix + '.png'] = (ASSETS / ('icon' + suffix + '.png')).read_bytes()
+        # The heading is taken from the school's blank Ministry card template.
+        heading = (ASSETS / ('logo' + suffix + '.png')).read_bytes()
+        files['logo' + suffix + '.png'] = files['primaryLogo' + suffix + '.png'] = heading
     return files
 
 
@@ -121,25 +122,54 @@ def _archive(files, compression):
     return output.getvalue()
 
 
-def _signed_face(side, image, info, card, reference, signer, document_url):
+def _classic_layout(side, info, fields):
+    def field(key, label, value):
+        # Wallet requires each key to be unique on the front and back.
+        return {'key': 'visible-' + key, 'label': label, 'value': value}
+
+    if side == 'recto':
+        # The name gets a full-width row even when the portrait is present.
+        primary = [field('formation', 'Formation', info['course'])] if info['course'] else []
+        secondary = [field('holder', 'Titulaire', info['holder'])]
+        auxiliary = []
+        if info['birth']:
+            auxiliary.append(field('birth', 'Né(e) le', info['birth']))
+        auxiliary += [field('start', 'Valable du', info['start']), field('end', 'Au', info['end'])]
+    else:
+        primary = [field('school', 'Établissement', info['school'])]
+        # Give both address lines the same full width, like an envelope.
+        secondary = [field('address', info['street'] or 'Adresse', info['city'] or info['street'])] if info['street'] or info['city'] else []
+        auxiliary = [field('director', 'Direction', info['director']), field('phone', 'Téléphone', info['phone'])]
+    return {**fields, 'primaryFields': primary, 'secondaryFields': secondary, 'auxiliaryFields': auxiliary}
+
+
+def _signed_face(side, image, info, card, reference, signer, document_url, presentation_url, facsimile):
     key, cert, team = signer
     expiry = datetime.combine(card.end + timedelta(days=1), time.min, ZoneInfo('Europe/Paris'))
-    back = [{'key': 'document', 'label': 'Carte d’étudiant des métiers', 'value': document_url,
-             'attributedValue': f'<a href="{escape(document_url, quote=True)}">Agrandir le recto et le verso</a>'}]
+    back = [
+        {'key': 'presentation', 'label': side.capitalize(), 'value': presentation_url,
+         'attributedValue': f'<a href="{escape(presentation_url, quote=True)}">Présenter ma carte en grand</a>'},
+        {'key': 'document', 'label': 'Document original', 'value': document_url,
+         'attributedValue': f'<a href="{escape(document_url, quote=True)}">Ouvrir les deux faces en PDF</a>'},
+    ]
     back.extend({'key': name, 'label': label, 'value': info[name]} for name, label in CARD_FACTS if info[name])
-    fields = dict(headerFields=[{'key': 'face', 'label': 'FACE', 'value': side.capitalize()}], backFields=back)
+    fields = dict(headerFields=[{'key': 'face', 'value': side.capitalize()}], backFields=back)
     # The original serial number is the recto. A second stable serial lets Wallet retain the verso.
     serial = reference if side == 'recto' else reference + '-verso'
-    main_label, main_value = ('Titulaire', info['holder']) if side == 'recto' else ('Établissement', info['school'])
     payload = {
         'formatVersion': 1, 'passTypeIdentifier': PASS_TYPE, 'teamIdentifier': team, 'serialNumber': serial,
         'organizationName': 'Intégrale Academy', 'description': f'Carte d’étudiant des métiers · {side.capitalize()} · {info["holder"]}',
-        'logoText': 'Intégrale Academy', 'backgroundColor': 'rgb(243, 244, 248)',
+        'backgroundColor': 'rgb(255, 255, 255)',
         'foregroundColor': 'rgb(34, 39, 67)', 'labelColor': 'rgb(61, 68, 96)', 'sharingProhibited': True,
         'expirationDate': expiry.isoformat(), 'posterGeneric': fields,
-        'storeCard': {**fields, 'secondaryFields': [{'key': 'display-name', 'label': main_label, 'value': main_value}]},
+        'featuredActions': [{'identifier': 'present-card', 'type': 'viewMembership', 'url': presentation_url}],
     }
-    files = {**_artwork(), **wallet_images(image, side, info), 'pass.json': json.dumps(payload, ensure_ascii=False).encode()}
+    if facsimile:
+        label, value = ('Titulaire', info['holder']) if side == 'recto' else ('Établissement', info['school'])
+        payload['storeCard'] = {**fields, 'secondaryFields': [{'key': 'visible-card', 'label': label, 'value': value}]}
+    else:
+        payload['generic'] = _classic_layout(side, info, fields)
+    files = {**_artwork(), **wallet_images(image, side, info, signed=card.signed, facsimile=facsimile), 'pass.json': json.dumps(payload, ensure_ascii=False).encode()}
     # PassKit requires SHA-1 for the file manifest. The detached CMS signature uses SHA-256.
     manifest = json.dumps({name: sha1(content).hexdigest() for name, content in files.items()}).encode()
     files['manifest.json'] = manifest
@@ -149,7 +179,8 @@ def _signed_face(side, image, info, card, reference, signer, document_url):
     return _archive(files, ZIP_DEFLATED)
 
 
-def student_pass(row, card, signer, *, face='recto', document_path=None):
+def student_pass(row, card, signer, *, face='recto', facsimile=False, document_path=None,
+                 presentation_path=WALLET_PRESENTATION_PATH):
     if face not in ('recto', 'verso', 'both'):
         raise ValueError('Face de la carte inconnue.')
     sides = ('recto', 'verso') if face == 'both' else (face,)
@@ -157,11 +188,12 @@ def student_pass(row, card, signer, *, face='recto', document_path=None):
     info = card_information(row, card)
     reference = card_reference(row['id'])
     # The student's full-size PDF is always scoped to an authenticated account.
-    base = os.environ.get('BASE_URL') or 'https://inscriptionsbts.onrender.com'
-    document_url = base.rstrip('/') + (document_path or WALLET_PDF_PATH.replace('<reference>', reference))
+    base = (os.environ.get('BASE_URL') or 'https://inscriptionsbts.onrender.com').rstrip('/')
+    document_url = base + (document_path or WALLET_PDF_PATH.replace('<reference>', reference))
     passes = {}
     for side, image in zip(sides, images):
-        content = _signed_face(side, image, info, card, reference, signer, document_url)
+        presentation_url = base + presentation_path.replace('<reference>', reference).replace('<face>', side)
+        content = _signed_face(side, image, info, card, reference, signer, document_url, presentation_url, facsimile)
         if face != 'both':
             return content
         filename = '01-Recto.pkpass' if side == 'recto' else '02-Verso.pkpass'
