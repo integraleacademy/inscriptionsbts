@@ -57,3 +57,25 @@ body.academy-ui.workspace-page.enrollments-page{--academy-workspace-gutter:20px}
 .cyclades-legend{display:flex;align-items:center;flex-wrap:wrap;gap:6px 16px;margin:12px 0;color:#536275;font-size:12px}
 .cyclades-legend span{display:inline-flex;align-items:center;gap:6px}
 .cyclades-legend .cyclades-dot{width:8px;height:8px}
+
+.enrollment-access .access-return { display: inline-block; margin-bottom: 16px; color: #25604a; font-weight: 700; }
+.enrollment-access .access-review { display: grid; grid-template-columns: minmax(240px, .75fr) minmax(0, 1.65fr); align-items: start; gap: 20px; }
+.enrollment-access :is(.access-recipients, .access-results, .access-exclusions) { background: #fff; padding: 20px; border: 1px solid #d5e2d9; border-radius: 16px; }
+.enrollment-access h2 { margin: 0 0 18px; font-size: 19px; color: #203d32; }
+.enrollment-access h2 span { display: inline-block; padding: 2px 8px; border-radius: 6px; background: #e4f2e9; font-size: 14px; }
+.access-recipients label, .access-recipients dt { display: block; color: #496052; font-weight: 700; font-size: 12px; }
+.access-recipients select { width: 100%; margin-top: 6px; min-height: 42px; }
+.access-recipients dd { margin: 2px 0 12px; overflow-wrap: anywhere; }
+.access-recipients [role=status] { margin: 10px 0 0; font-size: 14px; }
+.access-recipients [role=status]:empty { margin: 0; }
+.enrollment-access iframe { width: 100%; height: clamp(440px, 72vh, 830px); box-sizing: border-box; border: 1px solid #d5e2d9; border-radius: 16px; background: #fff; }
+.enrollment-access .access-exclusions { margin-bottom: 16px; background: #fff8eb; border-color: #e7d4a9; }
+.access-exclusions ul { margin-bottom: 0; }
+.access-results { margin-top: 16px; }
+.access-results ul { list-style: none; padding: 0; margin: 0; }
+.access-results li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; padding: 8px 0; border-top: 1px solid #e1e9e3; overflow-wrap: anywhere; }
+.access-results .access-sent { color: #176140; }
+.access-results .access-failed { color: #983b2d; }
+@media (max-width: 800px) { .enrollment-access .access-review { grid-template-columns: 1fr; } }
+
+.enrollment-access [hidden] { display: none !important; }

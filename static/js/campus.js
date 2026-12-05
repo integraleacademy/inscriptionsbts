@@ -4,6 +4,7 @@
   if (!root) return;
   const all = root.querySelector('[data-select-all]');
   const bulk = root.querySelector('[data-assign-bulk]');
+  const accessButton = root.querySelector('[data-preview-access]');
   const copyButton = root.querySelector('[data-copy-emails]');
   const copyStatus = root.querySelector('[data-copy-status]');
   const copyList = root.querySelector('[data-copy-list]');
@@ -27,6 +28,7 @@
     all.indeterminate = !!chosen.length && !all.checked;
     all.disabled = busy || !current.length;
     const hasEmail = chosen.some(check => check.dataset.email);
+    accessButton.disabled = busy || !chosen.length;
     copyButton.disabled = busy || !hasEmail;
     copyRevision++;
     copyList.hidden = true;

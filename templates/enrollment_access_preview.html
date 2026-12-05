@@ -1,0 +1,42 @@
+{% extends 'base.html' %}
+{% block body_class %}enrollments-page{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/enrollments.css') }}?v=6">{% endblock %}
+{% block content %}
+<div class="campus-page enrollment-access" data-access-preview data-csrf="{{ candidate_message_csrf() }}">
+  <a class="access-return" href="{{ enrollments_return_url }}">← Retour aux inscriptions</a>
+  <header class="campus-heading"><div><h1>Aperçu des accès étudiants<span>.</span></h1>
+    <p>Chaque étudiant reçoit un e-mail individuel avec le lien de connexion et les instructions pour accéder à son espace.</p>
+  </div></header>
+  {% if skipped %}
+  <section class="access-exclusions" aria-label="Dossiers exclus de l’envoi">
+    <strong>{{ skipped|length }} dossier{{ 's' if skipped|length > 1 }} exclu{{ 's' if skipped|length > 1 }} de l’envoi</strong>
+    <ul>{% for entry in skipped %}<li>{{ entry.name }} — {{ entry.reason }}</li>{% endfor %}</ul>
+  </section>
+  {% endif %}
+  {% if messages %}
+  <div class="access-review">
+    <section class="access-recipients" aria-labelledby="access-list-label">
+      <h2 id="access-list-label">Destinataires <span>{{ messages|length }}</span></h2>
+      <label for="access-recipient">Choisir l’e-mail à prévisualiser</label>
+      <select id="access-recipient">{% for entry in messages %}
+        <option value="{{ loop.index0 }}">{{ entry.name }} · {{ entry.recipient }}</option>
+      {% endfor %}</select>
+      <dl><dt>De</dt><dd data-access-sender>{{ messages[0].sender }}</dd>
+        <dt>À</dt><dd data-access-to>{{ messages[0].recipient }}</dd>
+        <dt>Objet</dt><dd data-access-subject>{{ messages[0].subject }}</dd></dl>
+      <button class="btn primary" type="button" data-access-send>Confirmer l’envoi de {{ messages|length }} e-mail{{ 's' if messages|length > 1 }}</button>
+      <p data-access-status role="status" aria-live="polite"></p>
+      <noscript>Activez JavaScript pour afficher les messages et confirmer l’envoi.</noscript>
+    </section>
+    <iframe sandbox="" referrerpolicy="no-referrer" title="E-mail qui sera envoyé à l’étudiant" data-access-frame></iframe>
+  </div>
+  <section class="access-results" data-access-results hidden aria-labelledby="access-results-heading">
+    <h2 id="access-results-heading">Résultats de l’envoi</h2><ul></ul>
+  </section>
+  <script type="application/json" data-access-messages>{{ messages|tojson }}</script>
+  <script src="{{ url_for('static', filename='js/enrollment-access.js') }}?v=1" defer></script>
+  {% else %}
+    <p>Aucun e-mail à envoyer pour cette sélection.</p>
+  {% endif %}
+</div>
+{% endblock %}

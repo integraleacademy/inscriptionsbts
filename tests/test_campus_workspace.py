@@ -273,3 +273,55 @@ def test_assign_imported_second_year_class_to_named_bts_cohort(campus):
     with application.db() as conn:
         assert conn.execute("SELECT count(*) FROM student_promotions WHERE promotion_id='second'").fetchone()[0] == 19
     assert not sent
+
+
+def test_selected_access_emails_match_previews_and_do_not_repeat(campus):
+    from bs4 import BeautifulSoup
+    client, _, sent = campus
+    with client.session_transaction() as state:
+        csrf = state['_candidate_message_csrf']
+    path = '/admin/inscriptions/acces-etudiant/apercu'
+    selected = ['remote', 'onsite', 'remote', 'applicant', 'missing']
+    assert client.post(path, data={'ids': selected}).status_code == 400
+    assert application.app.test_client().post(path, data={'ids': selected}).status_code == 403
+    response = client.post(path, data={'ids': selected, 'csrf_token': csrf,
+                                        'return_to': '/admin/inscriptions?bts=MCO'})
+    soup = BeautifulSoup(response.data, 'html.parser')
+    assert response.status_code == 200 and 'no-store' in response.headers['Cache-Control']
+    messages = json.loads(soup.select_one('[data-access-messages]').string)
+    assert [m['recipient'] for m in messages] == ['remote@example.test', 'onsite@example.test']
+    assert len(soup.select('.access-exclusions li')) == 2 and not sent
+    assert soup.select_one('.access-return')['href'] == '/admin/inscriptions?bts=MCO'
+    headers = {'X-CSRF-Token': csrf}
+    for entry in messages:
+        assert entry['recipient'] in entry['html'] and '/espace/connexion' in entry['html']
+        payload = {'preset': 'enrollment_access', 'preview_token': entry['token']}
+        assert client.post(entry['send_url'], json=payload, headers=headers).json['ok']
+        assert sent[-1][1] == (entry['recipient'], entry['subject'], entry['html'])
+        assert sent[-1][2]['copy_admin'] is False
+        assert client.post(entry['send_url'], json=payload, headers=headers).json['duplicate']
+    assert len(sent) == 2
+
+
+def test_access_preview_excludes_invalid_addresses_and_rechecks_directory(campus):
+    from bs4 import BeautifulSoup
+    client, _, sent = campus
+    with client.session_transaction() as state:
+        csrf = state['_candidate_message_csrf']
+    with application.db() as conn:
+        conn.execute("UPDATE candidats SET email='' WHERE id='remote'")
+    path = '/admin/inscriptions/acces-etudiant/apercu'
+    response = client.post(path, data={'ids': ['onsite', 'remote'], 'csrf_token': csrf})
+    soup = BeautifulSoup(response.data, 'html.parser')
+    assert 'adresse e-mail valide' in soup.select_one('.access-exclusions').get_text()
+    entry, = json.loads(soup.select_one('[data-access-messages]').string)
+    post = lambda: client.post(entry['send_url'], headers={'X-CSRF-Token': csrf},
+                               json={'preset': 'enrollment_access', 'preview_token': entry['token']})
+    with application.db() as conn:
+        conn.execute("UPDATE candidats SET email='changed@example.test' WHERE id='onsite'")
+    assert post().status_code == 400
+    with application.db() as conn:
+        conn.execute("UPDATE candidats SET statut='annulee',email='onsite@example.test' WHERE id='onsite'")
+    assert post().status_code == 400 and not sent
+    assert not BeautifulSoup(client.post(path, data={'ids': ['remote'], 'csrf_token': csrf}).data,
+                             'html.parser').select_one('[data-access-send]')

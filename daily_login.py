@@ -9,26 +9,26 @@ DAYS = ('mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun')
 TONES = ('olive', 'ochre', 'forest', 'clay', 'graphite', 'moss', 'sepia')
 SCENES = {
     'student': (
-        ('Une étudiante prépare ses cours dans son carnet, sur un campus lumineux.', 'Chaque semaine, un nouveau départ.'),
-        ('Un étudiant travaille sur son ordinateur dans une salle de cours.', 'Tes idées prennent forme.'),
-        ('Deux étudiants préparent un projet avec un carnet et un ordinateur.', 'Avancer ensemble.'),
-        ('Une étudiante présente son travail devant un tableau.', 'Prendre la parole, partager ses idées.'),
-        ('Un étudiant suit un cours en ligne avec un casque.', 'Ton campus, où que tu sois.'),
-        ('Une étudiante révise avec ses fiches de cours.', 'Un peu de curiosité, beaucoup de possibilités.'),
-        ('Trois étudiants construisent un projet autour d’un tableau.', 'Construire, apprendre, partager.'),
+        ('Deux étudiants de BTS préparent un projet devant le tableau de leur salle de cours.', 'Chaque semaine, un nouveau départ.'),
+        ('Un étudiant vérifie des pièces comptables à son bureau.', 'Tes idées prennent forme.'),
+        ('Deux étudiants travaillent sur un dossier de commerce international.', 'Avancer ensemble.'),
+        ('Un étudiant présente le plan d’un site à sa promotion.', 'Prendre la parole, partager ses idées.'),
+        ('Un étudiant participe à un cours en visioconférence sur son ordinateur.', 'Ton campus, où que tu sois.'),
+        ('Une étudiante travaille ses cours sur sa tablette avec un stylet.', 'Un peu de curiosité, beaucoup de possibilités.'),
+        ('Un groupe d’étudiants découvre Londres au bord de la Tamise.', 'Découvrir Londres avec ta promotion.'),
     ),
     'company': ((
-        'Une tutrice et un alternant préparent leur semaine dans un bureau lumineux.',
+        'Une tutrice et un alternant font le point sur le planning de leur entreprise.',
         'Faire grandir les talents, ensemble.',
     ),) * 7,
     'trainer': (
-        ('Un formateur anime un cours devant un groupe d’étudiants.', 'Transmettre et donner envie.'),
-        ('Une formatrice prépare ses supports pédagogiques à son bureau.', 'Préparer les réussites de demain.'),
-        ('Un formateur accompagne une étudiante dans son projet.', 'Un accompagnement qui fait la différence.'),
-        ('Une formatrice anime un cours en visioconférence.', 'Garder le lien, à chaque cours.'),
-        ('Trois formateurs préparent ensemble leurs prochaines séances.', 'Partager les idées, enrichir les parcours.'),
-        ('Une formatrice corrige des travaux et prépare ses retours.', 'Faire progresser chaque étudiant.'),
-        ('Un formateur organise sa semaine de cours.', 'Une nouvelle semaine à transmettre.'),
+        ('Une formatrice anime un atelier avec deux étudiants en sécurité.', 'Transmettre et donner envie.'),
+        ('Une formatrice explique un tableau à un apprenti en comptabilité.', 'Préparer les réussites de demain.'),
+        ('Une formatrice et deux étudiants discutent d’un dossier autour d’une table.', 'Un accompagnement qui fait la différence.'),
+        ('Une participante échange avec le groupe pendant un cours en visioconférence.', 'Garder le lien, à chaque cours.'),
+        ('Une formatrice et deux apprentis préparent un exercice sur un plan de site.', 'Partager les idées, enrichir les parcours.'),
+        ('Un intervenant présente un graphique à ses étudiants.', 'Faire progresser chaque étudiant.'),
+        ('Une conseillère échange avec un apprenant lors d’un entretien individuel.', 'Accompagner chaque parcours.'),
     ),
 }
 
@@ -42,7 +42,7 @@ def login_scene(role, now=None):
     day = current.astimezone(PARIS).weekday()
     alt, caption = SCENES[role][day]
     return dict(role=role, day=DAYS[day], tone=TONES[(day + {'student': 0, 'trainer': 3, 'company': 4}[role]) % 7],
-                image=('admissions/company-space-illustration.webp' if role == 'company' else f'admissions/daily/{role}-{DAYS[day]}.webp'), alt=alt, caption=caption)
+                image=('admissions/daily/company-space-illustration.webp' if role == 'company' else f'admissions/daily/{role}-{DAYS[day]}.webp'), alt=alt, caption=caption)
 
 
 def register_daily_login(app):
