@@ -116,6 +116,7 @@ function setup({preview = true, saved = null} = {}) {
     fill('email','camille@example.test'); fill('email_confirm','different@example.test'); click('next-step');
     check(current() === 'email', 'Mismatched confirmation prevents continuing');
     fill('email_confirm','camille@example.test'); click('next-step');
+    fill('discovery_source','Parcoursup'); click('next-step');
     fill('tel','0612345678'); click('next-step');
     fill('adresse','1 rue Test'); fill('cp','75001'); fill('ville','Paris'); click('next-step');
     fill('num_secu','200017512345600'); click('next-step');
