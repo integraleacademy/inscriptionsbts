@@ -245,3 +245,58 @@ def test_legacy_replay_preserves_notes_and_sends_nothing(client,monkeypatch):
         row,=conn.execute('SELECT statut,commentaires FROM candidats').fetchall()
         assert tuple(row)==('preinscription','Rappeler mardi.')
         assert conn.execute('SELECT count(*) FROM formation_receipts').fetchone()[0]==0
+
+
+def test_announced_title_accepts_dossier_before_dates_and_resumes_draft(client, monkeypatch):
+    from training_programs import ACADEMY_TITLES
+
+    monkeypatch.setattr(application, 'campaign_is_open', lambda: True)
+    messages = []
+    monkeypatch.setattr(application, 'send_mail', lambda *args, **kwargs: messages.append(args) or True)
+    auth(client)
+    client.get('/admin/promotions')
+    guest = application.app.test_client()
+    for title in ACADEMY_TITLES:
+        code = 'TP ' + title.upper()
+        page = BeautifulSoup(guest.get('/titres-professionnels', query_string={'formation': code}).data, 'html.parser')
+        radio = page.select_one('input[name=bts][checked]')
+        assert radio['value'] == code and radio['data-intake-submit']
+        assert 'session ouverte' not in radio.parent.get_text()
+    endpoint = radio['data-intake-submit']
+    token = radio['data-intake-token']
+    csrf = page.select_one('[name=csrf]')['value']
+    draft = dict(bts=code, email='test@example.test', prenom='Camille', csrf=csrf, submission_token=token)
+    saved = guest.post(radio['data-intake-draft'], json={'full_form': draft})
+    assert saved.json['success']
+    resumed = BeautifulSoup(guest.get(saved.json['link']).data, 'html.parser')
+    assert resumed.select_one('[name=bts][checked]')['value'] == code
+    assert resumed.select_one('[data-title-journey=true]')
+    assert guest.post(endpoint, data={'bts': code, 'csrf': csrf}).status_code == 400
+
+    def dossier():
+        data = payload()
+        data.pop('cherche_idf')
+        return dict(data, bts=code, mode='presentiel', csrf=csrf, submission_token=token)
+
+    assert guest.post(endpoint, data=dossier()).status_code == 303
+    assert guest.post(endpoint, data=dossier()).status_code == 303
+    with application.db() as conn:
+        row, = conn.execute('SELECT id,bts,rentree_annee,statut FROM candidats')
+        assert (row['bts'], row['rentree_annee'], row['statut']) == (code, 2027, 'preinscription')
+        assert not conn.execute('SELECT 1 FROM student_promotions').fetchone()
+    auth(client)
+    pid = promotion(client, code)
+    assert 'data-intake-submit' not in BeautifulSoup(guest.get('/titres-professionnels', query_string={'formation': code}).data, 'html.parser').select_one('[name=bts][checked]').attrs
+    assert guest.post(endpoint, data=dossier()).status_code == 409
+    session_url = '/titres-professionnels/candidature/' + pid
+    current = BeautifulSoup(guest.get(session_url).data, 'html.parser')
+    assigned = dossier()
+    assigned.update(csrf=current.select_one('[name=csrf]')['value'], submission_token=current.select_one('[name=submission_token]')['value'])
+    assert guest.post(session_url, data=assigned).status_code == 303
+    with application.db() as conn:
+        assert conn.execute('SELECT COUNT(*) FROM candidats').fetchone()[0] == 1
+        assert conn.execute('SELECT promotion_id FROM student_promotions WHERE candidate_id=?', (row['id'],)).fetchone()[0] == pid
+        conn.execute('UPDATE promotions SET active=0 WHERE id=?', (pid,))
+    assert guest.post(endpoint, data=dossier()).status_code == 409
+    monkeypatch.setattr(application, 'campaign_is_open', lambda: False)
+    assert guest.post(endpoint, data={}).status_code == 403
