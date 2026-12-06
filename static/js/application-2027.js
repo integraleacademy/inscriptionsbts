@@ -44,11 +44,11 @@
     sessionChoice.required = matches.length > 0;
     document.getElementById('recap-title-name').textContent = radio?.closest('label').querySelector('b').textContent || 'choisi';
     if (!preview) {
-      form.action = session?.dataset.submit || location.pathname;
-      form.dataset.draftUrl = session?.dataset.draft || '';
+      form.action = session?.dataset.submit || radio?.dataset.intakeSubmit || location.pathname;
+      form.dataset.draftUrl = session?.dataset.draft || radio?.dataset.intakeDraft || '';
       form.elements.title_promotion_id.value = session?.value || '';
-      form.elements.submission_token.value = session?.dataset.token || '';
-      save.disabled = !session?.dataset.draft;
+      form.elements.submission_token.value = session?.dataset.token || radio?.dataset.intakeToken || '';
+      save.disabled = !form.dataset.draftUrl;
     }
     const year = session?.dataset.year || form.elements.rentree_annee.dataset.defaultYear;
     form.elements.rentree_annee.value = year;

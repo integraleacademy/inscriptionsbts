@@ -1123,7 +1123,7 @@ def title_selection():
     preview = request.args.get("preview") == "1"
     if preview and not require_admin():
         return redirect(url_for("login", next=request.full_path))
-    return render_title_journey(preview=preview)
+    return render_title_journey(code=request.args.get("formation") or None, preview=preview)
 
 
 @app.route("/candidature")
@@ -1310,6 +1310,10 @@ def reprendre_formulaire(token):
             flash("La session de ce brouillon n’est plus disponible. Choisis une session ouverte.", "info")
             return redirect(url_for("title_selection"))
         return render_title_journey(rows[0]["bts"], rows[0], saved_data=saved_full_form)
+    if is_professional_title(saved_full_form.get("bts")):
+        if saved_full_form.get("rentree_annee") != ADMISSION_YEAR:
+            return redirect(url_for("title_selection", formation=saved_full_form["bts"]))
+        return render_title_journey(code=saved_full_form["bts"], saved_data=saved_full_form)
     if not admissions_available():
         return redirect(url_for("index"))
     if not draft:

@@ -12,7 +12,7 @@ import threading
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
-from campaign import BACHELOR_OPENING_LABEL, BACHELOR_YEAR, bachelor_is_open, campaign_is_open
+from campaign import ADMISSION_YEAR, BACHELOR_OPENING_LABEL, BACHELOR_YEAR, bachelor_is_open, campaign_is_open
 from flask import abort, jsonify, redirect, render_template, request, session, url_for
 from itsdangerous import BadData, URLSafeTimedSerializer
 
@@ -25,7 +25,7 @@ from email_archive import archived_body
 from promotions import assign_candidate_promotion
 from security_interest import register_security_interest, retry_pending_interest
 from security_intake import SECURITY_AGE_LIMIT, PUBLIC_URL, SITUATIONS, SLOTS, TIMELINE, YEAR, today, validate
-from training_programs import BACHELOR_DMS, BACHELOR_LABEL, SECURITY, professional_titles, program_name
+from training_programs import ACADEMY_TITLES, BACHELOR_DMS, BACHELOR_LABEL, SECURITY, professional_titles, program_name
 
 STATUS_MAP = {'new': 'preinscription', 'contacted': 'preinscription', 'interview': 'preinscription',
               'accepted': 'validee', 'declined': 'annulee', 'archived': 'annulee'}
@@ -51,6 +51,20 @@ def open_title_promotions(conn, promotion_id=None):
         args.append(promotion_id)
     rows = conn.execute(sql + ' ORDER BY date_debut, nom, id', args)
     return [row for row in rows if accepts_title_applications(row['bts'])]
+
+
+def title_key(code):
+    return code.replace("’", "'").casefold()
+
+
+def titles_awaiting_dates(conn):
+    """Only the five announced titles may take an application before a cohort is scheduled."""
+    names = {title_key('TP ' + name) for name in ACADEMY_TITLES}
+    if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='promotions'").fetchone():
+        # A closed or incomplete cohort remains under the admissions team's control.
+        configured = conn.execute("SELECT DISTINCT bts FROM promotions WHERE rentree_annee=?", (ADMISSION_YEAR,))
+        names.difference_update(title_key(row[0]) for row in configured if row[0])
+    return names
 
 
 def admission_titles(conn):
@@ -159,9 +173,15 @@ def register_formation_intake(app, connect, send_mail, require_admin, validate_a
     def save(conn, clean, program, year, *, key=None, promotion=None, legacy_ref=None, received_at=None, status='preinscription', notes='', legacy_status=''):
         identity = (program, year, clean['email'], clean['birth_date'], clean['last_name'].casefold(), clean['first_name'].casefold())
         dedupe = sha256(json.dumps(identity).encode()).hexdigest()
-        original = conn.execute('SELECT candidate_id,legacy_ref FROM formation_submissions WHERE dedupe=? OR legacy_ref=?',
+        original = conn.execute('SELECT candidate_id,legacy_ref,details FROM formation_submissions WHERE dedupe=? OR legacy_ref=?',
                                 (dedupe, legacy_ref)).fetchone()
         if original:
+            if promotion and json.loads(original['details']).get('awaiting_session'):
+                cid = original['candidate_id']
+                candidate = conn.execute('SELECT statut FROM candidats WHERE id=?', (cid,)).fetchone()
+                assigned = conn.execute('SELECT 1 FROM student_promotion_history WHERE candidate_id=?', (cid,)).fetchone()
+                if candidate and candidate[0] in ('preinscription', 'validee') and not assigned:
+                    assign_candidate_promotion(conn, cid, promotion['id'])
             if legacy_ref and not original['legacy_ref']:
                 conn.execute('UPDATE formation_submissions SET legacy_ref=? WHERE candidate_id=?', (legacy_ref, original['candidate_id']))
                 conn.execute('INSERT INTO logs(id,candidat_id,type,payload,created_at) VALUES(?,?,?,?,?)',
@@ -188,6 +208,8 @@ def register_formation_intake(app, connect, send_mail, require_admin, validate_a
         if promotion and not conn.execute('SELECT 1 FROM student_promotions WHERE candidate_id=?', (row['id'],)).fetchone():
             assign_candidate_promotion(conn, row['id'], promotion['id'])
         details = {k: clean[k] for k in ('available_year','license_b','mobile_departments','privacy_consent','situation','contact_slot','vehicle','privacy_version') if k in clean}
+        if program.startswith('TP ') and not promotion:
+            details['awaiting_session'] = True
         if legacy_status:
             details['legacy_status'] = STATUS_NAMES[legacy_status]
         conn.execute('INSERT INTO formation_submissions VALUES(?,?,?,?,?,?,?)',
@@ -238,6 +260,9 @@ def register_formation_intake(app, connect, send_mail, require_admin, validate_a
                 previous = conn.execute('SELECT candidate_id FROM formation_submissions WHERE request_key=?', (key,)).fetchone()
                 if previous:
                     return receipt(conn, previous[0]), 200
+                if program.startswith('TP ') and not promotion:
+                    if title_key(program) not in titles_awaiting_dates(conn):
+                        raise ValueError('Les sessions ont changé. Reprends ton dossier et vérifie les dates proposées pour ce titre.')
                 cid, inserted = save(conn, clean, program, year, key=key, promotion=promotion)
                 if inserted and dossier_fields is not None:
                     attach_formation_dossier(conn, cid, dossier_fields, written)
@@ -309,9 +334,15 @@ def register_formation_intake(app, connect, send_mail, require_admin, validate_a
             return redirect(url_for("index", _anchor="ouverture-tp"))
         with closing(connect()) as conn:
             offers = list(admission_titles(conn))
+            awaiting = titles_awaiting_dates(conn) if not preview else set()
         labels = {offer['code']: offer['name'] for offer in offers}
-        if code is not None and code not in labels:
-            abort(404)
+        if code is not None:
+            code = next((item for item in labels if title_key(item) == title_key(code)), None)
+            if code is None:
+                abort(404)
+        for offer in offers:
+            if not offer['promotions'] and title_key(offer['code']) in awaiting:
+                offer['intake_token'] = credentials(intake_scope(offer['code']))['submission_token']
         if saved_data is not None:
             saved_data = dict(saved_data, mode='presentiel')
             saved_data.pop('cherche_idf', None)
@@ -324,6 +355,29 @@ def register_formation_intake(app, connect, send_mail, require_admin, validate_a
                                preview=preview, saved_data=saved_data, csrf=None if preview else csrf(),
                                session_tokens=session_tokens,
                                submission_token=session_tokens.get(promotion['id']) if promotion else None)
+
+    def intake_scope(code):
+        return f'tp-rentree-{ADMISSION_YEAR}:{code}'
+
+    def intake_code(raw_code):
+        if not admissions_available():
+            abort(app.make_response((jsonify(ok=False, success=False, error=title_intake_notice()), 403)))
+        with closing(connect()) as conn:
+            allowed = titles_awaiting_dates(conn)
+            for code in professional_titles(conn):
+                if code == raw_code and title_key(code) in allowed:
+                    return code
+        abort(app.make_response((jsonify(ok=False, success=False, error='Les sessions proposées ont changé. Reviens au choix de la formation pour sélectionner ta rentrée.'), 409)))
+
+    @app.post('/titres-professionnels/rentree/<code>')
+    def title_intake_application(code):
+        program = intake_code(code)
+        return submit_dossier(intake_scope(program), program, ADMISSION_YEAR)
+
+    @app.post('/titres-professionnels/rentree/<code>/brouillon')
+    def title_intake_draft(code):
+        program = intake_code(code)
+        return save_dossier_draft(intake_scope(program), program, ADMISSION_YEAR)
 
     @app.get('/titres-professionnels/apercu')
     def title_application_preview():
@@ -462,7 +516,7 @@ def register_formation_intake(app, connect, send_mail, require_admin, validate_a
 
     @app.after_request
     def private_formation_response(response):
-        if request.endpoint in ('bachelor_application','bachelor_application_draft','security_interest','security_application','security_application_preview','title_application','title_application_draft','title_application_preview','title_application_received','import_security_application'):
+        if request.endpoint in ('title_selection','title_intake_application','title_intake_draft','bachelor_application','bachelor_application_draft','security_interest','security_application','security_application_preview','title_application','title_application_draft','title_application_preview','title_application_received','import_security_application'):
             response.headers.update({'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})
             if request.endpoint != 'security_interest' or request.method == 'POST' or request.args.get('envoye'):
                 response.headers['X-Robots-Tag'] = 'noindex, nofollow'
