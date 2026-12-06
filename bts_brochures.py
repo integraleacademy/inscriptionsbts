@@ -11,7 +11,7 @@ from uuid import uuid4
 
 from flask import abort, jsonify, redirect, render_template, request, send_file, url_for
 from brochure_prospects import parse_contact, prospect_directory, save_contact
-from school_email import render_bts_email
+from school_email import BTS_ADMISSIONS_CONTACT, render_bts_email
 from training_programs import BTS_LABELS
 from utils import MailOutcomeUnknown
 
@@ -46,14 +46,13 @@ def issue_brochure(connect, contact, rate_key, now):
 
 def brochure_email(row):
     code = row['bts']
-    programme = PROGRAMMES[code]
     return render_bts_email(
-        f'Votre brochure BTS {code}', '', accent_title='Rentrée 2027', eyebrow='Intégrale Academy · Orientation',
-        preview_text=f"Votre PDF, le programme et le rythme de l’alternance en BTS {code}.",
+        f'Votre brochure BTS {code}', '', accent_title='Rentrée 2027',
+        preview_text=f'Téléchargez la brochure du BTS {code} et complétez votre dossier de préinscription.',
         template='emails/brochure_bts.html', first=row['prenom'], course=BTS_LABELS[code],
-        programme=programme, download_url=f"{ADMISSIONS}/brochures/bts/{row['token']}",
-        course_url=SITE + programme['path'], apply_url='https://admissions.integraleconnect.com/',
-        closing='À bientôt à Intégrale Academy,',
+        download_url=f"{ADMISSIONS}/brochures/bts/{row['token']}",
+        apply_url=f'https://admissions.integraleconnect.com/candidature?bts={code}',
+        sender=BTS_ADMISSIONS_CONTACT, closing='Bien cordialement,',
     )
 
 
@@ -71,8 +70,12 @@ def deliver_next(connect, send, now):
                          (now + 90, row['token']))
         delay = min(3600, 60 * (2 ** min(row['attempts'], 6)))
         try:
-            accepted = send(row['email'], f"Votre brochure BTS {row['bts']} · Intégrale Academy",
-                            brochure_email(row), copy_admin=False, private=True, idempotency_key=row['mail_key'])
+            accepted = send(
+                row['email'], f"Votre brochure BTS {row['bts']} · Intégrale Academy", brochure_email(row),
+                sender_email=BTS_ADMISSIONS_CONTACT['email'],
+                sender_name=f"{BTS_ADMISSIONS_CONTACT['name']} · Intégrale Academy",
+                reply_to=BTS_ADMISSIONS_CONTACT['email'], copy_admin=False, private=True, idempotency_key=row['mail_key'],
+            )
         except MailOutcomeUnknown:
             accepted = False
         with conn:

@@ -18,6 +18,7 @@ SENDERS = {
                     mobile='07 69 39 04 57', mobile_link='+33769390457'),
 }
 BTS_ADVISER = {**SENDERS['aurelie'], 'role': 'Responsable des BTS'}
+BTS_ADMISSIONS_CONTACT = {**BTS_ADVISER, 'name': 'Aurélie Chaussé'}
 LAYOUTS = {'crm': 'Signature CRM', 'letter': 'Courrier personnel'}
 DEFAULT_ACCENT = 'On avance avec vous.'
 
@@ -27,10 +28,10 @@ BTS_MARKER = '<body data-academy-email="v1" data-bts-mail="aurelie" ' + FORM_MAR
 
 
 def render_bts_email(title, content_html, *, eyebrow='BTS · Admissions', accent_title='',
-                     preview_text='', action_url=None, action_label=None, security_note='', **context):
+                     preview_text='', action_url=None, action_label=None, security_note='', sender=None, **context):
     return render_branded_email(title, content_html, eyebrow=eyebrow, accent_title=accent_title,
                                 preview_text=preview_text, action_url=action_url, action_label=action_label,
-                                security_note=security_note, sender=BTS_ADVISER, bts=True, cover=BTS_COVER, **context)
+                                security_note=security_note, sender=sender or BTS_ADVISER, bts=True, cover=BTS_COVER, **context)
 
 
 def email_options(data, *, bts=False):

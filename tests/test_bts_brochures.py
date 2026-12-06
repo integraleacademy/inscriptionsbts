@@ -2,6 +2,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from io import BytesIO
 from unittest.mock import Mock
+from urllib.parse import urlsplit
 import time
 
 from bs4 import BeautifulSoup
@@ -10,6 +11,8 @@ from pypdf import PdfReader
 
 from test_admissions_2027 import application, auth, client
 from bts_brochures import PROGRAMMES, SITE, deliver_next
+from training_programs import BTS_LABELS
+import utils
 from utils import MailOutcomeUnknown
 
 API = '/api/bts/demande-brochure'
@@ -28,19 +31,38 @@ def submit(client, **values):
 
 
 @pytest.mark.parametrize('code', PROGRAMMES)
-def test_email_and_pdf_match_requested_course(client, code):
+def test_email_and_pdf_match_requested_course(client, code, monkeypatch):
     token = submit(client, bts=code)
     now = int(time.time())
-    sender = Mock(return_value='accepted')
-    assert deliver_next(application.db, sender, now)
-    assert not deliver_next(application.db, sender, now)
-    (to, subject, html), options = sender.call_args
-    body = BeautifulSoup(html, 'html.parser')
-    assert to == 'camille@example.test' and code in subject and options['copy_admin'] is False
-    assert 'Bonjour Camille' in body.get_text() and 'Aurélie BAYARD-CHAUSSEZ' in body.get_text()
-    assert PROGRAMMES[code]['rhythm'] in body.get_text()
+    transport = Mock(return_value=Mock(ok=True, json=lambda: {'messageId': 'accepted'}))
+    monkeypatch.setattr(utils, 'BREVO_KEY', 'test')
+    monkeypatch.setattr(utils.requests, 'post', transport)
+    assert deliver_next(application.db, utils.send_mail, now)
+    assert not deliver_next(application.db, utils.send_mail, now)
+    transport.assert_called_once()
+    message = transport.call_args.kwargs['json']
+    assert message['to'] == [{'email': 'camille@example.test'}] and code in message['subject']
+    assert message['sender'] == message['replyTo'] == {
+        'name': 'Aurélie Chaussé · Intégrale Academy', 'email': 'aurelie@integraleacademy.com',
+    }
+    body = BeautifulSoup(message['htmlContent'], 'html.parser')
+    copy = ' '.join(body.stripped_strings)
+    assert 'Bonjour Camille' in copy
+    assert f'Je fais suite à votre demande de renseignements concernant notre {BTS_LABELS[code]}' in copy
+    assert body.select_one('.email-signature strong').text == 'Aurélie Chaussé'
+    assert 'Responsable des BTS' in body.select_one('.email-signature').get_text()
+    assert 'sur le campus de Puget-sur-Argens en présentiel ou 100 % en ligne à distance en visioconférence' in copy
+    assert '0 € de frais de scolarité' in copy and 'dans le cadre du contrat d’apprentissage' in copy
+    assert all(phrase not in copy.casefold() for phrase in ('en direct', 'entreprise', '12 pages', 'bayard'))
     download = '/brochures/bts/' + token
-    assert body.find('a', string=lambda value: value and 'Télécharger ma brochure PDF' in value)['href'].endswith(download)
+    assert body.find('a', string='Télécharger la brochure')['href'].endswith(download)
+    application_link = body.find('a', string='Compléter mon dossier de préinscription')['href']
+    assert application_link == f'https://admissions.integraleconnect.com/candidature?bts={code}'
+    assert application_link in message['textContent'] and download in message['textContent']
+    monkeypatch.setattr(application, 'admissions_available', lambda: True)
+    destination = urlsplit(application_link)
+    form = BeautifulSoup(client.get(destination.path + '?' + destination.query).data, 'html.parser')
+    assert [option['value'] for option in form.select('#application-form input[name=bts][checked]')] == [code]
     assert client.head(download).status_code == 200
     assert client.get('/admin/prospects').status_code == 302
     auth(client)
@@ -50,6 +72,14 @@ def test_email_and_pdf_match_requested_course(client, code):
     assert f'BTS_{code}_2027.pdf' in response.headers['Content-Disposition']
     assert len(PdfReader(BytesIO(response.data)).pages) == 12
     assert 'PDF téléchargé' in client.get('/admin/prospects').text
+
+
+@pytest.mark.parametrize('query', ['', '?bts=INCONNU'])
+def test_unselected_application_keeps_course_choice(client, monkeypatch, query):
+    monkeypatch.setattr(application, 'admissions_available', lambda: True)
+    page = BeautifulSoup(client.get('/candidature' + query).data, 'html.parser')
+    assert len(page.select('#application-form input[name=bts]')) == len(BTS_LABELS)
+    assert not page.select_one('#application-form input[name=bts][checked]')
 
 
 def test_one_contact_multiple_interests_and_automatic_conversion(client):

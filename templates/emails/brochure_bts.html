@@ -3,32 +3,17 @@
 
 {% block message %}
   <p style="margin:0 0 12px;color:#172c3a;font:italic 26px/30px Georgia,serif">Bonjour {{ first }},</p>
-  <p style="margin:0 0 16px">Vous vous intéressez au <strong>{{ course }}</strong> ? Je vous ai préparé sa brochure de 12 pages pour vous aider à vous projeter dans la formation.</p>
-  {{ button('Télécharger ma brochure PDF', download_url) }}
+  <p style="margin:0 0 12px">Je suis <strong>{{ sender.name }}</strong>, responsable des BTS à Intégrale Academy. Je fais suite à votre demande de renseignements concernant notre <strong>{{ course }}</strong>.</p>
+  <p style="margin:0 0 12px">Vous pouvez télécharger la brochure de présentation de cette formation en cliquant sur le bouton ci-dessous.</p>
+  {{ button('Télécharger la brochure', download_url, secondary=true) }}
+  <p style="margin:22px 0 10px">Vous pouvez suivre les cours <strong>sur le campus de Puget-sur-Argens en présentiel</strong> ou <strong>100 % en ligne à distance en visioconférence</strong>.</p>
+  <p style="margin:0">Vous avez <strong>0 € de frais de scolarité</strong> à régler. La formation est intégralement prise en charge dans le cadre du contrat d’apprentissage.</p>
 {% endblock %}
 
 {% block sections %}
-  {% call section('Votre BTS', 'en pratique') %}
-    <p style="margin:0 0 12px">{{ programme.summary }}</p>
-    <p style="margin:0 0 7px"><strong>Rentrée</strong> · Septembre 2027, pour deux ans en alternance.</p>
-    <p style="margin:0 0 7px"><strong>Rythme</strong> · {{ programme.rhythm }}</p>
-    <p style="margin:0 0 7px"><strong>Où suivre les cours ?</strong> Sur le campus de Puget-sur-Argens ou en visioconférence en direct.</p>
-    <p style="margin:0 0 7px"><strong>Admission</strong> · Après le bac ou un titre équivalent, sur étude du dossier.</p>
-    <p style="margin:0"><strong>Financement</strong> · En apprentissage, les frais de formation sont pris en charge. Vous êtes rémunéré(e) par votre employeur.</p>
-  {% endcall %}
-  {% call section('Ce que vous allez', 'apprendre') %}
-    <ul style="margin:0;padding-left:20px">
-      {% for unit in programme.programme %}<li style="margin:0 0 6px">{{ unit }}</li>{% endfor %}
-    </ul>
-  {% endcall %}
-  {% call section('Après le', 'diplôme') %}
-    <p style="margin:0 0 10px">Quelques métiers accessibles selon votre expérience et la structure qui vous accueille.</p>
-    <ul style="margin:0 0 12px;padding-left:20px">{% for job in programme.jobs %}<li>{{ job }}</li>{% endfor %}</ul>
-    <p style="margin:0">Une piste pour poursuivre vos études · {{ programme.studies }}.</p>
-  {% endcall %}
-  {% call section('Préparer votre', 'candidature') %}
-    <p style="margin:0 0 12px">Vous pouvez commencer votre dossier même si vous cherchez encore une entreprise. Si vous avez une question sur le programme ou l’alternance, répondez directement à cet e-mail.</p>
-    {{ button('Voir la fiche complète du BTS', course_url) }}
-    <p style="margin:12px 0 0"><a href="{{ apply_url }}" style="color:#102c5c;font-weight:bold">Accéder au portail des admissions</a></p>
+  {% call section('Votre dossier de', 'préinscription', 'action') %}
+    <p style="margin:0 0 12px">Pour candidater à la rentrée de septembre 2027, je vous invite à compléter votre dossier de préinscription en ligne.</p>
+    {{ button('Compléter mon dossier de préinscription', apply_url) }}
+    <p style="margin:14px 0 0">Si vous avez une question en remplissant votre dossier, vous pouvez me répondre directement.</p>
   {% endcall %}
 {% endblock %}

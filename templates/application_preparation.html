@@ -28,12 +28,18 @@
     </div>
   </div>
   <aside class="preparation-adviser" aria-labelledby="preparation-adviser-title">
-    <div class="preparation-adviser-avatar"><img src="{{ url_for('static', filename='admissions/aurelie.webp') }}" width="384" height="384" alt="Memoji d’Aurélie BAYARD-CHAUSSEZ" loading="lazy"></div>
-    <div class="preparation-adviser-copy"><p class="adviser-kicker">TON CONTACT ADMISSIONS</p><h2 id="preparation-adviser-title">Aurélie <span>BAYARD-CHAUSSEZ</span></h2><p>Une question sur ton dossier ou sur la formation qui te correspond ?<br>Aurélie est là pour t’aider.</p></div>
+    <div class="preparation-adviser-avatar"><img src="{{ url_for('static', filename='admissions/aurelie.webp') }}" width="384" height="384" alt="" loading="lazy"></div>
+    <div class="preparation-adviser-copy">
+      {% if bts_contact %}
+      <p class="adviser-kicker">{{ bts_contact.role }}</p><h2 id="preparation-adviser-title">{{ bts_contact.name }}</h2><p>Tu as une question sur ton dossier ? Tu peux m’appeler ou m’écrire.</p>
+      {% else %}
+      <p class="adviser-kicker">TON CONTACT ADMISSIONS</p><h2 id="preparation-adviser-title">Aurélie <span>BAYARD-CHAUSSEZ</span></h2><p>Une question sur ton dossier ou sur la formation qui te correspond ?<br>Aurélie est là pour t’aider.</p>
+      {% endif %}
+    </div>
     <div class="preparation-adviser-links">
       <a href="tel:+33487830615"><span class="adviser-contact-icon">{{ icon('phone') }}</span><span><small>Ligne directe</small><strong>04 87 83 06 15</strong></span></a>
       <a href="mailto:aurelie@integraleacademy.com"><span class="adviser-contact-icon">{{ icon('mail') }}</span><span><small>Lui écrire</small><strong>aurelie@<wbr>integraleacademy.com</strong></span></a>
     </div>
   </aside>
-  <noscript><div class="form-error">Active JavaScript pour commencer ta pré-inscription ou contacte Aurélie au 04 87 83 06 15.</div></noscript>
+  <noscript><div class="form-error">Active JavaScript pour commencer ta pré-inscription ou appelle le 04 87 83 06 15.</div></noscript>
 </section>

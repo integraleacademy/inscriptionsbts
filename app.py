@@ -15,7 +15,7 @@ from candidate_photos import photo_response, register_candidate_photos
 from formation_intake import admission_titles, open_title_promotions, ensure_schema as ensure_formation_schema, register_formation_intake
 from branded_email import brand_existing_email, brevo_alert_html
 from mail_catalogue import register_mail_catalogue
-from school_email import BTS_ADVISER
+from school_email import BTS_ADMISSIONS_CONTACT, BTS_ADVISER
 from admission_journey import admission_journey
 from admission_commissions import register_commissions
 from brochure_prospects import ensure_schema as ensure_brochure_schema
@@ -1134,7 +1134,8 @@ def candidature():
     if not admissions_available() and not preview:
         return redirect(url_for("index"))
     return render_template("index.html", title="Choisir ma formation · Intégrale Academy",
-                           bts_programs=BTS_PROGRAMS, saved_data=None, preview=preview)
+                           bts_programs=BTS_PROGRAMS, selected_bts=request.args.get("bts", "").upper(),
+                           bts_contact=BTS_ADMISSIONS_CONTACT, saved_data=None, preview=preview)
 
 
 register_place_search(app)
@@ -1317,7 +1318,8 @@ def reprendre_formulaire(token):
         flash("Ce brouillon concerne une ancienne rentrée. Commencez une nouvelle candidature pour septembre 2027.", "info")
         return redirect(url_for("candidature"))
 
-    return render_template("index.html", bts_programs=BTS_PROGRAMS, saved_data=saved_full_form, preview=False)
+    return render_template("index.html", bts_programs=BTS_PROGRAMS, bts_contact=BTS_ADMISSIONS_CONTACT,
+                           saved_data=saved_full_form, preview=False)
 
 
 def validate_application(form, files, *, program_code=None):
