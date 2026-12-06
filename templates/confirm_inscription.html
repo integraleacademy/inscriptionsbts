@@ -5,12 +5,12 @@
 <div class="confirm-container">
 
   {% if deja %}
-    <!-- 🎉 CAS : inscription déjà confirmée -->
-    <h2 class="confirm-title"> Vous avez déjà confirmé votre inscription ✔️</h2>
+    <!-- 🎉 CAS : place déjà confirmée -->
+    <h2 class="confirm-title"> Vous avez déjà confirmé votre place ✔️</h2>
 
     <div class="confirm-card">
       <p style="font-size:1.1rem; line-height:1.6; text-align:center; margin:20px 0;">
-        Vous avez déjà validé votre inscription, tout est bon 🧡 <br>
+        Votre place est confirmée pour la rentrée. <br>
         Vous pouvez fermer cette page en toute sécurité.
       </p>
     </div>
@@ -18,7 +18,7 @@
   {% else %}
     <!-- 📝 CAS NORMAL : confirmation à faire -->
 
-    <h2 class="confirm-title">✔️ Confirmation d'inscription</h2>
+    <h2 class="confirm-title">✔️ Confirmation de votre place</h2>
 
     <div class="confirm-card">
       <h3>Votre dossier</h3>
@@ -62,7 +62,7 @@
       <label class="checkbox-line">
         <input type="checkbox" name="c2">
         <span>
-          Je confirme que je souhaite m’inscrire en
+          Je confirme que je souhaite rejoindre le
           <strong>{{ bts_label }}</strong>,
           en
           <strong>
@@ -80,7 +80,7 @@
         <span>Je m’engage à intégrer cette formation {% if row.bts in bts_codes %}à partir de septembre {{ candidate_year(row) }}{% else %}selon le calendrier de ma formation{% endif %}</span>
       </label>
 
-      <button class="btn primary confirm-btn">Valider mon inscription</button>
+      <button class="btn primary confirm-btn">Confirmer ma place</button>
     </form>
 
   {% endif %}

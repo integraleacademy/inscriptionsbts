@@ -606,12 +606,12 @@ os.makedirs(UPLOAD_DIR, exist_ok=True)
 ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD")  # optional
 
 STATUTS = [
-    ("preinscription", "Pré-inscription à traiter", "gray"),
+    ("preinscription", "Candidature à étudier", "gray"),
     ("validee", "Candidature validée", "blue"),
-    ("confirmee", "Inscription confirmée", "gold"),
+    ("confirmee", "Place confirmée", "gold"),
     ("reconf_en_cours", "Reconfirmation en cours", "orange"),
-    ("reconfirmee", "Inscription re-confirmée", "green"),
-    ("annulee", "Inscription annulée", "red"),
+    ("reconfirmee", "Présence reconfirmée", "green"),
+    ("annulee", "Candidature annulée", "red"),
     ("docs_non_conformes", "Docs non conformes", "black"),
 ]
 
@@ -1082,7 +1082,7 @@ def ensure_souhaite_accompagnement_field():
     conn.close()
 
 
-# ---------------- Public: Pré-inscriptions ----------------
+# ---------------- Public: Candidatures ----------------
 
 def admissions_available():
     portal = get_portal_status()
@@ -1201,7 +1201,7 @@ def opening_calendar():
     else:
         start = OPENS_AT
         slug = f"bts-{ADMISSION_YEAR}"
-        summary = f"Ouverture des inscriptions BTS en alternance et titres professionnels {ADMISSION_YEAR} - Integrale Academy"
+        summary = f"Ouverture des candidatures BTS en alternance et titres professionnels {ADMISSION_YEAR} - Integrale Academy"
         site = event_url = "https://inscriptionsbts.onrender.com/"
     end = start + timedelta(minutes=30)
     content = "\r\n".join([
@@ -1259,7 +1259,7 @@ def b(v):
 @app.route("/save_draft", methods=["POST"])
 def save_draft():
     if not admissions_available():
-        return jsonify(success=False, error=f"Les inscriptions ouvriront le {OPENING_LABEL}."), 403
+        return jsonify(success=False, error=f"Les candidatures ouvriront le {OPENING_LABEL}."), 403
     data = request.get_json(silent=True)
     full_form = data.get("full_form") if isinstance(data, dict) else None
     if isinstance(full_form, dict) and (full_form.get("bts") == BACHELOR_DMS or full_form.get("title_promotion_id") or is_professional_title(full_form.get("bts"))):
@@ -1281,7 +1281,7 @@ def save_application_draft(full_form, year):
     with edit_application_drafts() as drafts:
         drafts.append({"id": token, "resume_link": resume_link, "full_form": full_form,
                        "timestamp": datetime.now().isoformat()})
-    send_mail(full_form["email"], "Reprenez votre pré-inscription – Intégrale Academy",
+    send_mail(full_form["email"], "Reprenez votre candidature – Intégrale Academy",
               mail_html("reprendre_plus_tard", prenom=full_form.get("prenom", ""),
                         bts_label=full_form.get("bts", "BTS"), program_code=full_form.get("bts"), lien_espace=resume_link))
     return jsonify(success=True, link=resume_link)
@@ -1470,7 +1470,7 @@ def submit():
     if request.form.get("admin_preview") == "1":
         return jsonify(ok=False, error="Cet aperçu ne permet pas de déposer un dossier."), 403
     if not admissions_available():
-        return jsonify(ok=False, error=f"Les inscriptions ouvriront le {OPENING_LABEL}."), 403
+        return jsonify(ok=False, error=f"Les candidatures ouvriront le {OPENING_LABEL}."), 403
     form = normalize_candidate_names(request.form.copy())
     error = validate_application(form, request.files)
     if error:
@@ -1575,7 +1575,7 @@ def submit():
         form_tel=form.get("tel", ""),
         form_mode_label=mode_label_email,
     )
-    send_dossier_mail(candidat, "Nous avons bien reçu votre pré-inscription – Intégrale Academy", html, "accuse_reception")
+    send_dossier_mail(candidat, "Nous avons bien reçu votre candidature – Intégrale Academy", html, "accuse_reception")
 
     # SMS accusé réception
     tel = (form.get("tel", "") or "").replace(" ", "")
@@ -2662,7 +2662,7 @@ def confirm_inscription():
         if row.get("statut") == "confirmee":
             return render_template(
                 "confirm_inscription.html",
-                title="Inscription déjà confirmée",
+                title="Place déjà confirmée",
                 row=row,
                 token=token,
                 sig=sig,
@@ -2677,7 +2677,7 @@ def confirm_inscription():
 
         return render_template(
             "confirm_inscription.html",
-            title="Confirmer mon inscription",
+            title="Confirmer ma place",
             row=row,
             token=token,
             sig=sig,
@@ -2744,11 +2744,11 @@ def confirm_inscription():
         form_mode_label=mode_label,
         lien_espace=lien_espace   # 👈 ESSENTIEL
     )
-    send_dossier_mail(row, "Inscription confirmée – Intégrale Academy", html, "inscription_confirmee")
+    send_dossier_mail(row, "Place confirmée – Intégrale Academy", html, "inscription_confirmee")
 
     log_event(row, "STATUT_CHANGE", {"statut": "confirmee"})
 
-    return render_template("confirm_ok.html", title="Inscription confirmée")
+    return render_template("confirm_ok.html", title="Place confirmée")
 
 
 
@@ -2815,7 +2815,7 @@ def reconfirm_page():
         bts_label=bts_label,
         token=token,
         sig=sig,
-        title="Reconfirmer mon inscription"
+        title="Confirmer ma présence à la rentrée"
     )
 
 
@@ -2890,7 +2890,7 @@ def logout():
 # ------------------------------------------------------------
 # 📊 API publique : /data.json
 #    → Sert au tableau de bord principal pour afficher le nombre
-#      de pré-inscriptions à traiter en temps réel.
+#      de candidatures à traiter en temps réel.
 # ------------------------------------------------------------
 @app.route("/data.json")
 def data_json():
@@ -2900,7 +2900,7 @@ def data_json():
         cur.execute("SELECT statut FROM candidats")
         rows = [r[0] for r in cur.fetchall()]
 
-        # 🔍 Comptage : uniquement les statuts "pré-inscription à traiter"
+        # 🔍 Comptage : uniquement les statuts "candidature à traiter"
         a_traiter = len([s for s in rows if not s or s == "preinscription" or s.lower().startswith("pré")])
 
         payload = {"a_traiter": a_traiter, "total": len(rows)}
@@ -3069,13 +3069,13 @@ def render_candidate_portal(conn, row, slug=None, admissions_preview=False):
 
     explications = {
         "preinscription": "Nous avons reçu ta candidature. L’équipe des admissions analyse ton dossier.",
-        "validee": "Ta candidature est validée. Dès que tu reçois le lien de l’équipe des admissions, tu peux confirmer ton inscription.",
-        "confirmee": "Ton inscription est confirmée. Ton espace étudiant est ouvert.",
+        "validee": "Ta candidature est validée. Dès que tu reçois le lien de l’équipe des admissions, tu peux confirmer ta place.",
+        "confirmee": "Ta place est confirmée. Ton espace étudiant est ouvert.",
         "rentree": "Bienvenue à Intégrale Academy. Retrouve tes cours et ton planning dans ton espace étudiant.",
         "reconf_en_cours": "Confirme que tu souhaites toujours nous rejoindre depuis le lien reçu par e-mail.",
         "reconfirmee": "Ta présence à la rentrée est confirmée. À très bientôt !",
         "docs_non_conformes": "Certains documents doivent être remplacés ou complétés. Consulte ton e-mail pour les transmettre.",
-        "annulee": "Ton inscription a été annulée. Notre équipe reste disponible si tu souhaites faire le point.",
+        "annulee": "Ta candidature a été annulée. Notre équipe reste disponible si tu souhaites faire le point.",
     }
 
     explication_statut = explications.get(statut, "Retrouve ici le suivi de ta candidature.")
@@ -3173,12 +3173,12 @@ PORTAL_FILE = os.path.join(DATA_DIR, "portal.json")
 def get_portal_status():
     """Lit le statut du portail (open/closed + message)"""
     if not os.path.exists(PORTAL_FILE):
-        return {"status": "open", "message": "Ouvert aux inscriptions"}
+        return {"status": "open", "message": "Candidatures ouvertes"}
     try:
         with open(PORTAL_FILE, "r", encoding="utf-8") as f:
             return json.load(f)
     except Exception:
-        return {"status": "open", "message": "Ouvert aux inscriptions"}
+        return {"status": "open", "message": "Candidatures ouvertes"}
 
 def set_portal_status(status, message):
     """Met à jour le statut du portail"""
@@ -3301,7 +3301,7 @@ def _send_relance_candidature_validee(cur, row):
     mail_html_content = mail_html("relance_candidature_validee", **ctx)
     mail_id = send_mail(
         email,
-        "Relance – Confirmez votre inscription BTS en alternance",
+        "Relance – Confirmez votre place BTS en alternance",
         mail_html_content
     )
 
@@ -3358,7 +3358,7 @@ def admin_relance_all_validated():
 
 
 # =====================================================
-# 🧮 COMPTE LES CANDIDATS "Inscription confirmée"
+# 🧮 COMPTE LES CANDIDATS "Place confirmée"
 # =====================================================
 @app.route("/admin/count_confirmed")
 def admin_count_confirmed():
@@ -3375,7 +3375,7 @@ def admin_count_confirmed():
 
 
 # =====================================================
-# 📢 ENVOI DE RECONFIRMATION À TOUS LES CANDIDATS "Inscription confirmée"
+# 📢 ENVOI DE RECONFIRMATION À TOUS LES CANDIDATS "Place confirmée"
 # =====================================================
 @app.route("/admin/reconfirm_all", methods=["POST"])
 def admin_reconfirm_all():

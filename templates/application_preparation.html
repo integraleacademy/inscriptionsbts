@@ -1,6 +1,6 @@
 <section id="application-guide" class="preparation-page" aria-labelledby="preparation-title">
   <header class="preparation-intro">
-    <div><p class="eyebrow">{{ "PARCOURS SÉCURITÉ EN ALTERNANCE" if security_guide else "TA PRÉ-INSCRIPTION · INTÉGRALE ACADEMY" }}</p><h1 id="preparation-title" tabindex="-1">Quelques pièces,<br><em>et c’est parti.</em></h1>{% if security_guide %}<p>Prépare ta pièce d’identité, ta photo et ta carte Vitale. Tu peux aussi joindre un CV et une lettre de motivation.</p>{% elif is_bachelor %}<p>Prépare ces cinq pièces pour ta candidature au Bachelor DMS à Puget-sur-Argens. {{ bachelor_period }}.</p>{% else %}<p>Tu souhaites rejoindre un BTS, préparer un titre professionnel, intégrer le parcours sécurité ou suivre le Bachelor DMS en alternance ? Voici les pièces à avoir sous la main selon la formation choisie.</p>{% endif %}</div>
+    <div><p class="eyebrow">{{ "PARCOURS SÉCURITÉ EN ALTERNANCE" if security_guide else "TA CANDIDATURE · INTÉGRALE ACADEMY" }}</p><h1 id="preparation-title" tabindex="-1">Quelques pièces,<br><em>et c’est parti.</em></h1>{% if security_guide %}<p>Prépare ta pièce d’identité, ta photo et ta carte Vitale. Tu peux aussi joindre un CV et une lettre de motivation.</p>{% elif is_bachelor %}<p>Prépare ces cinq pièces pour ta candidature au Bachelor DMS à Puget-sur-Argens. {{ bachelor_period }}.</p>{% else %}<p>Tu souhaites rejoindre un BTS, préparer un titre professionnel, intégrer le parcours sécurité ou suivre le Bachelor DMS en alternance ? Voici les pièces à avoir sous la main selon la formation choisie.</p>{% endif %}</div>
     <div class="preparation-limits"><b>8 Mo maximum par fichier</b><span>Des documents entiers, nets et lisibles.</span><span id="preparation-count" role="status">0 / {{ "3 pièces obligatoires préparées" if security_guide else "5 pièces préparées" }}</span></div>
   </header>
   <div class="preparation-document-list" aria-label="Les documents à préparer">
@@ -18,11 +18,11 @@
     {% endfor %}
     <div class="preparation-start">
       <p class="eyebrow">À TON RYTHME</p><h2>Prêt à <em>te lancer ?</em></h2>
-      <ol class="preparation-route" aria-label="Les étapes de ta pré-inscription"><li><span>01</span>Tu complètes ton dossier.</li><li><span>02</span>Notre équipe étudie ta candidature.</li><li><span>03</span>Notre équipe te recontacte pour la suite.</li></ol>
+      <ol class="preparation-route" aria-label="Les étapes de ta candidature"><li><span>01</span>Tu complètes ton dossier.</li><li><span>02</span>Notre équipe étudie ta candidature.</li><li><span>03</span>Notre équipe te recontacte pour la suite.</li></ol>
       {% if security_guide %}
       <a id="start-application" class="button preparation-cta" href="{{ url_for('security_application_preview' if preview else 'security_application', etape='dossier') }}">Commencer ma candidature</a>
       {% else %}
-      <button type="button" id="start-application" class="button preparation-cta" data-start-application><span data-start-label>Commencer ma pré-inscription</span></button>
+      <button type="button" id="start-application" class="button preparation-cta" data-start-application><span data-start-label>Candidater</span></button>
       {% if not is_bachelor %}<p class="preparation-resume">Tu choisiras ta formation à l’étape suivante.</p>{% endif %}
       {% endif %}
     </div>
@@ -41,5 +41,5 @@
       <a href="mailto:aurelie@integraleacademy.com"><span class="adviser-contact-icon">{{ icon('mail') }}</span><span><small>Lui écrire</small><strong>aurelie@<wbr>integraleacademy.com</strong></span></a>
     </div>
   </aside>
-  <noscript><div class="form-error">Active JavaScript pour commencer ta pré-inscription ou appelle le 04 87 83 06 15.</div></noscript>
+  <noscript><div class="form-error">Active JavaScript pour commencer ta candidature ou appelle le 04 87 83 06 15.</div></noscript>
 </section>

@@ -36,15 +36,15 @@ def admission_templates(**kwargs):
     templates = {
         'accuse_reception': {'title': 'Accusé de réception de votre candidature', 'template': 'emails/bts_admission.html'},
         'candidature_validee': {'title': 'Votre candidature est validée', 'template': 'emails/bts_admission.html'},
-        'inscription_confirmee': {'title': 'Inscription confirmée BTS en alternance', 'template': 'emails/bts_admission.html'},
+        'inscription_confirmee': {'title': 'Votre place en BTS en alternance est confirmée', 'template': 'emails/bts_admission.html'},
         'relance_candidature_validee': {'title': 'Votre candidature est validée', 'template': 'emails/bts_admission.html'},
         "reconfirmation": {
-            "title": "Reconfirmation d’inscription",
+            "title": "Confirmation de présence à la rentrée",
             "content": f"""
                 <p>Bonjour {prenom},</p>
-                <p>Merci de confirmer à nouveau votre inscription pour le <strong>{bts_label}</strong>.</p>
+                <p>Merci de confirmer votre présence pour le <strong>{bts_label}</strong>.</p>
                 <p style="text-align:center;margin:25px 0;">
-                  <a href="{lien_espace}" class="btn">Reconfirmer mon inscription ✅</a>
+                  <a href="{lien_espace}" class="btn">Confirmer ma présence à la rentrée ✅</a>
                 </p>
                 <p>À très bientôt chez Intégrale Academy.</p>
             """
@@ -53,15 +53,15 @@ def admission_templates(**kwargs):
             "title": "Reconfirmation demandée",
             "content": f"""
                 <p>Bonjour {prenom},</p>
-                <p>Merci de confirmer à nouveau votre inscription pour la rentrée à venir.</p>
-                <p><a href="{lien_espace}" class="btn">Reconfirmer mon inscription</a></p>
+                <p>Merci de confirmer votre présence à la prochaine rentrée.</p>
+                <p><a href="{lien_espace}" class="btn">Confirmer ma présence à la rentrée</a></p>
             """
         },
         "reconfirmation_validee": {
             "title": "Reconfirmation validée",
             "content": f"""
                 <p>Bonjour {prenom},</p>
-                <p>Votre reconfirmation d’inscription a bien été enregistrée ✅.</p>
+                <p>Votre confirmation de présence à la rentrée a bien été enregistrée ✅.</p>
                 <p>À très bientôt pour la rentrée chez Intégrale Academy.</p>
             """
         },
@@ -72,7 +72,7 @@ def admission_templates(**kwargs):
         <p>Bonjour {prenom},</p>
 
         <p style="margin-top:10px;line-height:1.6;">
-            Je reviens vers vous concernant votre Pré-inscription <strong>{bts_label}</strong>.
+            Je reviens vers vous au sujet de votre candidature en <strong>{bts_label}</strong>.
         </p>
 
         <p style="margin-top:10px;line-height:1.6;">
@@ -106,16 +106,16 @@ def admission_templates(**kwargs):
 
 
 "reprendre_plus_tard": {
-    "title": "Reprendre ma pré-inscription 📝",
+    "title": "Reprendre ma candidature 📝",
     "content": f"""
 
         <p>Bonjour {prenom},</p>
 
         <p style="margin-top:10px;line-height:1.6;">
             Nous vous remercions de l'intérêt porté à nos BTS en alternance.  
-            Vous avez commencé votre Pré-inscription mais vous n'avez pas terminé ?  
+            Votre dossier de candidature est enregistré. Il vous reste à le compléter et à l’envoyer.
             Pas de soucis 😉  
-            Vous pourrez reprendre votre pré-inscription à tout moment en cliquant sur le bouton ci-dessous :
+            Vous pouvez le reprendre avec le bouton ci-dessous.
         </p>
 
         <div style="text-align:center;margin:28px 0;">
@@ -123,7 +123,7 @@ def admission_templates(**kwargs):
                style="display:inline-block;background:#000;color:#fff;
                       padding:12px 22px;border-radius:8px;font-weight:600;
                       text-decoration:none;font-size:15px;">
-                🔄 Reprendre ma pré-inscription
+                🔄 Reprendre ma candidature
             </a>
         </div>
 
@@ -160,7 +160,7 @@ def admission_templates(**kwargs):
         </p>
 
         <p>
-            Votre inscription au <strong>{bts_label}</strong> est désormais finalisée.
+            Votre place en <strong>{bts_label}</strong> est confirmée.
         </p>
 
         <div style="text-align:center;margin:30px 0 20px 0;">
@@ -192,7 +192,7 @@ def admission_templates(**kwargs):
                 <table width="100%" cellpadding="0" cellspacing="0" style="margin:14px 0 16px 0;background:#0f172a;border-radius:10px;">
                   <tr>
                     <td style="padding:12px 14px;color:#ffffff;font-size:14px;line-height:1.5;">
-                      <strong>⚠️ ACTION REQUISE :</strong> Si vous souhaitez intégrer notre école, vous devez à présent compléter votre dossier de pré-inscription
+                      <strong>⚠️ ACTION REQUISE :</strong> Si vous souhaitez intégrer notre école, vous devez à présent compléter votre dossier de candidature
                       <a href="{lien_espace}" style="color:#f4c45a;font-weight:700;text-decoration:underline;">en cliquant ici</a>.
                     </td>
                   </tr>
@@ -201,7 +201,7 @@ def admission_templates(**kwargs):
                 <div style="margin:16px 0 20px 0;padding:14px 16px;border-radius:10px;background:#fff4f4;border:1px solid #f5b4b4;">
                   <p style="margin:0;font-size:14px;line-height:1.6;color:#8b1d1d;">
                     <strong>ℹ️ Information importante :</strong>
-                    si vous avez déjà complété votre dossier d’inscription, merci de ne pas tenir compte de ce message.
+                    si vous avez déjà complété votre dossier de candidature, merci de ne pas tenir compte de ce message.
                   </p>
                 </div>
 
@@ -211,16 +211,16 @@ def admission_templates(**kwargs):
                     ✅ Ce qui se passe ensuite :
                   </p>
                   <ul style="margin:8px 0 0 18px;padding:0;line-height:1.7;font-size:14px;">
-                    <li>Vous complétez votre dossier de pré-inscription.</li>
+                    <li>Vous complétez votre dossier de candidature.</li>
                     <li>Notre commission d’admission analyse les dossiers un mercredi sur deux.</li>
                     <li>Vous recevez une réponse par email et SMS.</li>
-                    <li>En cas d’avis favorable, vous devrez confirmer votre inscription.</li>
+                    <li>En cas d’avis favorable, vous devrez confirmer votre place.</li>
                   </ul>
                 </div>
 
                 <p style="text-align:center;margin:26px 0 18px 0;">
                   <a href="{lien_espace}" style="display:inline-block;background:#f4c45a;color:#000;padding:12px 18px;border-radius:8px;text-decoration:none;font-weight:700;font-size:15px;">
-                    👉 Compléter ma pré-inscription
+                    👉 Compléter ma candidature
                   </a>
                 </p>
 
@@ -257,7 +257,7 @@ def admission_templates(**kwargs):
                 <table width="100%" cellpadding="0" cellspacing="0" style="margin:14px 0 16px 0;background:#0f172a;border-radius:10px;">
                   <tr>
                     <td style="padding:12px 14px;color:#ffffff;font-size:14px;line-height:1.5;">
-                      <strong>⚠️ ACTION REQUISE :</strong> Si vous souhaitez intégrer notre école, vous devez à présent compléter votre dossier de pré-inscription
+                      <strong>⚠️ ACTION REQUISE :</strong> Si vous souhaitez intégrer notre école, vous devez à présent compléter votre dossier de candidature
                       <a href="{lien_espace}" style="color:#f4c45a;font-weight:700;text-decoration:underline;">en cliquant ici</a>.
                     </td>
                   </tr>
@@ -266,7 +266,7 @@ def admission_templates(**kwargs):
                 <div style="margin:16px 0 20px 0;padding:14px 16px;border-radius:10px;background:#fff4f4;border:1px solid #f5b4b4;">
                   <p style="margin:0;font-size:14px;line-height:1.6;color:#8b1d1d;">
                     <strong>ℹ️ Information importante :</strong>
-                    si vous avez déjà complété votre dossier d’inscription, merci de ne pas tenir compte de ce message.
+                    si vous avez déjà complété votre dossier de candidature, merci de ne pas tenir compte de ce message.
                   </p>
                 </div>
 
@@ -276,16 +276,16 @@ def admission_templates(**kwargs):
                     ✅ Ce qui se passe ensuite :
                   </p>
                   <ul style="margin:8px 0 0 18px;padding:0;line-height:1.7;font-size:14px;">
-                    <li>Vous complétez votre dossier de pré-inscription.</li>
+                    <li>Vous complétez votre dossier de candidature.</li>
                     <li>Notre commission d’admission analyse les dossiers un mercredi sur deux.</li>
                     <li>Vous recevez une réponse par email et SMS.</li>
-                    <li>En cas d’avis favorable, vous devrez confirmer votre inscription.</li>
+                    <li>En cas d’avis favorable, vous devrez confirmer votre place.</li>
                   </ul>
                 </div>
 
                 <p style="text-align:center;margin:26px 0 18px 0;">
                   <a href="{lien_espace}" style="display:inline-block;background:#f4c45a;color:#000;padding:12px 18px;border-radius:8px;text-decoration:none;font-weight:700;font-size:15px;">
-                    👉 Compléter ma pré-inscription
+                    👉 Compléter ma candidature
                   </a>
                 </p>
 
@@ -308,10 +308,10 @@ def admission_templates(**kwargs):
             "content": f"""
                 <p>Bonjour {prenom},</p>
                 <p>Nous n’avons pas encore reçu votre confirmation Parcoursup pour le BTS <strong>{bts_label}</strong>.</p>
-                <p>Merci de finaliser votre pré-inscription dès que possible :</p>
+                <p>Merci de finaliser votre candidature dès que possible :</p>
                 <p style="text-align:center;margin:25px 0;">
                   <a href="{lien_espace}" style="background:#f4c45a;color:black;padding:10px 16px;border-radius:6px;text-decoration:none;font-weight:bold;">
-                    👉 Finaliser ma pré-inscription
+                    👉 Finaliser ma candidature
                   </a>
                 </p>
                 <p>Bien cordialement,</p>
@@ -322,13 +322,13 @@ def admission_templates(**kwargs):
         # 🔔 RELANCES (mail + SMS)
         # =====================================================
         "relance_reconfirmation": {
-            "title": "Relance – Reconfirmez votre inscription à Intégrale Academy",
+            "title": "Relance – Confirmez votre présence à la rentrée à Intégrale Academy",
             "content": f"""
                 <p>Bonjour {prenom},</p>
-                <p>Nous n’avons pas encore reçu votre <strong>reconfirmation</strong> d’inscription pour le <strong>{bts_label}</strong>.</p>
+                <p>Nous n’avons pas encore reçu votre <strong>confirmation de présence</strong> pour le <strong>{bts_label}</strong>.</p>
                 <p>Merci de valider dès maintenant votre présence à la rentrée :</p>
                 <p style="text-align:center;margin:25px 0;">
-                    <a href="{lien_espace}" class="btn">🔁 Reconfirmer mon inscription</a>
+                    <a href="{lien_espace}" class="btn">🔁 Confirmer ma présence à la rentrée</a>
                 </p>
                 <p>Sans validation rapide, votre dossier pourrait être suspendu.</p>
                 <p>À très bientôt,</p>
@@ -353,7 +353,7 @@ def admission_templates(**kwargs):
                 <p>Bonjour {prenom},</p>
 
                 <p>
-                Je fais suite à votre inscription en <strong>BTS Management Opérationnel de la Sécurité (MOS)</strong>.<br>
+                Je fais suite à votre candidature en <strong>BTS Management Opérationnel de la Sécurité (MOS)</strong>.<br>
                 Vous avez indiqué que vous souhaitiez intégrer la formation <strong>Agent de Prévention et de Sécurité (APS)</strong>.
                 </p>
 
@@ -403,13 +403,13 @@ def admission_templates(**kwargs):
 
                     <p>
                         Nous proposons cette formation au tarif exceptionnel de
-                        <strong>950 € (au lieu de 1650 €)</strong> pour les étudiants inscrits en BTS MOS.
+                        <strong>950 € (au lieu de 1650 €)</strong> pour les futurs étudiants du BTS MOS.
                     </p>
 
                     <p style="margin-top:10px;">
                         Vous allez recevoir dans les prochains jours un 
                         <strong>mandat de prélèvement</strong> émis par notre banque <strong>QONTO</strong>.
-                        Nous vous remercions de bien vouloir compléter ce mandat avec vos coordonnées bancaires. ⚠️ Votre inscription sera validée dès que le mandat de prélèvement sera validé.
+                        Nous vous remercions de bien vouloir compléter ce mandat avec vos coordonnées bancaires. ⚠️ Votre place en formation APS sera confirmée une fois le mandat de prélèvement validé.
                     </p>
 
                     <p style="margin-top:10px;">

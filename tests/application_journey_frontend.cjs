@@ -48,7 +48,7 @@ function setup({preview = true, saved = null} = {}) {
   {
     const {dom,d,form,click,current,choose,fill,jump,file,calls} = setup();
     check(!d.getElementById('application-guide').hidden && d.getElementById('application-journey').hidden, 'Preparation is the initial view');
-    check(d.getElementById('start-application').textContent.includes('Commencer ma pré-inscription'), 'Requested start label appears');
+    check(d.getElementById('start-application').textContent.includes('Candidater'), 'Requested start label appears');
     check(d.getElementById('choix-formation').hidden, 'Training choices are hidden on arrival');
     d.querySelector('[data-prepared=identity]').click();
     check(d.getElementById('preparation-count').textContent === '1 / 5 pièces préparées', 'Checklist counts prepared documents');

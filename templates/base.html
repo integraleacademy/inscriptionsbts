@@ -25,7 +25,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <script src="{{ url_for('static', filename='js/person-names.js') }}?v=2"></script>
-  <title>{{ title or "Plateforme des inscriptions" }}</title>
+  <title>{{ title or "Plateforme des admissions" }}</title>
   <link rel="icon" type="image/png" href="{{ url_for('static', filename='logo-integrale.png') }}?v=2">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
 
@@ -106,7 +106,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
   {% if is_admin %}
   <link rel="stylesheet" href="{{ url_for('static',filename='css/london-notifications.css') }}?v=1"><script src="{{ url_for('static',filename='js/london-notifications.js') }}?v=1" defer></script>
   <aside class="workspace-sidebar" id="workspace-sidebar">
-    <a href="/admin" class="workspace-brand official-academy-brand" title="Plateforme des inscriptions">{{ academy_logo() }}</a>
+    <a href="/admin" class="workspace-brand official-academy-brand" title="Plateforme des admissions">{{ academy_logo() }}</a>
     <span class="nav-caption">VOTRE ESPACE ÉQUIPE</span>
     <nav aria-label="Navigation administration">
       {% for href,label,symbol in [('/admin','Candidatures','grid'),('/admin/prospects','Prospects','person'),('/admin/inscriptions','Inscriptions','person'),('/admin/contrats-apprentissage','Contrats d’apprentissage','file'),('/admin/messagerie','Messagerie','mail'),('/admin/modeles-de-mails','Modèles de mails','file'),('/admin/promotions','Promotions','briefcase'),('/admin/planning','Plannings','clock'),('/admin/matieres','Matières','book'),('/admin/salles','Salles','home'),('/admin/formateurs','Formateurs','book'),('/admin/entreprises','Entreprises','briefcase'),('/admin/assiduite','Absences et retards','clock'),('/admin/reprendre-plus-tard','Dossiers à reprendre','clock'),('/parcoursup','Parcoursup','arrow'),('/admin/voyage-londres','Voyage à Londres','globe'),('/admin/parametres','Paramètres','settings')] %}

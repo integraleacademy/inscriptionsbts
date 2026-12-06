@@ -35,7 +35,7 @@
     <p>Découvre les formations proposées dans chaque parcours.</p>
   </header>
   <nav class="admission-grid" aria-label="Choix de la formation">
-    {% call admission_card('BTS en alternance', 'admissions/home/bts-alternance.webp', 'Prépare ton BTS en deux ans en alternant cours et expérience en entreprise.', 'Commencer ma candidature' if admission_open else opening_status, url_for('candidature') if admission_open else '#inscriptions-bts', timer='inscriptions-bts', online=true, opens_at=opening_iso if scheduled else none) %}
+    {% call admission_card('BTS en alternance', 'admissions/home/bts-alternance.webp', 'Prépare ton BTS en deux ans en alternant cours et expérience en entreprise.', 'Candidater' if admission_open else opening_status, url_for('candidature') if admission_open else '#inscriptions-bts', timer='inscriptions-bts', online=true, opens_at=opening_iso if scheduled else none) %}
       {% for code,label in bts_programs.items() %}<li><strong>{{ code }}</strong><span>{{ label.removeprefix('BTS ') }}</span></li>{% endfor %}
     {% endcall %}
     {% call admission_card('Titre professionnel en alternance', 'admissions/home/titres-professionnels.webp', 'Choisis le métier que tu souhaites préparer en alternance.', 'Choisir un titre professionnel' if admission_open else opening_status, url_for('title_selection') if admission_open else '#ouverture-tp', id='titres-professionnels', timer='ouverture-tp', opens_at=opening_iso if scheduled else none) %}

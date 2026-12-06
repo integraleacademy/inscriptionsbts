@@ -65,7 +65,7 @@ choose('aps_souhaitee', 'oui');
 d.querySelector('[data-group-nav="6"]').click();
 const recap = d.querySelector('.application-step[data-title="Le récapitulatif"]');
 check(!recap.hidden, 'Recap can be opened in admin preview');
-check(recap.textContent.includes('0 € pour l’apprenti') && recap.textContent.includes('Je confirme mon inscription'), 'Funding and admission next steps retained in recap');
+check(recap.textContent.includes('0 € pour l’apprenti') && recap.textContent.includes('Confirmer ma place'), 'Funding and admission next steps retained in recap');
 check(d.getElementById('application-recap').textContent.includes('BTS MOS'), 'Recap retains selected programme');
 check(d.getElementById('send-application').disabled, 'Admin preview cannot submit a real application');
 dom.window.close();

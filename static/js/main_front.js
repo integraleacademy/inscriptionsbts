@@ -595,7 +595,7 @@ for (const input of form.querySelectorAll('input[type="file"]')) {
           box-shadow:0 6px 20px rgba(0,0,0,0.2);animation:fadeIn .3s ease;">
           <h3 style="margin-top:0;">🤝 Pôle Alternance Île-de-France</h3>
           <p style="font-size:15px;line-height:1.6;color:#333;">
-            Dès que nous aurons validé votre pré-inscription, nous transmettrons vos coordonnées
+            Dès que nous aurons validé votre candidature, nous transmettrons vos coordonnées
             à notre partenaire <strong>Pôle Alternance</strong>, qui vous contactera pour vous aider
             à trouver une entreprise.
           </p>
@@ -1106,7 +1106,7 @@ html += `
       💚 <span>Formation gratuite (0 €)</span>
     </h4>
     <ul style="margin:0;padding-left:22px;">
-      <li>📘 Aucun frais d’inscription ni de scolarité</li>
+      <li>📘 Aucun frais de candidature ni de scolarité</li>
       <li>💼 Formation financée intégralement par l’État <strong>dans le cadre du contrat d’apprentissage</strong></li>
       <li>💰 Vous êtes rémunéré(e) selon votre âge et votre situation</li>
       <li>🎓 Diplôme d’État – Ministère de l’Éducation nationale</li>

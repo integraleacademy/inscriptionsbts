@@ -1,12 +1,12 @@
 {% from 'person_names.html' import person_name, first_name, last_name, person_initials %}
 {% extends "email_base.html" %}
 
-{% block email_title %}Inscription confirmée 🎓{% endblock %}
+{% block email_title %}Place confirmée 🎓{% endblock %}
 
 {% block email_content %}
 <p>Bonjour {{ first_name(prenom) }},</p>
 
-<p>🎉 Félicitations, votre <strong>inscription à Intégrale Academy</strong> est désormais <strong>confirmée</strong> !</p>
+<p>🎉 Félicitations, votre <strong>place à Intégrale Academy</strong> est désormais <strong>confirmée</strong> !</p>
 
 <p>Vous recevrez prochainement par courrier votre <strong>carte étudiante officielle</strong> ainsi que votre <strong>certificat de scolarité</strong>.</p>
 

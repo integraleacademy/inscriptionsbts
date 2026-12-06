@@ -9,5 +9,5 @@
 <section class="sw-card"><p class="sw-kicker">MON DOSSIER</p><h2>{{ labels.get(statut,'Dossier en cours') }}</h2><p>{{ program_name(row.bts) }} · Rentrée {{ year }}<br>{{ row.numero_dossier or 'Numéro en cours d’attribution' }}</p><p>{{ row.email }}</p></section>
 </div>
 {% if commentaire %}<section class="sw-notice"><strong>Un message de l’équipe</strong><p class="sw-preline">{{ commentaire }}</p></section>{% endif %}
-{% if statut not in ['confirmee','reconfirmee','rentree'] %}<section class="sw-help"><h2>Le suivi de ton inscription</h2><p>{{ explication_statut }}</p></section>{% endif %}
+{% if statut not in ['confirmee','reconfirmee','rentree'] %}<section class="sw-help"><h2>Le suivi de ta candidature</h2><p>{{ explication_statut }}</p></section>{% endif %}
 </div>

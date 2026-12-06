@@ -56,7 +56,7 @@ def test_email_and_pdf_match_requested_course(client, code, monkeypatch):
     assert all(phrase not in copy.casefold() for phrase in ('en direct', 'entreprise', '12 pages', 'bayard'))
     download = '/brochures/bts/' + token
     assert body.find('a', string='Télécharger la brochure')['href'].endswith(download)
-    application_link = body.find('a', string='Compléter mon dossier de préinscription')['href']
+    application_link = body.find('a', string='Compléter mon dossier de candidature')['href']
     assert application_link == f'https://admissions.integraleconnect.com/candidature?bts={code}'
     assert application_link in message['textContent'] and download in message['textContent']
     monkeypatch.setattr(application, 'admissions_available', lambda: True)
