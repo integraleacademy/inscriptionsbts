@@ -5,11 +5,12 @@
   gap: clamp(.55rem, 1.7vw, 1.15rem);
   margin: 0 0 1.25rem;
 }
-.receipt-mark { display: block; width: clamp(3.75rem, 10vw, 6.4rem); height: auto; flex: none; overflow: visible; }
-.receipt-bird { transform: translate(82px, 22px); }
+.receipt-mark { display: block; width: clamp(4.2rem, 10vw, 6.6rem); height: auto; flex: none; overflow: visible; }
+.receipt-bird { transform: translate(85px, 18px); }
 .application-celebration .receipt-heading h2,
 .result-screen .receipt-heading h1,
 .create-card .receipt-heading h1 { margin: 0; font-size: clamp(1.95rem, 5.3vw, 4rem); line-height: 1.08; text-align: left; }
+#celebration-title:focus, #success .receipt-heading h1:focus { outline: none; box-shadow: none; }
 .receipt-heading em { white-space: nowrap; }
 .result-screen .receipt-heading, .create-card .receipt-heading { justify-content: flex-start; }
 @media (prefers-reduced-motion: no-preference) {
@@ -27,6 +28,6 @@
     24.62% { opacity: 1; transform: translate(22px, 51px); }
     46.5% { transform: translate(42px, 70px); }
     88.72% { transform: translate(77px, 30px); }
-    100% { transform: translate(82px, 22px); }
+    100% { transform: translate(85px, 18px); }
   }
 }
