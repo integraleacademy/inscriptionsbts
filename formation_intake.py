@@ -423,6 +423,7 @@ def register_formation_intake(app, connect, send_mail, require_admin, validate_a
             return jsonify(ok=True, redirect=url_for('candidate_login'))
         if program == BACHELOR_DMS:
             return redirect(url_for('candidate_login'), code=303)
+        session['show_title_receipt'] = True
         return redirect(url_for('title_application_received'), code=303)
 
     @app.post('/titres-professionnels/candidature/<promotion_id>/brouillon')
@@ -484,7 +485,7 @@ def register_formation_intake(app, connect, send_mail, require_admin, validate_a
 
     @app.get('/titres-professionnels/candidature-recue')
     def title_application_received():
-        return render_template('title_application.html', received=True)
+        return render_template('title_application.html', received=session.pop('show_title_receipt', False))
 
     @app.post('/api/admissions/reprise-parcours-securite')
     def import_security_application():

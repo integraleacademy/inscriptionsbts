@@ -50,8 +50,8 @@
         destination = url.href;
       }
       document.body.classList.remove('application-sending');
-      eyebrow.textContent = preview ? 'APERÇU · AUCUN DOSSIER ENVOYÉ' : 'CANDIDATURE TRANSMISE';
-      next.textContent = preview ? 'Revenir au formulaire' : 'Découvrir mon espace étudiant';
+      eyebrow.hidden = !preview;
+      next.textContent = preview ? 'Revenir au formulaire' : 'Accéder à mon espace candidat';
       next.href = destination || '#';
       if (!dialog.open) dialog.showModal();
       document.getElementById('celebration-title').focus({preventScroll:true});

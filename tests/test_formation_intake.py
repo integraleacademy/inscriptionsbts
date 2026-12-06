@@ -171,7 +171,12 @@ def test_title_uses_full_dossier_and_dated_promotion_independently_of_bts(client
         assert not conn.execute('SELECT 1 FROM candidats').fetchone()
     assert not messages
     assert guest.post(path, data=dossier(), headers={'Accept':'application/json'}).json == {'ok':True, 'redirect':'/espace/connexion'}
-    assert guest.post(path, data=dossier()).status_code == 303
+    receipt_url = '/titres-professionnels/candidature-recue'
+    assert 'data-receipt-confirmed' not in guest.get(receipt_url).text
+    response = guest.post(path, data=dossier())
+    assert response.status_code == 303 and response.location == receipt_url
+    assert 'data-receipt-confirmed' in guest.get(receipt_url).text
+    assert 'data-receipt-confirmed' not in guest.get(receipt_url).text
     with application.db() as conn:
         row, = conn.execute('SELECT c.*,s.promotion_id FROM candidats c JOIN student_promotions s ON s.candidate_id=c.id').fetchall()
         assert (row['bts'], row['statut'], row['promotion_id']) == (code, 'preinscription', pid)
