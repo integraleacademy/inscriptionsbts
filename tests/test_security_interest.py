@@ -1,10 +1,14 @@
 from datetime import date
+from io import BytesIO
 from unittest.mock import Mock, patch
 
 from bs4 import BeautifulSoup
+from pypdf import PdfReader
+from pytest import approx
 
 import security_intake
 import utils
+from security_brochure import BROCHURE
 from security_interest import retry_pending_interest
 from test_admissions_2027 import application, client
 from test_formation_intake import security_data, security_submission
@@ -30,11 +34,25 @@ def test_brochure_opens_inline_in_a_new_tab_before_sending_a_callback_request(cl
     assert not link.has_attr('download')
     brochure = client.get(link['href'])
     assert brochure.status_code == 200 and brochure.mimetype == 'application/pdf'
-    assert brochure.headers['Content-Disposition'] == 'inline; filename=Brochure-Parcours-securite-alternance-2027.pdf'
+    assert brochure.headers['Content-Disposition'] == 'inline; filename=Brochure-Parcours-securite-alternance-2027-doubles-pages.pdf'
     assert brochure.data.startswith(b'%PDF-')
     download = client.get(PATH + '/brochure')
     assert download.headers['Content-Disposition'].startswith('attachment;')
-    assert download.data == brochure.data
+    assert download.data == BROCHURE.read_bytes()
+
+
+def test_preview_pairs_interior_pages_in_reading_order(client):
+    preview = PdfReader(BytesIO(client.get(PATH + '/brochure?apercu=1').data))
+    original = PdfReader(BROCHURE)
+    assert len(original.pages) == 16
+    assert preview.page_labels == ['1', '2–3', '4–5', '6–7', '8–9', '10–11', '12–13', '14–15', '16']
+    groups = [[0], [1, 2], [3, 4], [5, 6], [7, 8], [9, 10], [11, 12], [13, 14], [15]]
+    for spread, indices in zip(preview.pages, groups, strict=True):
+        pages = [original.pages[index] for index in indices]
+        assert spread.cropbox.width == approx(sum(page.cropbox.width for page in pages))
+        assert spread.cropbox.height == approx(max(page.cropbox.height for page in pages))
+        original_words = ' '.join(page.extract_text() for page in pages).split()
+        assert spread.extract_text().split() == original_words
 
 
 def test_callback_sends_five_fields_to_aurelie_and_clement_once_without_enrolment(client, monkeypatch):
