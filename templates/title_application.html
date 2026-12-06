@@ -1,7 +1,11 @@
 {% extends 'base.html' %}
+{% block page_styles %}<link rel="stylesheet" href="{{ url_for('static',filename='css/application-receipt.css') }}">{% endblock %}
 {% block content %}
 <section class="create-card">
-  <h1>Candidature reçue</h1>
+  <div class="receipt-heading"{% if received %} data-receipt-confirmed{% endif %}>
+    {% if received %}{% include 'application_receipt_mark.html' %}{% endif %}
+    <h1>Candidature reçue&nbsp;!</h1>
+  </div>
   <p>Merci. L’équipe d’Intégrale Academy étudiera ton dossier et te recontactera pour la suite de ton admission.</p>
   <a href="{{ url_for('candidate_login') }}">Accéder à mon espace candidat</a>
 </section>

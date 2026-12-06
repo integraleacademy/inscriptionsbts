@@ -1,5 +1,4 @@
 {% extends "base.html" %}
-{% from 'ui_icons.html' import icon %}
 {% from 'application_fields.html' import field, choices, screen, upload %}
 {% import 'application_information.html' as information %}
 {% set is_title = title_offers is defined %}
@@ -15,7 +14,7 @@
   {% set submit_url = request.path if is_title else url_for('submit') %}
 {% endif %}
 {% block body_class %}application-page{% endblock %}
-{% block page_styles %}<link rel="stylesheet" href="{{ url_for('static',filename='css/admission-catalog.css') }}"><link rel="stylesheet" href="{{ url_for('static',filename='css/application-journey.css') }}?v=9">{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="{{ url_for('static',filename='css/application-receipt.css') }}"><link rel="stylesheet" href="{{ url_for('static',filename='css/admission-catalog.css') }}"><link rel="stylesheet" href="{{ url_for('static',filename='css/application-journey.css') }}?v=9">{% endblock %}
 {% block content %}
 {% if preview %}<div class="preview-notice"><b>Aperçu administrateur</b><span>Parcourez le guide et toutes les questions sans saisir de données.</span><label><input type="checkbox" id="preview-validation"> Tester les contrôles de saisie</label><label>Aller à <select id="preview-step"><option value="guide">Guide de préparation</option>{% if is_bts %}<option value="choice">Choix de formation</option>{% endif %}</select></label><button type="button" id="preview-success">Voir la confirmation</button></div>{% endif %}
 {% include 'application_preparation.html' %}
@@ -107,16 +106,18 @@
 <dialog id="application-success" class="application-celebration" aria-labelledby="celebration-title" aria-describedby="celebration-message">
   <canvas class="celebration-fireworks" aria-hidden="true"></canvas>
   <div class="celebration-content">
-    <p class="celebration-eyebrow">CANDIDATURE TRANSMISE</p>
-    <div class="celebration-check" aria-hidden="true">{{ icon('check') }}<span></span><span></span></div>
-    <h2 id="celebration-title" tabindex="-1">C’est envoyé.<br><em>La suite commence ici.</em></h2>
-    <p id="celebration-message">Nous avons bien pris en compte ta candidature.<br>Notre équipe va étudier ton dossier avec attention.</p>
-    <div class="celebration-next"><span>ET MAINTENANT ?</span><p>Un accusé de réception te sera adressé par e-mail.<br>Retrouve les prochaines étapes dans ton espace étudiant.</p></div>
-    <a class="button" id="celebration-continue" href="#">Découvrir mon espace étudiant</a>
+    <p class="celebration-eyebrow" hidden>Aperçu · Aucun dossier envoyé</p>
+    <div class="receipt-heading">
+      {% include 'application_receipt_mark.html' %}
+      <h2 id="celebration-title" tabindex="-1">Candidature <em>reçue&nbsp;!</em></h2>
+    </div>
+    <p id="celebration-message">Notre équipe va maintenant étudier ton dossier.</p>
+    <div class="celebration-next"><span>ET MAINTENANT ?</span><p>Un accusé de réception te sera adressé par e-mail.<br>Tu peux suivre les prochaines étapes dans ton espace candidat.</p></div>
+    <a class="button" id="celebration-continue" href="#">Accéder à mon espace candidat</a>
     <p class="celebration-signature">À très bientôt, chez Intégrale Academy.</p>
   </div>
 </dialog>
-<script src="{{ url_for('static', filename='js/admission-celebration.js') }}?v=2" defer></script>
+<script src="{{ url_for('static', filename='js/admission-celebration.js') }}?v=3" defer></script>
 <script id="saved-application" type="application/json">{{ saved_data | default(None) | tojson }}</script>
 <script src="{{ url_for('static', filename='js/admission-validation.js') }}?v=3" defer></script>
 <script src="{{ url_for('static', filename='js/place-autocomplete.js') }}" defer></script>

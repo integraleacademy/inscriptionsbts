@@ -1,7 +1,7 @@
 {% extends 'parcours_alternance/public_base.html' %}
 {% block title %}Ta candidature · Parcours sécurité en alternance 2027{% endblock %}
 {% block body_class %}form-page{% endblock %}
-{% block head %}<link rel="stylesheet" href="{{ url_for('static',filename='parcours-alternance/dossier.css') }}">{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static',filename='parcours-alternance/dossier.css') }}"><link rel="stylesheet" href="{{ url_for('static',filename='css/application-receipt.css') }}">{% endblock %}
 {% block body %}
 {% macro entry(name, label, limit=120, hint='', autocomplete='off') %}
 <label class="dossier-field"><span>{{ label }}</span><input class="answer-input" name="{{ name }}" maxlength="{{ limit }}" autocomplete="{{ autocomplete }}" data-review="{{ label }}" required>{% if hint %}<small>{{ hint }}</small>{% endif %}</label>
@@ -88,7 +88,10 @@
 <p class="form-error" id="form-error" role="alert"></p><div class="form-actions"><button class="back-button" type="button" id="previous" hidden>← Retour</button><button class="button" type="submit" id="next">Continuer <span aria-hidden="true">→</span></button><span class="keyboard-tip">ou appuie sur Entrée ↵</span></div>
 </form>
 <section class="result-screen blocked" id="blocked" hidden><div class="result-mark" aria-hidden="true">↗</div><h1 tabindex="-1">Faisons le point<br><em>sur ton projet.</em></h1><p id="blocked-message"></p><p>Tu peux contacter notre équipe pour connaître les possibilités adaptées à ta situation. Aucune candidature n’a été transmise.</p><div class="result-actions"><a class="button" href="tel:+33487830615">Appeler Aurélie ↗</a><a class="text-link" href="mailto:aurelie@integraleacademy.com">Écrire à Aurélie ↗</a><button class="back-button" type="button" id="correct-answer">Corriger ma réponse</button></div></section>
-<section class="result-screen" id="success" hidden><div class="result-mark" aria-hidden="true">✓</div><p class="eyebrow">LE PREMIER PAS EST FAIT</p><h1 tabindex="-1">Ta candidature<br><em>est bien enregistrée.</em></h1><p id="success-message"></p><div class="information-box"><strong>Et maintenant ?</strong><br>Aurélie va étudier ton projet avec l’équipe et te recontacter pour échanger avec toi. Garde ton téléphone à portée de main. La confirmation de candidature ne vaut pas admission.</div><p id="application-reference" class="fineprint"></p><div class="result-actions"><a class="button" href="{{ public_url ~ '/brochure' }}">Télécharger la brochure ↓</a><a class="text-link" href="{{ public_url }}">Revoir le parcours ↗</a></div></section>
+<section class="result-screen" id="success" hidden><div class="receipt-heading">
+  {% include 'application_receipt_mark.html' %}
+  <h1 tabindex="-1">Candidature <em>reçue&nbsp;!</em></h1>
+</div><p id="success-message"></p><div class="information-box"><strong>Et maintenant ?</strong><br>Aurélie va étudier ton projet avec l’équipe et te recontacter pour échanger avec toi. Garde ton téléphone à portée de main. La confirmation de candidature ne vaut pas admission.</div><p id="application-reference" class="fineprint"></p><div class="result-actions"><a class="button" href="{{ public_url ~ '/brochure' }}">Télécharger la brochure ↓</a><a class="text-link" href="{{ public_url }}">Revoir le parcours ↗</a></div></section>
 <div class="form-bottom">Intégrale Academy · Parcours sécurité en alternance 2027 · <a href="tel:+33487830615">04 87 83 06 15</a></div>
 </main></div>
 <script src="{{ url_for('static',filename='js/admission-validation.js') }}?v=4" defer></script>

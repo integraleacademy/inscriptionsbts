@@ -1,0 +1,32 @@
+.receipt-heading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(.55rem, 1.7vw, 1.15rem);
+  margin: 0 0 1.25rem;
+}
+.receipt-mark { display: block; width: clamp(3.75rem, 10vw, 6.4rem); height: auto; flex: none; overflow: visible; }
+.receipt-bird { transform: translate(82px, 22px); }
+.application-celebration .receipt-heading h2,
+.result-screen .receipt-heading h1,
+.create-card .receipt-heading h1 { margin: 0; font-size: clamp(1.95rem, 5.3vw, 4rem); line-height: 1.08; text-align: left; }
+.receipt-heading em { white-space: nowrap; }
+.result-screen .receipt-heading, .create-card .receipt-heading { justify-content: flex-start; }
+@media (prefers-reduced-motion: no-preference) {
+  :is(.application-celebration[open], #success:not([hidden]), [data-receipt-confirmed]) .receipt-stroke {
+    stroke-dasharray: 1;
+    animation: receipt-ink 1.25s linear .48s both;
+  }
+  :is(.application-celebration[open], #success:not([hidden]), [data-receipt-confirmed]) .receipt-bird {
+    animation: sign-receipt 1.95s linear both;
+  }
+  @keyframes receipt-ink { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+  /* The bird reaches the corner of the check when the ink reaches the same point. */
+  @keyframes sign-receipt {
+    0% { opacity: 0; transform: translate(8px, 45px) rotate(-12deg); }
+    24.62% { opacity: 1; transform: translate(22px, 51px); }
+    46.5% { transform: translate(42px, 70px); }
+    88.72% { transform: translate(77px, 30px); }
+    100% { transform: translate(82px, 22px); }
+  }
+}
