@@ -21,6 +21,17 @@ def interest_data(client):
                 email='emilie@example.test', age='28')
 
 
+def test_brochure_is_downloadable_before_sending_a_callback_request(client):
+    page = BeautifulSoup(client.get(PATH).data, 'html.parser')
+    assert 'au centre de formation et en entreprise' in page.get_text()
+    link = page.select_one('a[download]')
+    assert 'Télécharger la brochure 2027' in link.get_text()
+    brochure = client.get(link['href'])
+    assert brochure.status_code == 200 and brochure.mimetype == 'application/pdf'
+    assert brochure.headers['Content-Disposition'] == 'attachment; filename=Brochure-Parcours-securite-alternance-2027.pdf'
+    assert brochure.data.startswith(b'%PDF-')
+
+
 def test_callback_sends_five_fields_to_aurelie_and_clement_once_without_enrolment(client, monkeypatch):
     page = BeautifulSoup(client.get(PATH).data, 'html.parser')
     assert {field['name'] for field in page.select('input[required]')} == {

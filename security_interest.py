@@ -6,7 +6,7 @@ import re
 import time
 from uuid import UUID
 
-from flask import redirect, render_template, request, session, url_for
+from flask import redirect, render_template, request, send_from_directory, session, url_for
 
 from branded_email import SECURITY_COVER, render_branded_email
 from school_email import SENDERS
@@ -70,6 +70,11 @@ def retry_pending_interest(connect, send_mail):
 
 def register_security_interest(app, connect, send_mail, credentials, check_request, rate_allowed):
     scope = 'security-interest'
+
+    @app.get('/formulaireparcoursalternance/brochure')
+    def security_interest_brochure():
+        return send_from_directory('assets/brochures', 'Brochure-Parcours-securite-alternance-2027.pdf',
+                                   as_attachment=True)
 
     @app.route('/formulaireparcoursalternance', methods=['GET', 'POST'], strict_slashes=False)
     def security_interest():
