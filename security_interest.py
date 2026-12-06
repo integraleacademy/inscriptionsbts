@@ -6,10 +6,11 @@ import re
 import time
 from uuid import UUID
 
-from flask import redirect, render_template, request, send_from_directory, session, url_for
+from flask import redirect, render_template, request, session, url_for
 
 from branded_email import SECURITY_COVER, render_branded_email
 from school_email import SENDERS
+from security_brochure import send_security_brochure
 from security_intake import SECURITY_AGE_LIMIT, contact_details
 from utils import MailOutcomeUnknown
 
@@ -73,8 +74,7 @@ def register_security_interest(app, connect, send_mail, credentials, check_reque
 
     @app.get('/formulaireparcoursalternance/brochure')
     def security_interest_brochure():
-        return send_from_directory('assets/brochures', 'Brochure-Parcours-securite-alternance-2027.pdf',
-                                   as_attachment=request.args.get('apercu') != '1')
+        return send_security_brochure(preview=request.args.get('apercu') == '1')
 
     @app.route('/formulaireparcoursalternance', methods=['GET', 'POST'], strict_slashes=False)
     def security_interest():
