@@ -11,8 +11,8 @@ STEPS = (
     ('received', 'Candidature reçue'),
     ('review', 'Analyse de ton dossier'),
     ('validated', 'Candidature validée'),
-    ('confirmed', 'Inscription confirmée'),
-    ('reconfirmed', 'Reconfirmation d’inscription'),
+    ('confirmed', 'Place confirmée'),
+    ('reconfirmed', 'Présence confirmée pour la rentrée'),
     ('welcome', 'Bienvenue à Intégrale Academy'),
 )
 STATUS_STEP = {'preinscription': 1, 'validee': 3, 'confirmee': 4,

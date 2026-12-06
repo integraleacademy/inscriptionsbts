@@ -200,7 +200,7 @@
     document.body.dataset.applicationView = 'guide';
     if (previewSelect) previewSelect.value = 'guide';
     const label = document.querySelector('[data-start-label]');
-    label.textContent = started ? 'Reprendre ma pré-inscription ' : 'Commencer ma pré-inscription ';
+    label.textContent = started ? 'Reprendre ma candidature' : 'Candidater';
     if (focus) focusHeading(document.getElementById('preparation-title'),guide);
   }
   function show(step, focus = true) {

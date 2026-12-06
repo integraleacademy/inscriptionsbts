@@ -308,9 +308,9 @@ def test_application_retains_training_guidance_and_next_steps(client, monkeypatc
     for phrase in ('ZOOM', 'emploi du temps fixe', 'évaluations et devoirs',
                    'académie de Nice', 'académie de Paris', 'CNAPS',
                    'autorisation préalable',
-                   '0 € pour l’apprenti', 'Aucun frais d’inscription',
+                   '0 € pour l’apprenti', 'Tu n’as rien à payer pour candidater',
                    'rémunéré selon ton âge', 'accusé de réception',
-                   'numéro de dossier', 'Je confirme mon inscription'):
+                   'numéro de dossier', 'Confirmer ma place'):
         assert phrase in html
     assert '8 juillet' not in html and '12 août 2026' not in html
     assert '15 décembre 2026' not in html and '950' not in html
@@ -385,7 +385,7 @@ def test_preparation_precedes_small_question_groups_without_changing_other_pages
     page = BeautifulSoup(client.get('/candidature?preview=1').text, 'html.parser')
     guide = page.select_one('#application-guide')
     assert guide is not None and not guide.has_attr('hidden')
-    assert 'Commencer ma pré-inscription' in guide.get_text()
+    assert 'Candidater' in guide.get_text()
     assert len(guide.select('[data-prepared]')) == 5
     illustrations = guide.select('.preparation-document img')
     assert len(illustrations) == 5
@@ -402,7 +402,7 @@ def test_preparation_precedes_small_question_groups_without_changing_other_pages
     assert (Path(application.app.root_path) / adviser.select_one('img')['src'].lstrip('/')).is_file()
     for text in ['Ta pièce d’identité', 'Ta photo d’identité', 'Ta carte Vitale', 'Ton CV', 'Ta lettre de motivation', '8 Mo', 'PDF', 'JPG', 'PNG']:
         assert text in guide.get_text()
-    assert 'Je confirme mon inscription' in page.select_one('[data-step-id=recap]').get_text()
+    assert 'Confirmer ma place' in page.select_one('[data-step-id=recap]').get_text()
     assert 'ne le convertit pas' in page.select_one('[data-step-id=carte-vitale]').get_text()
     assert not guide.select('input[type=file]')  # Preparation does not transmit documents.
     assert page.select_one('#application-journey').has_attr('hidden')

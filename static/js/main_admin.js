@@ -1012,7 +1012,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const data = await res.json();
 
     if (data.ok) {
-      alert("Paramètres enregistrés : " + (status === "open" ? "ouverture autorisée à partir du 1er décembre 2026 à 10 h (Paris)." : "inscriptions suspendues."));
+      alert("Paramètres enregistrés : " + (status === "open" ? "ouverture autorisée à partir du 1er décembre 2026 à 10 h (Paris)." : "candidatures suspendues."));
       portalModal.classList.add("hidden");
       location.reload();
     } else {
@@ -1268,7 +1268,7 @@ document.addEventListener("DOMContentLoaded", () => {
   if (!massBtn) return;
 
   massBtn.addEventListener("click", async () => {
-    const ok = confirm("⚠️ Envoyer la reconfirmation à tous les candidats 'Inscription confirmée' ?");
+    const ok = confirm("⚠️ Envoyer la reconfirmation à tous les candidats 'Place confirmée' ?");
     if (!ok) return;
 
     massBtn.disabled = true;

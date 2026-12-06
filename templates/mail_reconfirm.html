@@ -1,16 +1,16 @@
 {% from 'person_names.html' import person_name, first_name, last_name, person_initials %}
 {% extends "email_base.html" %}
 
-{% block email_title %}Reconfirmation d’inscription 📩{% endblock %}
+{% block email_title %}Confirmation de présence à la rentrée 📩{% endblock %}
 
 {% block email_content %}
 <p>Bonjour {{ first_name(prenom) }},</p>
 
-<p>Il est temps de <strong>reconfirmer votre inscription</strong> pour la prochaine rentrée de septembre à <strong>Intégrale Academy</strong>.</p>
+<p>Merci de <strong>confirmer votre présence</strong> pour la rentrée de septembre à <strong>Intégrale Academy</strong>.</p>
 
 <p style="text-align:center;margin:25px 0;">
   <a href="{{ link }}" target="_blank" class="btn">
-    ✅ Je confirme mon inscription
+    ✅ Je confirme ma place
   </a>
 </p>
 

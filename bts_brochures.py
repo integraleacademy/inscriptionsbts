@@ -48,7 +48,7 @@ def brochure_email(row):
     code = row['bts']
     return render_bts_email(
         f'Votre brochure BTS {code}', '', accent_title='Rentrée 2027',
-        preview_text=f'Téléchargez la brochure du BTS {code} et complétez votre dossier de préinscription.',
+        preview_text=f'Téléchargez la brochure du BTS {code} et complétez votre dossier de candidature.',
         template='emails/brochure_bts.html', first=row['prenom'], course=BTS_LABELS[code],
         download_url=f"{ADMISSIONS}/brochures/bts/{row['token']}",
         apply_url=f'https://admissions.integraleconnect.com/candidature?bts={code}',

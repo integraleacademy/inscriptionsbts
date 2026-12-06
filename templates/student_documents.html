@@ -54,7 +54,7 @@
     <section class="sw-card sw-school-document" aria-labelledby="certificate-heading">
       <div class="sw-school-document-top"><span class="sw-school-document-symbol">{{ icon('file') }}</span><span class="sw-badge {{ 'pending' if certificate_error else 'accepted' }}">{{ 'Indisponible' if certificate_error else 'Disponible · PDF' }}</span></div>
       <h2 id="certificate-heading">Mon certificat de scolarité</h2>
-      <p>Le document officiel pour justifier ton inscription à Intégrale Academy.</p>
+      <p>Le document officiel qui atteste de ta scolarité à Intégrale Academy.</p>
       <dl class="sw-details">
         <div><dt>Étudiant</dt><dd>{{ person_name(row.nom, row.prenom) }}</dd></div>
         <div><dt>Formation</dt><dd>{{ program_name(row.bts) }} · {{ year }}–{{ year + 2 }}</dd></div>

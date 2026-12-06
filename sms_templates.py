@@ -17,10 +17,10 @@ def sms_text(template, prenom="", bts_label="", lien_espace="", lien_confirmatio
 "accuse_reception": (
     f"🎓 Intégrale Academy – {bts_label}\n"
     f"Bonjour {prenom}, "
-    "Je te confirme que nous avons bien reçu ta demande de Pré-inscription concernant notre BTS en alternance. "
+    "Nous avons bien reçu ta candidature pour le BTS en alternance. "
     "Nous allons étudier ton dossier et nous te donnerons une réponse prochainement. "
-    "📩 Tu recevras notre réponse officielle par mail et par SMS (penses à vérifier tes courriers indésirables). "
-    f"🔗 Tu peux suivre les étapes de ton inscription depuis ton Espace Candidat : {lien_espace} "
+    "📩 Tu recevras notre réponse officielle par mail et par SMS (pense à vérifier tes courriers indésirables). "
+    f"🔗 Tu peux suivre les étapes de ta candidature depuis ton Espace Candidat : {lien_espace} "
     "Si tu as des questions, tu peux m'envoyer un message sur WhatsApp : http://wa.me/33744304527 "
     "- Clément VAILLANT · Directeur Intégrale Academy"
 ),
@@ -33,9 +33,9 @@ def sms_text(template, prenom="", bts_label="", lien_espace="", lien_confirmatio
     f"🎓 Intégrale Academy – {bts_label}\n"
     f"Bonjour {prenom},\n"
     "Je reviens vers toi concernant notre BTS en alternance ! Nous avons étudié ta candidature et notre commission a donné un AVIS FAVORABLE 🎉 à ta demande d'admission.\n"
-    "Pour intégrer notre école, tu dois maintenant confirmer ton inscription ✅.\n"
-    f"Tu peux confirmer ton inscription directement en cliquant ici ou via le mail que je viens de t'envoyer : {lien_confirmation}\n"
-    "📩 Penses à vérifier tes courriers indésirables.\n"
+    "Pour intégrer notre école, tu dois maintenant confirmer ta place ✅.\n"
+    f"Tu peux confirmer ta place directement en cliquant ici ou via le mail que je viens de t'envoyer : {lien_confirmation}\n"
+    "📩 Pense à vérifier tes courriers indésirables.\n"
     "Si tu as des questions, tu peux m'écrire sur WhatsApp ici : http://wa.me/33744304527\n"
     "- Clément VAILLANT · Directeur Intégrale Academy"
 ),
@@ -43,13 +43,13 @@ def sms_text(template, prenom="", bts_label="", lien_espace="", lien_confirmatio
 
 
 
-        # 🎓 Inscription confirmée
+        # 🎓 Place confirmée
     "inscription_confirmee": (
     f"🎓 Intégrale Academy – {bts_label}\n"
     f"Bonjour {prenom},\n"
-    "Je te confirme que tu es désormais officiellement inscrit au sein de notre école Intégrale Academy ! 🎉\n"
+    "Ta place à Intégrale Academy est confirmée ! 🎉\n"
     "📩 Tu recevras prochainement par courrier ta carte étudiante et ton certificat de scolarité.\n"
-    f"🔗 Tu peux suivre les étapes de ton inscription depuis ton Espace Candidat : {lien_espace}\n"
+    f"🔗 Tu peux suivre les étapes de ta candidature depuis ton Espace Candidat : {lien_espace}\n"
     "💬 Si tu as des questions, tu peux m'envoyer un message sur WhatsApp : http://wa.me/33744304527\n"
     "— Clément VAILLANT · Directeur Intégrale Academy"
 ),
@@ -59,18 +59,18 @@ def sms_text(template, prenom="", bts_label="", lien_espace="", lien_confirmatio
         "reconfirmation_demandee": (
             f"📅 Intégrale Academy – Votre BTS {bts_label}\n"
             f"Bonjour {prenom},\n"
-            "Merci de reconfirmer votre inscription pour la prochaine rentrée.\n"
+            "Merci de confirmer votre présence à la prochaine rentrée.\n"
             "Consultez le mail reçu et cliquez sur le lien pour valider votre reconfirmation.\n"
-            "— Intégrale Academy · Service inscriptions BTS"
+            "— Intégrale Academy · Service admissions BTS"
         ),
 
         # ✅ Reconfirmation validée
         "reconfirmation_validee": (
             f"🎓 Intégrale Academy – Votre BTS {bts_label}\n"
             f"Bonjour {prenom},\n"
-            "Votre reconfirmation d’inscription a bien été prise en compte.\n"
+            "Votre confirmation de présence à la rentrée a bien été prise en compte.\n"
             "À très bientôt pour la rentrée chez Intégrale Academy !\n"
-            "— Intégrale Academy · Service inscriptions BTS"
+            "— Intégrale Academy · Service admissions BTS"
         ),
 
         # ⚠️ Documents non conformes
@@ -79,16 +79,16 @@ def sms_text(template, prenom="", bts_label="", lien_espace="", lien_confirmatio
             f"Bonjour {prenom},\n"
             "Certains documents doivent être renvoyés.\n"
             "Consultez le mail reçu pour les détails et renvoyez les pièces demandées.\n"
-            "— Intégrale Academy · Service inscriptions BTS"
+            "— Intégrale Academy · Service admissions BTS"
         ),
 
         # 💌 Reprendre plus tard
         "reprendre_plus_tard": (
             f"💾 Intégrale Academy – Votre BTS {bts_label}\n"
             f"Bonjour {prenom},\n"
-            "Vous pouvez reprendre votre pré-inscription à tout moment.\n"
+            "Vous pouvez reprendre votre candidature à tout moment.\n"
             f"🔗 Cliquez ici pour la continuer : {lien_espace}\n"
-            "— Intégrale Academy · Service inscriptions BTS"
+            "— Intégrale Academy · Service admissions BTS"
         ),
 
         # 📜 Certificat de scolarité
@@ -96,7 +96,7 @@ def sms_text(template, prenom="", bts_label="", lien_espace="", lien_confirmatio
             f"📜 Intégrale Academy – Votre BTS {bts_label}\n"
             f"Bonjour {prenom},\n"
             "Votre certificat de scolarité est disponible. Vous le trouverez en pièce jointe dans le mail reçu.\n"
-            "— Intégrale Academy · Service inscriptions BTS"
+            "— Intégrale Academy · Service admissions BTS"
         ),
 
         # 🏫 Certificat présentiel
@@ -105,7 +105,7 @@ def sms_text(template, prenom="", bts_label="", lien_espace="", lien_confirmatio
             f"Bonjour {prenom},\n"
             "Votre certificat de scolarité (présentiel) vous a été envoyé par mail.\n"
             "À très bientôt sur le campus Intégrale Academy !\n"
-            "— Intégrale Academy · Service inscriptions BTS"
+            "— Intégrale Academy · Service admissions BTS"
         ),
 
         # =====================================================
@@ -115,14 +115,14 @@ def sms_text(template, prenom="", bts_label="", lien_espace="", lien_confirmatio
             f"🔔 Intégrale Academy – Votre BTS {bts_label}\n"
             f"Bonjour {prenom},\n"
             "Votre candidature est validée ✅ mais nous n’avons pas encore reçu votre confirmation.\n"
-            f"Confirmez votre inscription ici 👉 {lien_espace}\n"
+            f"Confirmez votre place ici 👉 {lien_espace}\n"
             "— Intégrale Academy"
         ),
 
         "relance_reconfirmation": (
             f"🔁 Intégrale Academy – BTS {bts_label}\n"
             f"Bonjour {prenom},\n"
-            "Merci de reconfirmer votre inscription pour la rentrée à venir.\n"
+            "Merci de confirmer votre présence à la prochaine rentrée.\n"
             f"Faites-le maintenant ici 👉 {lien_espace}\n"
             "— Intégrale Academy"
         ),
@@ -143,7 +143,7 @@ def sms_text(template, prenom="", bts_label="", lien_espace="", lien_confirmatio
             f"🎓 Intégrale Academy – {bts_label}\n"
             f"Bonjour {prenom},\n"
             "Nous avons bien reçu votre candidature Parcoursup.\n"
-            f"Merci de compléter votre pré-inscription ici 👉 {lien_espace}\n"
+            f"Merci de compléter votre candidature ici 👉 {lien_espace}\n"
             "— Intégrale Academy · Service Parcoursup"
         ),
 

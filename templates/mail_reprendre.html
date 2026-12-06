@@ -1,9 +1,9 @@
 {% from 'person_names.html' import person_name, first_name, last_name, person_initials %}
 {% extends "email_base.html" %}
-{% block email_title %}Reprendre ma pré-inscription{% endblock %}
+{% block email_title %}Reprendre ma candidature{% endblock %}
 {% block email_content %}
 <p>Bonjour {{ first_name(prenom) }},</p>
-<p>Votre pré-inscription a bien été enregistrée ✅</p>
+<p>Votre candidature a bien été enregistrée ✅</p>
 <p>Vous pouvez la reprendre à tout moment en cliquant sur le bouton ci-dessous :</p>
 
 <p style="text-align:center;margin:25px 0;">

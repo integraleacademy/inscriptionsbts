@@ -813,12 +813,12 @@ def get_stats_parcoursup():
 
 
 STATUTS_STYLE = {
-    "preinscription": {"label": "Pré-inscription à traiter", "color": "#808080"},
+    "preinscription": {"label": "Candidature à étudier", "color": "#808080"},
     "validee": {"label": "Candidature validée", "color": "#3498db"},
-    "confirmee": {"label": "Inscription confirmée", "color": "#f4c45a"},
+    "confirmee": {"label": "Place confirmée", "color": "#f4c45a"},
     "reconf_en_cours": {"label": "Reconfirmation en cours", "color": "#ff9800"},
-    "reconfirmee": {"label": "Inscription re-confirmée", "color": "#2ecc71"},
-    "annulee": {"label": "Inscription annulée", "color": "#e74c3c"},
+    "reconfirmee": {"label": "Présence reconfirmée", "color": "#2ecc71"},
+    "annulee": {"label": "Candidature annulée", "color": "#e74c3c"},
     "docs_non_conformes": {"label": "Documents non conformes", "color": "#000000"},
     "En attente de candidature": {"label": "En attente de candidature", "color": "#e74c3c"},
 }
@@ -1595,14 +1595,14 @@ def renvoyer_rectificatif_presentiel_bulk():
         html = f"""
         <p>Bonjour {prenom},</p>
         <p>Nous vous relançons concernant votre candidature Parcoursup pour le BTS <b>{formation}</b>.</p>
-        <p>Merci de compléter votre pré-inscription ici :</p>
-        <p><a href='https://inscriptionsbts.onrender.com/'><b>👉 Formulaire de pré-inscription</b></a></p>
+        <p>Merci de compléter votre candidature ici :</p>
+        <p><a href='https://inscriptionsbts.onrender.com/'><b>👉 Formulaire de candidature</b></a></p>
         <p>À bientôt,<br><b>L’équipe Intégrale Academy</b></p>
         """
         send_mail(email, "Relance manuelle – Intégrale Academy", html)
 
         # --- SMS ---
-        msg = f"Bonjour {prenom}, merci de finaliser votre pré-inscription {formation} ici 👉 inscriptionsbts.onrender.com"
+        msg = f"Bonjour {prenom}, merci de finaliser votre candidature {formation} ici 👉 inscriptionsbts.onrender.com"
         send_sms_brevo(tel, msg)
 
         # --- Log en BDD ---

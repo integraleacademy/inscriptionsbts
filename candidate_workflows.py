@@ -35,9 +35,9 @@ STATUSES = {'preinscription', 'validee', 'confirmee', 'reconf_en_cours', 'reconf
 MAIL_TEMPLATES = {'candidature_validee': 'candidature_validee', 'inscription_confirmee': 'inscription_confirmee',
                   'reconfirmation': 'reconfirmation', 'reconfirmee': 'reconfirmation_validee', 'docs_non_conformes': 'docs_non_conformes'}
 SMS_TEMPLATES = {**MAIL_TEMPLATES, 'reconfirmation': 'reconfirmation_demandee'}
-REMIND_SUBJECTS = {'candidature_validee': 'Relance – Confirmez votre inscription BTS en alternance',
-                   'reconfirmation': 'Relance – Reconfirmez votre inscription', 'docs_non_conformes': 'Relance – Documents à compléter'}
-VALIDATION_SUBJECT = 'Votre candidature est validée – Confirmez votre inscription'
+REMIND_SUBJECTS = {'candidature_validee': 'Relance – Confirmez votre place BTS en alternance',
+                   'reconfirmation': 'Relance – Confirmez votre présence à la rentrée', 'docs_non_conformes': 'Relance – Documents à compléter'}
+VALIDATION_SUBJECT = 'Votre candidature est validée – Confirmez votre place'
 
 
 def _json(value):
@@ -85,11 +85,11 @@ def prepare_workflow(row, kind, data):
         if value == 'reconfirmee':
             sms_template = None
         subject = {'validee': VALIDATION_SUBJECT,
-                   'confirmee': 'Inscription confirmée – Intégrale Academy', 'reconfirmee': 'Bienvenue à Intégrale Academy'}[value]
+                   'confirmee': 'Place confirmée – Intégrale Academy', 'reconfirmee': 'Bienvenue à Intégrale Academy'}[value]
     elif kind == 'reconfirm':
         action = 'reconfirmation'
         template, sms_template = 'reconfirmation', 'reconfirmation_demandee'
-        subject = 'Reconfirmation de votre inscription – Intégrale Academy'
+        subject = 'Confirmation de votre présence à la rentrée – Intégrale Academy'
         changes['statut'] = 'reconf_en_cours'
     elif kind in ('resend', 'remind'):
         if action not in (REMIND_SUBJECTS if kind == 'remind' else MAIL_TEMPLATES):
@@ -130,7 +130,7 @@ def prepare_workflow(row, kind, data):
         if kind == 'certificate':
             subject = 'Votre certificat de scolarité · ' + program_name(row.get('bts'))
         elif kind == 'remind' and action == 'candidature_validee':
-            subject = 'Merci de confirmer votre inscription · ' + program_name(row.get('bts'))
+            subject = 'Merci de confirmer votre place · ' + program_name(row.get('bts'))
     security_interview = row.get('bts') == SECURITY and action == 'candidature_validee'
     if security_interview:
         subject = validation_subject(reminder=kind == 'remind')

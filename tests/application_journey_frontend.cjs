@@ -48,7 +48,7 @@ function setup({preview = true, saved = null} = {}) {
   {
     const {dom,d,form,click,current,choose,fill,jump,file,calls} = setup();
     check(!d.getElementById('application-guide').hidden && d.getElementById('application-journey').hidden, 'Preparation is the initial view');
-    check(d.getElementById('start-application').textContent.includes('Commencer ma pré-inscription'), 'Requested start label appears');
+    check(d.getElementById('start-application').textContent.includes('Candidater'), 'Requested start label appears');
     check(d.getElementById('choix-formation').hidden, 'Training choices are hidden on arrival');
     d.querySelector('[data-prepared=identity]').click();
     check(d.getElementById('preparation-count').textContent === '1 / 5 pièces préparées', 'Checklist counts prepared documents');
@@ -116,6 +116,7 @@ function setup({preview = true, saved = null} = {}) {
     fill('email','camille@example.test'); fill('email_confirm','different@example.test'); click('next-step');
     check(current() === 'email', 'Mismatched confirmation prevents continuing');
     fill('email_confirm','camille@example.test'); click('next-step');
+    fill('discovery_source','Parcoursup'); click('next-step');
     fill('tel','0612345678'); click('next-step');
     fill('adresse','1 rue Test'); fill('cp','75001'); fill('ville','Paris'); click('next-step');
     fill('num_secu','200017512345600'); click('next-step');
