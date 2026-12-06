@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% from 'ui_icons.html' import icon %}
+{% from 'person_names.html' import person_name %}
+{% block body_class %}admin-page directory-page{% endblock %}
+{% block content %}
+<div class="admin-wrapper">
+  <header class="directory-heading"><div><p class="eyebrow">ADMISSIONS BTS</p><h1>Prospects</h1>
+    <p>Les personnes qui ont demandé une brochure apparaissent ici jusqu’à leur entrée en candidature.</p></div></header>
+  <div class="directory-results"><strong>{{ prospects|length }} prospect{{ 's' if prospects|length != 1 else '' }}</strong></div>
+  <div class="directory-table-wrap"><table class="directory-table">
+    <thead><tr><th>Prospect</th><th>Coordonnées</th><th>Brochures demandées</th><th>Suivi des brochures</th></tr></thead>
+    <tbody>{% for person in prospects %}
+      <tr>
+        <td><strong>{{ person_name(person.nom, person.prenom) }}</strong></td>
+        <td><a href="mailto:{{ person.email }}">{{ person.email }}</a><br><a href="tel:{{ person.tel|replace(' ', '') }}">{{ person.tel }}</a></td>
+        <td>{% for item in person.requests %}<div><strong>BTS {{ item.bts }}</strong><br><small>{{ item.requested }}</small></div>{% endfor %}</td>
+        <td>{% for item in person.requests %}<div><strong>BTS {{ item.bts }}</strong> ·
+          {% if item.downloaded %}PDF téléchargé le {{ item.downloaded }}{% elif item.sent %}E-mail envoyé{% elif item.pending %}E-mail en cours d’envoi{% else %}Échec de l’envoi{% endif %}</div>{% endfor %}</td>
+      </tr>
+    {% else %}<tr><td colspan="4"><div class="directory-empty">{{ icon('person') }}<h2>Aucun prospect pour le moment</h2><p>Les prochaines demandes de brochure BTS apparaîtront ici.</p></div></td></tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+{% endblock %}
