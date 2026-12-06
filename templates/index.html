@@ -25,7 +25,7 @@
     <div class="journey-intro"><p class="eyebrow">DOSSIER DE CANDIDATURE</p><h2>Ta candidature, <br><em>pas à pas.</em></h2><p>{{ title_label or "Intégrale Academy" }}</p></div>
     <img class="journey-illustration" src="{{ url_for('static',filename='admissions/student-space-illustration.webp') }}" alt="Une étudiante prépare son dossier" width="1536" height="1024">
     <nav aria-label="Les chapitres de ta pré-inscription"><ol id="step-navigation">{% for label in [formation_chapter,'Ton identité','Tes coordonnées','Ton parcours','Ton projet','Tes documents','Le récapitulatif'] %}<li><button type="button" data-group-nav="{{ loop.index0 }}" {% if not loop.first and not preview %}disabled{% endif %}><span>{{ '%02d'|format(loop.index) }}</span><span>{{ label }}</span><b aria-hidden="true">•</b></button></li>{% endfor %}</ol></nav>
-    <div class="aside-help"><span>AURÉLIE · ADMISSIONS</span><a href="tel:+33487830615">04 87 83 06 15</a><a class="application-support-link" href="mailto:aurelie@integraleacademy.com">Écrire à Aurélie</a></div>
+    <div class="aside-help"><span>{{ bts_contact.name ~ ' · ' ~ bts_contact.role if bts_contact else 'AURÉLIE · ADMISSIONS' }}</span><a href="tel:+33487830615">04 87 83 06 15</a><a class="application-support-link" href="mailto:aurelie@integraleacademy.com">{{ 'Envoyer un e-mail' if bts_contact else 'Écrire à Aurélie' }}</a></div>
   </aside>
   <div class="application-main">
     <div class="application-toolbar"><span>TA CANDIDATURE, PAS À PAS</span><button type="button" id="review-preparation">Pièces à préparer</button></div>
@@ -51,7 +51,7 @@
         {% else %}
           <div class="training-choices">
             {% for code, label in bts_programs.items() %}
-            <label class="training-choice"><input type="radio" name="bts" value="{{ code }}" required><span><b>BTS {{ code }}</b><small>{{ label.removeprefix('BTS ') }}</small></span></label>
+            <label class="training-choice"><input type="radio" name="bts" value="{{ code }}" required{% if code == selected_bts %} checked{% endif %}><span><b>BTS {{ code }}</b><small>{{ label.removeprefix('BTS ') }}</small></span></label>
             {% endfor %}
           </div>
           {{ information.training_details() }}
@@ -120,5 +120,5 @@
 <script id="saved-application" type="application/json">{{ saved_data | default(None) | tojson }}</script>
 <script src="{{ url_for('static', filename='js/admission-validation.js') }}?v=3" defer></script>
 <script src="{{ url_for('static', filename='js/place-autocomplete.js') }}" defer></script>
-<script src="{{ url_for('static', filename='js/application-2027.js') }}?v=14" defer></script>
+<script src="{{ url_for('static', filename='js/application-2027.js') }}?v=15" defer></script>
 {% endblock %}

@@ -307,5 +307,13 @@
   if(saved) Object.entries(saved).forEach(([key,val]) => { [...form.elements].filter(x=>x.name===key&&x.type!=='file').forEach(input=>{if(['radio','checkbox'].includes(input.type))input.checked=Array.isArray(val)?val.includes(input.value):input.value===String(val);else input.value=val;}); });
   if (sessionChoice) syncTitleSession();
   normalizeNames();conditional();if(distanceInfo)distanceInfo.open=value('mode')==='distanciel';nirFeedback();
-  if(saved) { show(0,false); showMessage('Ton brouillon est chargé. Vérifie les étapes, puis ajoute à nouveau tes justificatifs.',false); } else if (titleJourney) show(0,false); else { showGuide(false); if (catalog) openLinkedSection(); }
+  if (saved) {
+    show(0, false);
+    showMessage('Ton brouillon est chargé. Vérifie les étapes, puis ajoute à nouveau tes justificatifs.', false);
+  } else if (titleJourney || (catalog && form.querySelector('input[name="bts"][checked]'))) {
+    show(0, false);
+  } else {
+    showGuide(false);
+    if (catalog) openLinkedSection();
+  }
 })();
