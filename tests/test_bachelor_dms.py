@@ -18,7 +18,8 @@ def test_bachelor_opens_at_paris_midnight_independently_of_other_courses(client)
         home = BeautifulSoup(client.get('/').data, 'html.parser')
         card = home.select_one('#bachelor-dms')
         assert card['href'] == '#inscriptions-bachelor-dms' and '10 janvier 2027 à minuit' in card.text
-        assert 'Septembre 2027 à juillet 2028' in card.text
+        period = 'Du 1er septembre 2027 au 31 août 2028, avec juillet et août en entreprise'
+        assert period in card.text
         assert {item.text for item in card.select('li strong')} == {'DESP', 'SSIAP 3'}
         assert client.get(card.img['src']).mimetype == 'image/jpeg'
         assert home.select_one('a[href="/candidature"]') and home.select_one('a[href="/parcoursalternance/candidature"]')
@@ -27,7 +28,7 @@ def test_bachelor_opens_at_paris_midnight_independently_of_other_courses(client)
         assert [node['data-unit'] for node in timer.select('[data-unit]')] == ['days', 'hours', 'minutes', 'seconds']
         assert client.get('/bachelor-dms').location == client.get(FORM).location == COUNTDOWN
         choices = BeautifulSoup(client.get('/candidature').data, 'html.parser')
-        assert choices.select_one(f'.route-option[href="{COUNTDOWN}"]')
+        assert period in choices.select_one(f'.route-option[href="{COUNTDOWN}"]').text
         calendar = client.get(home.select_one('a[href*="formation=bachelor-dms"]')['href'])
         assert calendar.mimetype == 'text/calendar' and b'DTSTART:20270109T230000Z' in calendar.data
         assert b'UID:bachelor-dms-2027-opening@' in calendar.data and FORM.encode() in calendar.data
@@ -39,6 +40,8 @@ def test_bachelor_opens_at_paris_midnight_independently_of_other_courses(client)
         auth(client)
         preview = BeautifulSoup(client.get(FORM + '?preview=1').data, 'html.parser')
         assert preview.select_one('#send-application[disabled]') and not preview.select_one('[name=submission_token]')
+        assert period in preview.select_one('#preparation-title').parent.text
+        assert f'pour la session {period.lower()}' in preview.select_one('.consent-choice').text
         clock.now.return_value = OPENING
         home = BeautifulSoup(client.get('/').data, 'html.parser')
         card = home.select_one('#bachelor-dms')

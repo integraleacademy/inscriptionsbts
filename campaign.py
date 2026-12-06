@@ -9,7 +9,7 @@ OPENING_LABEL = "1er décembre 2026 à 10 h (heure de Paris)"
 BACHELOR_YEAR = 2027
 BACHELOR_OPENS_AT = datetime(BACHELOR_YEAR, 1, 10, tzinfo=ZoneInfo("Europe/Paris"))
 BACHELOR_OPENING_LABEL = "10 janvier 2027"
-BACHELOR_PERIOD = "Septembre 2027 à juillet 2028"
+BACHELOR_PERIOD = "Du 1er septembre 2027 au 31 août 2028, avec juillet et août en entreprise"
 
 
 def bachelor_is_open(now=None):
