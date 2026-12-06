@@ -18,6 +18,8 @@ from mail_catalogue import register_mail_catalogue
 from school_email import BTS_ADVISER
 from admission_journey import admission_journey
 from admission_commissions import register_commissions
+from brochure_prospects import ensure_schema as ensure_brochure_schema
+from bts_brochures import register_brochures
 from candidate_email_history import email_preview, history as candidate_email_history
 from email_archive import archived_body, preview_html
 from candidate_csv_import import register_candidate_import
@@ -752,6 +754,7 @@ CREATE TABLE IF NOT EXISTS candidats (
     """)
     ensure_cyclades_schema(conn)
     ensure_formation_schema(conn)
+    ensure_brochure_schema(conn)
     wallet_schema(conn)
     signed_card_schema(conn)
     conn.commit()
@@ -1141,6 +1144,7 @@ register_candidate_documents(app, db, lambda: UPLOAD_DIR, require_admin)
 register_candidate_project(app, db, require_admin, log_event)
 register_candidate_photos(app, db, lambda: UPLOAD_DIR, require_admin, log_event)
 register_candidate_creation(app, db, require_admin, normalize_candidate_names, log_event)
+register_brochures(app, db, require_admin, lambda *args, **kwargs: send_mail(*args, **kwargs))
 register_candidate_import(app, db, require_admin, normalize_candidate_names)
 register_student_cards(app, db, lambda: UPLOAD_DIR, require_admin)
 register_signed_cards(app, db, require_admin)
@@ -3754,6 +3758,7 @@ if __name__ == "__main__":
     # child as soon as it boots, so reminders do not depend on website visits.
     if os.environ.get('WERKZEUG_RUN_MAIN') == 'true':
         app.extensions['admission_commission_start']()
+        app.extensions['bts_brochures_start']()
         app.extensions['teaching_start_reminders']()
         app.extensions['akto_start']()
         app.extensions['opco_start']()

@@ -1,0 +1,118 @@
+{
+  "MOS": {
+    "path": "/bts/mos",
+    "summary": "Le BTS MOS forme des professionnels capables de préparer une prestation de sécurité, manager les équipes, suivre la relation client et participer à la sécurité globale d’un site ou d’un événement.",
+    "rhythm": "15 jours à l’école, puis 15 jours en entreprise.",
+    "programme": [
+      "Préparation et mise en œuvre d’une prestation de sécurité",
+      "Management des ressources humaines",
+      "Gestion de la relation client",
+      "Participation à la sécurité globale"
+    ],
+    "jobs": [
+      "Chef de secteur ou chef de site",
+      "Chef d’équipe en télésurveillance ou vidéoprotection",
+      "Assistant ou responsable d’exploitation"
+    ],
+    "studies": "Licence professionnelle sécurité des personnes et des biens"
+  },
+  "MCO": {
+    "path": "/bts/mco",
+    "summary": "Le BTS MCO prépare à prendre la responsabilité opérationnelle de tout ou partie d’une unité commerciale physique ou digitale : relation client, offre, gestion et management.",
+    "rhythm": "2 jours à l’école et 3 jours en entreprise chaque semaine.",
+    "programme": [
+      "Développement de la relation client et vente conseil",
+      "Animation et dynamisation de l’offre commerciale",
+      "Gestion opérationnelle",
+      "Management de l’équipe commerciale"
+    ],
+    "jobs": [
+      "Conseiller de vente et de services",
+      "Vendeur-conseil ou conseiller e-commerce",
+      "Chargé de clientèle ou du service client"
+    ],
+    "studies": "Licence générale en économie, gestion ou administration économique et sociale"
+  },
+  "NDRC": {
+    "path": "/bts/ndrc",
+    "summary": "Le BTS NDRC forme des commerciaux généralistes capables de prospecter, négocier, vendre, fidéliser et animer la relation client sur tous les canaux, en face-à-face comme à distance.",
+    "rhythm": "2 jours à l’école et 3 jours en entreprise chaque semaine.",
+    "programme": [
+      "Relation client et négociation-vente",
+      "Relation client à distance et digitalisation",
+      "Relation client et animation de réseaux"
+    ],
+    "jobs": [
+      "Commercial terrain ou représentant",
+      "Conseiller commercial ou chargé de clientèle",
+      "Négociateur ou technico-commercial"
+    ],
+    "studies": "Licence générale en économie, gestion ou administration économique et sociale"
+  },
+  "CI": {
+    "path": "/bts/commerce-international",
+    "summary": "Le BTS Commerce International forme des professionnels capables de gérer la relation commerciale interculturelle, les opérations import-export et le développement commercial sur les marchés étrangers.",
+    "rhythm": "2 jours à l’école et 3 jours en entreprise chaque semaine.",
+    "programme": [
+      "Développement de la relation commerciale dans un environnement interculturel",
+      "Mise en œuvre des opérations internationales",
+      "Participation au développement commercial international"
+    ],
+    "jobs": [
+      "Assistant export ou import",
+      "Assistant import-export",
+      "Assistant administration des ventes export"
+    ],
+    "studies": "Licence générale en économie, gestion ou administration économique et sociale"
+  },
+  "PI": {
+    "path": "/bts/professions-immobilieres",
+    "summary": "Le BTS Professions Immobilières prépare aux activités de vente, de location, de gestion locative, de copropriété et de conseil sur le bâti dans un secteur fortement réglementé.",
+    "rhythm": "2 jours à l’école et 3 jours en entreprise chaque semaine.",
+    "programme": [
+      "Conduite du projet immobilier du client en vente et/ou location",
+      "Administration des copropriétés et de l’habitat social",
+      "Conseil en gestion du bâti dans le contexte de changement climatique",
+      "Construction d’une professionnalité dans l’immobilier"
+    ],
+    "jobs": [
+      "Négociateur ou conseiller immobilier",
+      "Conseiller location",
+      "Gestionnaire locatif"
+    ],
+    "studies": "Licence professionnelle métiers de l’immobilier : transaction et commercialisation"
+  },
+  "CG": {
+    "path": "/bts/comptabilite-gestion",
+    "summary": "Vous apprenez à produire une information comptable fiable, respecter les obligations fiscales et sociales et analyser les résultats d’une organisation.",
+    "rhythm": "2 jours à l’école et 3 jours en entreprise chaque semaine.",
+    "programme": [
+      "Traitement et contrôle des opérations comptables, fiscales et sociales",
+      "Situations de contrôle de gestion et d’analyse financière",
+      "Organisation du système d’information comptable"
+    ],
+    "jobs": [
+      "Assistant comptable",
+      "Collaborateur comptable",
+      "Comptable en entreprise"
+    ],
+    "studies": "Diplôme de comptabilité et de gestion (DCG)"
+  },
+  "GPME": {
+    "path": "/bts/gpme",
+    "summary": "Dans une petite ou moyenne entreprise, vous travaillez aux côtés de la direction. Vous suivez les commandes et les règlements, organisez les dossiers du personnel et préparez les informations nécessaires aux décisions.",
+    "rhythm": "2 jours à l’école et 3 jours en entreprise chaque semaine.",
+    "programme": [
+      "Relations avec les clients et les fournisseurs",
+      "Démarche qualité et gestion des risques",
+      "Fonctionnement et développement de la PME",
+      "Gestion des ressources humaines"
+    ],
+    "jobs": [
+      "Assistant de gestion en PME",
+      "Assistant administratif",
+      "Assistant commercial"
+    ],
+    "studies": "Licence professionnelle en gestion des organisations ou en ressources humaines"
+  }
+}
