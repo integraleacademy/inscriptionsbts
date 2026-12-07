@@ -1268,7 +1268,7 @@ document.addEventListener("DOMContentLoaded", () => {
   if (!massBtn) return;
 
   massBtn.addEventListener("click", async () => {
-    const ok = confirm("⚠️ Envoyer la reconfirmation à tous les candidats 'Place confirmée' ?");
+    const ok = confirm("⚠️ Envoyer la reconfirmation à tous les candidats 'Inscription confirmée' ?");
     if (!ok) return;
 
     massBtn.disabled = true;

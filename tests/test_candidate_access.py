@@ -83,6 +83,43 @@ def reset_password(client,password=NEW_PASSWORD):
     return client.post('/espace/reinitialiser',data=dict(csrf_token=token(client,'/espace/reinitialiser'),new_password=password,confirm_password=password))
 
 
+def test_student_access_tracks_only_successful_logins_and_password_changes(access):
+    client, db, _ = access
+
+    def status():
+        with db() as conn:
+            return dict(candidate_access.student_access_status(conn, 'person'))
+
+    assert login(access, 'incorrect').status_code == 200
+    assert status() == dict(last_login_at=None, history_incomplete=0, password_changed=0, password_changed_at=None)
+    assert login(access).location == '/espace/mot-de-passe'
+    first_login = status()['last_login_at']
+    assert first_login and not status()['password_changed']
+    assert change(client, current='incorrect').status_code == 200
+    assert not status()['password_changed']
+    assert change(client).location == '/espace/mon-dossier'
+    changed = status()
+    assert changed['password_changed'] and changed['password_changed_at'] >= first_login
+    assert changed['last_login_at'] == first_login
+    assert login(access, PASSWORD).location == '/espace/mon-dossier'
+    assert status()['last_login_at'] > first_login
+    assert status()['password_changed_at'] == changed['password_changed_at']
+
+
+def test_email_recovery_can_change_a_password_without_a_login(access):
+    client, db, _ = access
+    link = recovery(access)
+    with db() as conn:
+        before = candidate_access.student_access_status(conn, 'person')
+        assert before['password_changed_at'] is None and before['last_login_at'] is None
+    open_reset(client, link)
+    assert reset_password(client).location == '/espace/connexion?reset=ok'
+    with db() as conn:
+        after = candidate_access.student_access_status(conn, 'person')
+        assert after['password_changed'] and after['password_changed_at']
+        assert after['last_login_at'] is None
+
+
 def test_login_has_only_surname_and_password_no_email_or_candidature(access):
     response=access[0].get('/espace/connexion')
     assert b'name="nom"' in response.data and b'name="password"' in response.data

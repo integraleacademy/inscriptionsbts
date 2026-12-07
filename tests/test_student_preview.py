@@ -130,6 +130,37 @@ def test_preview_matches_a_login_and_preserves_existing_student_session(school):
     assert student.get('/admin/candidat/unknown/espace', follow_redirects=True).status_code == 404
 
 
+def test_admin_sheet_shows_existing_password_and_only_tracks_real_logins(school):
+    auth(school)
+
+    def access_values(cid):
+        sheet = page(school.get(f'/admin/candidat/{cid}'))
+        card = sheet.select_one('#panel-informations section[aria-labelledby="student-access-title"]')
+        return [value.get_text(strip=True) for value in card.select('dd')]
+
+    assert access_values('alice') == ['Aucune connexion enregistrée', 'Non']
+    with application.db() as conn:
+        ensure_account_schema(conn)
+        conn.execute('DROP TABLE student_login_activity')
+        conn.execute('INSERT INTO student_accounts VALUES(?,?,0,2,0,1704067200)',
+                     ('existing', generate_password_hash('Mot de passe personnel')))
+        conn.execute("INSERT INTO student_account_members VALUES('alice','existing')")
+    application.init_db()
+    historical = ['Aucune connexion enregistrée depuis le début du suivi', 'Oui, le 01/01/2024 à 01h00']
+    assert access_values('alice') == historical
+    assert open_from_sheet(school, 'alice').status_code == 200
+    assert access_values('alice') == historical
+
+    student = application.app.test_client()
+    login = page(student.get('/espace/connexion'))
+    assert student.post('/espace/connexion', data=dict(nom='Durand', password='Mot de passe personnel',
+                        csrf_token=login.select_one('[name=csrf_token]')['value'])).location == '/espace/mon-dossier'
+    with application.db() as conn:
+        stamp = conn.execute('SELECT last_login_at FROM student_login_activity WHERE account_id=?', ('existing',)).fetchone()[0]
+    assert access_values('alice') == [application.paris_stamp(stamp), historical[1]]
+    assert access_values('bob') == ['Aucune connexion enregistrée', 'Non']
+
+
 @pytest.mark.parametrize('status', ['preinscription', 'validee', 'docs_non_conformes'])
 def test_candidate_button_shows_the_admissions_view_even_with_a_student_login(school, status):
     auth(school)

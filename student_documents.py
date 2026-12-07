@@ -25,7 +25,7 @@ def enrollment_message(row):
         return ''
     if status == 'annulee':
         return 'Ta candidature est annulée. Contacte l’école pour faire le point sur tes documents.'
-    return 'Tes documents seront disponibles ici après la confirmation de ta place.'
+    return 'Tes documents seront disponibles ici après la confirmation de ton inscription.'
 
 
 def register_student_documents(app, db_connect, upload_dir):

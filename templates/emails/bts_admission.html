@@ -9,17 +9,17 @@
   {% elif stage == 'candidature_validee' %}
     <p style="margin:0 0 12px">🎉 <strong>J’ai une bonne nouvelle !</strong> Je fais suite à votre candidature concernant notre <strong>{{ course }}</strong> en alternance, <strong>{{ introduction_mode }}</strong>. Après avoir étudié votre dossier, j’ai le plaisir de vous informer que notre commission a décidé de donner un <strong>avis favorable</strong> à votre demande d’admission au sein de notre école Intégrale Academy.</p>
   {% elif stage == 'relance_candidature_validee' %}
-    <p style="margin:0 0 12px">Votre candidature en <strong>{{ course }}</strong> a été acceptée. Souhaitez-vous rejoindre la promotion ? Vous pouvez encore confirmer votre place depuis le lien ci-dessous.</p>
+    <p style="margin:0 0 12px">Votre candidature en <strong>{{ course }}</strong> a été acceptée. Souhaitez-vous rejoindre la promotion ? Vous pouvez encore confirmer votre inscription depuis le lien ci-dessous.</p>
   {% else %}
-    <p style="margin:0 0 12px">Merci pour votre réponse. Votre place en <strong>{{ course }}</strong> est confirmée. Vous suivrez les cours <strong>{{ introduction_mode }}</strong>.</p>
+    <p style="margin:0 0 12px">Merci pour votre réponse. Votre inscription en <strong>{{ course }}</strong> est confirmée. Vous suivrez les cours <strong>{{ introduction_mode }}</strong>.</p>
   {% endif %}
 {% endblock %}
 
 {% block sections %}
   {% if stage in ('candidature_validee', 'relance_candidature_validee') %}
     {% call section('📌 Prochaine', 'étape', 'action') %}
-      <p style="margin:0 0 12px">Pour rejoindre la promotion, confirmez votre place depuis le lien ci-dessous.</p>
-      {{ button('Confirmer ma place', confirmation_url, secondary=true, centered=true) }}
+      <p style="margin:0 0 12px">Pour rejoindre la promotion, confirmez votre inscription depuis le lien ci-dessous.</p>
+      {{ button('Confirmer mon inscription', confirmation_url, secondary=true, centered=true) }}
     {% endcall %}
   {% elif stage == 'inscription_confirmee' %}
     {% call section('📌 Prochaine', 'étape', 'action') %}
@@ -48,7 +48,7 @@
     <p style="margin:0 0 12px"><strong>Dois-je signer un contrat d’apprentissage avant septembre {{ year }} ?</strong><br>
       Vous aurez jusqu’au mois de <strong>décembre {{ year }}</strong> pour trouver une entreprise d’accueil et signer un contrat d’apprentissage. Pas d’inquiétude, la plupart des contrats d’apprentissage se concrétisent après la rentrée entre septembre et novembre. Vous pourrez donc commencer les cours au mois de septembre, même si vous n’avez pas encore signé de contrat d’apprentissage.</p>
     <p style="margin:0 0 12px"><strong>Avez-vous un réseau d’entreprises partenaires ?</strong><br>
-      Oui. Une fois votre place confirmée, nous vous aidons à cibler les employeurs qui proposent des missions liées à votre BTS. Si une entreprise partenaire recherche un profil comme le vôtre dans votre secteur, nous pouvons vous mettre en relation.</p>
+      Oui. Une fois votre inscription confirmée, nous vous aidons à cibler les employeurs qui proposent des missions liées à votre BTS. Si une entreprise partenaire recherche un profil comme le vôtre dans votre secteur, nous pouvons vous mettre en relation.</p>
     <p style="margin:0 0 12px"><strong>La formation est-elle payante ?</strong><br>
       La formation est totalement gratuite pour les apprentis. Elle est prise en charge par l’État lors de la signature du contrat d’apprentissage avec l’entreprise.</p>
     <p style="margin:0 0 12px"><strong>Quels sont les prérequis ?</strong><br>

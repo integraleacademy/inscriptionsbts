@@ -32,7 +32,7 @@ def test_received_and_review_share_receipt_date_in_the_actual_page(client):
     steps = doc.select('.admission-timeline > li')
     assert [s.h3.get_text(strip=True) for s in steps] == [
         'Candidature reçue', 'Analyse de ton dossier', 'Candidature validée',
-        'Place confirmée', 'Présence confirmée pour la rentrée', 'Bienvenue à Intégrale Academy',
+        'Inscription confirmée', 'Présence confirmée pour la rentrée', 'Bienvenue à Intégrale Academy',
     ]
     assert [s.time.get_text() for s in steps[:2]] == ['03/12/2026', '03/12/2026']
     assert steps[1]['aria-current'] == 'step' and 'En cours' in steps[1].get_text()

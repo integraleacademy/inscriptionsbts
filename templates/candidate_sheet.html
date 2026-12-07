@@ -33,6 +33,33 @@
   <nav class="sheet-tabs" role="tablist" aria-label="Rubriques du dossier">{% for key,label,symbol in [('informations','Informations','person'),('projet','Projet & parcours','briefcase'),('contrat-apprentissage','Contrat d’apprentissage','file'),('assiduite','Assiduité','clock'),('pedagogie','Pédagogie','book'),('cyclades','CYCLADES','file'),('londres','Londres','globe'),('documents','Documents','file'),('communication','Communication','chat'),('emails','E-mails envoyés','mail'),('historique','Historique','clock')] if (key != 'londres' or (row.mode == 'presentiel' and row.bts in bts_codes)) and (key != 'cyclades' or row.bts in bts_codes) %}<button type="button" role="tab" id="tab-{{ key }}" aria-controls="panel-{{ key }}" aria-selected="{{ 'true' if loop.first else 'false' }}" data-tab-target="{{ key }}" class="{{ 'active' if loop.first else '' }}">{{ icon(symbol) }} {{ label }}{% if key == 'documents' and row.nouveau_doc %}<i class="new-doc-dot" title="Nouveau document"></i>{% endif %}</button>{% endfor %}</nav>
   <div class="sheet-layout"><div class="sheet-main-column">
     <section id="panel-informations" role="tabpanel" aria-labelledby="tab-informations" class="sheet-panel">
+      <section class="sheet-card" aria-labelledby="student-access-title">
+        <h2 id="student-access-title">Accès à l’espace étudiant</h2>
+        <dl class="sheet-facts">
+          <div>
+            <dt>Dernière connexion</dt>
+            <dd>
+              {% if student_access and student_access.last_login_at %}
+                {{ student_access.last_login_at|paris_stamp }}
+              {% elif student_access and student_access.history_incomplete %}
+                Aucune connexion enregistrée depuis le début du suivi
+              {% else %}
+                Aucune connexion enregistrée
+              {% endif %}
+            </dd>
+          </div>
+          <div>
+            <dt>Mot de passe modifié</dt>
+            <dd>
+              {% if student_access and student_access.password_changed %}
+                Oui{% if student_access.password_changed_at %}, le {{ student_access.password_changed_at|paris_stamp }}{% endif %}
+              {% else %}
+                Non
+              {% endif %}
+            </dd>
+          </div>
+        </dl>
+      </section>
       <form id="candidate-information-form" action="{{ url_for('admin_candidate_information', cid=row.id) }}" method="post" novalidate><div class="sheet-section-heading"><div><h2>Informations du candidat</h2></div><button type="button" class="btn" id="edit-candidate">Modifier les informations</button><div id="candidate-edit-actions" hidden><button type="button" class="btn" id="cancel-edit">Annuler</button><button class="btn primary" type="submit">Enregistrer</button></div></div>
       <fieldset id="candidate-information-fields" disabled>
         <section class="sheet-card sheet-training-card"><div class="sheet-section-heading"><h3>{{ icon('book') }} Formation & parcours</h3></div><div class="sheet-fields"><label class="sheet-field"><span>Formation souhaitée</span><select name="bts">{% for code in training_choices() %}<option value="{{ code }}" {% if row.bts == code %}selected{% endif %}>{{ program_name(code) }}</option>{% endfor %}</select></label><label class="sheet-field"><span>Parcours présentiel / distanciel</span><select name="mode"><option value="presentiel" {% if row.mode == 'presentiel' %}selected{% endif %}>Présentiel</option><option value="distanciel" {% if row.mode == 'distanciel' %}selected{% endif %}>Distanciel</option></select></label>{{ field('Diplôme le plus élevé obtenu','diplome_obtenu') }}<label class="sheet-field"><span>Comment avez-vous connu Intégrale Academy ?</span><select name="discovery_source"><option value="">Non renseignée</option>{% for source in discovery_sources %}<option {% if source == row.discovery_source %}selected{% endif %}>{{ source }}</option>{% endfor %}</select></label></div></section>
@@ -41,7 +68,7 @@
         <section class="sheet-card"><h3>{{ icon('shield') }} Responsable légal</h3><div class="sheet-fields">{{ field('Prénom','resp_prenom') }}{{ field('Nom','resp_nom') }}{{ field('E-mail','resp_email','email') }}{{ field('Téléphone','resp_tel','tel') }}</div></section>
       </fieldset><p data-save-status role="status" hidden></p></form>
       <div class="sheet-information-extras">    <section class="sheet-card note-card"><div class="sheet-card-icon">{{ icon('chat') }}</div><h2>Note de suivi</h2><label class="sheet-field"><span class="sr-only">Commentaire du dossier</span><textarea id="candidate-comment" rows="3" placeholder="Informations utiles pour le suivi…">{{ row.commentaires or '' }}</textarea></label><p class="status-helper">Cette note est également visible dans l’espace étudiant.</p><button type="button" class="btn primary" id="save-candidate-comment">Enregistrer la note</button></section>
-    <section class="sheet-card sheet-key-dates"><h2>Dates clés</h2><dl>{% for label,key in [('Candidature reçue','created_at'),('Candidature validée','date_validee'),('Place confirmée','date_confirmee'),('Reconfirmation','date_reconfirmee'),('Dernière relance','last_relance')] %}<dt>{{ label }}</dt><dd>{{ row.get(key)|dmy or '—' }}</dd>{% endfor %}</dl></section></div>
+    <section class="sheet-card sheet-key-dates"><h2>Dates clés</h2><dl>{% for label,key in [('Candidature reçue','created_at'),('Candidature validée','date_validee'),('Inscription confirmée','date_confirmee'),('Reconfirmation','date_reconfirmee'),('Dernière relance','last_relance')] %}<dt>{{ label }}</dt><dd>{{ row.get(key)|dmy or '—' }}</dd>{% endfor %}</dl></section></div>
     </section>
     <section id="panel-projet" role="tabpanel" aria-labelledby="tab-projet" class="sheet-panel" hidden>
       {% include '_candidate_project_fields.html' %}
@@ -78,7 +105,7 @@
   </div>
   <aside class="sheet-side-column">
     <section class="sheet-card trainer-team-card"><div class="sheet-card-icon">{{ icon('book') }}</div><h2>Sa promotion</h2>
-      <p class="status-helper">{{ program_name(row.bts) }} · Rentrée d’origine {{ year }}. Les formateurs affectés à sa promotion retrouveront cet étudiant une fois sa place confirmée.</p>
+      <p class="status-helper">{{ program_name(row.bts) }} · Rentrée d’origine {{ year }}. Les formateurs affectés à sa promotion retrouveront cet étudiant une fois son inscription confirmée.</p>
       <form id="candidate-promotion-form" method="post" action="{{ url_for('admin_candidate_promotion', candidate_id=row.id) }}">
         <input type="hidden" name="csrf_token" value="{{ promotion_csrf_token }}">
         <label class="sheet-field"><span>Promotion de l’étudiant</span><select name="promotion_id"><option value="">Aucune promotion affectée</option>{% for promotion in available_promotions %}<option value="{{ promotion.id }}" {% if current_promotion and promotion.id == current_promotion.id %}selected{% endif %}>{{ promotion.nom }}{% if promotion.niveau %} · {{ '1re' if promotion.niveau == 1 else '2e' }} année{% endif %}</option>{% endfor %}{% if current_promotion and not current_promotion.active %}<option value="{{ current_promotion.id }}" selected>{{ current_promotion.nom }} · Archivée</option>{% endif %}</select></label>

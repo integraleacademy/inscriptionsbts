@@ -157,7 +157,7 @@
       <span class="check {{ 'ok' if state == 'Conforme' else 'issue' if state in ['Refus antérieur','Indisponible','Non conforme'] else 'pending' }}">{{ n ~ ' × ' if n > 1 }}{{ state }}</span>
       {% else %}<span class="check">Non fournie</span>{% endfor %}</td></tr>{% endfor %}</tbody>
 </table>
-{% set steps = [('Candidature validée',row.date_validee),('Place confirmée',row.date_confirmee),('Reconfirmation',row.date_reconfirmee),('Dernière relance',row.last_relance)] %}
+{% set steps = [('Candidature validée',row.date_validee),('Inscription confirmée',row.date_confirmee),('Reconfirmation',row.date_reconfirmee),('Dernière relance',row.last_relance)] %}
 {% set flags = [('APS',row.label_aps),('Autorisation vérifiée',row.label_aut_ok),('Chèque vérifié',row.label_cheque_ok),('Carte étudiante envoyée',row.label_carte_etudiante)] %}
 {% set follow = namespace(dates=[], flags=[]) %}
 {% for label, date in steps if date and date != 'null' %}{% set follow.dates = follow.dates + [label ~ ' le ' ~ date|dmy] %}{% endfor %}

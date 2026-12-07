@@ -36,7 +36,7 @@ def admission_templates(**kwargs):
     templates = {
         'accuse_reception': {'title': 'Accusé de réception de votre candidature', 'template': 'emails/bts_admission.html'},
         'candidature_validee': {'title': 'Votre candidature est validée', 'template': 'emails/bts_admission.html'},
-        'inscription_confirmee': {'title': 'Votre place en BTS en alternance est confirmée', 'template': 'emails/bts_admission.html'},
+        'inscription_confirmee': {'title': 'Votre inscription en BTS en alternance est confirmée', 'template': 'emails/bts_admission.html'},
         'relance_candidature_validee': {'title': 'Votre candidature est validée', 'template': 'emails/bts_admission.html'},
         "reconfirmation": {
             "title": "Confirmation de présence à la rentrée",
@@ -160,7 +160,7 @@ def admission_templates(**kwargs):
         </p>
 
         <p>
-            Votre place en <strong>{bts_label}</strong> est confirmée.
+            Votre inscription en <strong>{bts_label}</strong> est confirmée.
         </p>
 
         <div style="text-align:center;margin:30px 0 20px 0;">
@@ -214,7 +214,7 @@ def admission_templates(**kwargs):
                     <li>Vous complétez votre dossier de candidature.</li>
                     <li>Notre commission d’admission analyse les dossiers un mercredi sur deux.</li>
                     <li>Vous recevez une réponse par email et SMS.</li>
-                    <li>En cas d’avis favorable, vous devrez confirmer votre place.</li>
+                    <li>En cas d’avis favorable, vous devrez confirmer votre inscription.</li>
                   </ul>
                 </div>
 
@@ -279,7 +279,7 @@ def admission_templates(**kwargs):
                     <li>Vous complétez votre dossier de candidature.</li>
                     <li>Notre commission d’admission analyse les dossiers un mercredi sur deux.</li>
                     <li>Vous recevez une réponse par email et SMS.</li>
-                    <li>En cas d’avis favorable, vous devrez confirmer votre place.</li>
+                    <li>En cas d’avis favorable, vous devrez confirmer votre inscription.</li>
                   </ul>
                 </div>
 
@@ -409,7 +409,7 @@ def admission_templates(**kwargs):
                     <p style="margin-top:10px;">
                         Vous allez recevoir dans les prochains jours un 
                         <strong>mandat de prélèvement</strong> émis par notre banque <strong>QONTO</strong>.
-                        Nous vous remercions de bien vouloir compléter ce mandat avec vos coordonnées bancaires. ⚠️ Votre place en formation APS sera confirmée une fois le mandat de prélèvement validé.
+                        Nous vous remercions de bien vouloir compléter ce mandat avec vos coordonnées bancaires. ⚠️ Votre inscription à la formation APS sera confirmée une fois le mandat de prélèvement validé.
                     </p>
 
                     <p style="margin-top:10px;">

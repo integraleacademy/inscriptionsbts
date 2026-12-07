@@ -11,7 +11,7 @@ STEPS = (
     ('received', 'Candidature reçue'),
     ('review', 'Analyse de ton dossier'),
     ('validated', 'Candidature validée'),
-    ('confirmed', 'Place confirmée'),
+    ('confirmed', 'Inscription confirmée'),
     ('reconfirmed', 'Présence confirmée pour la rentrée'),
     ('welcome', 'Bienvenue à Intégrale Academy'),
 )

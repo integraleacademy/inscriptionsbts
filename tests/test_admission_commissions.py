@@ -123,7 +123,7 @@ def test_commission_mails_one_working_confirmation_and_archives_the_receipt(clie
         assert parse_qs(url.query)['token'] == [row['token_confirm']]
         event = conn.execute("SELECT payload,email_html FROM logs WHERE type='MAIL_ENVOYE'").fetchone()
         assert json.loads(event['payload'])['message_id'] == 'brevo-receipt'
-        assert 'Confirmer ma place' in event['email_html'] and row['token_confirm'] not in event['email_html']
+        assert 'Confirmer mon inscription' in event['email_html'] and row['token_confirm'] not in event['email_html']
     assert client.get(url.path + '?' + url.query).status_code == 200
     auth(client)
     assert VALIDATION_SUBJECT in client.get('/admin/candidat/a-notifier/emails').text

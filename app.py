@@ -9,7 +9,9 @@ from training_programs import BACHELOR_DMS, BTS_LABELS as BTS_PROGRAMS, SECURITY
 from admission_options import DISCOVERY_SOURCES, PROFILE_GROUPS, discovery_source, profile_fields
 from security_intake import age_on, dossier_fields as security_identity_fields, today as paris_today
 from place_search import register_place_search
-from candidate_access import register_candidate_access, get_authenticated_student
+from candidate_access import (
+    ensure_student_login_activity, get_authenticated_student, register_candidate_access, student_access_status,
+)
 from candidate_messages import register_candidate_messages
 from candidate_photos import photo_response, register_candidate_photos
 from formation_intake import admission_titles, open_title_promotions, ensure_schema as ensure_formation_schema, register_formation_intake
@@ -18,7 +20,7 @@ from mail_catalogue import register_mail_catalogue
 from school_email import BTS_ADMISSIONS_CONTACT, BTS_ADVISER
 from admission_journey import admission_journey
 from admission_commissions import register_commissions
-from brochure_prospects import ensure_schema as ensure_brochure_schema
+from brochure_prospects import ensure_schema as ensure_brochure_schema, paris_stamp
 from bts_brochures import register_brochures
 from candidate_email_history import email_preview, history as candidate_email_history
 from email_archive import archived_body, preview_html
@@ -579,6 +581,7 @@ def _bac_status_display(v: str) -> str:
 
 # 🔗 Enregistrement global
 app.jinja_env.filters["dmy"]      = _fmt_date_dmy
+app.jinja_env.filters["paris_stamp"] = paris_stamp
 app.jinja_env.filters["nirsp"]    = _nir_spaced
 app.jinja_env.filters["btsfull"]  = _bts_full
 app.jinja_env.filters["modeemo"]  = _mode_emoji
@@ -608,7 +611,7 @@ ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD")  # optional
 STATUTS = [
     ("preinscription", "Candidature à étudier", "gray"),
     ("validee", "Candidature validée", "blue"),
-    ("confirmee", "Place confirmée", "gold"),
+    ("confirmee", "Inscription confirmée", "gold"),
     ("reconf_en_cours", "Reconfirmation en cours", "orange"),
     ("reconfirmee", "Présence reconfirmée", "green"),
     ("annulee", "Candidature annulée", "red"),
@@ -755,6 +758,7 @@ CREATE TABLE IF NOT EXISTS candidats (
     ensure_cyclades_schema(conn)
     ensure_formation_schema(conn)
     ensure_brochure_schema(conn)
+    ensure_student_login_activity(conn)
     wallet_schema(conn)
     signed_card_schema(conn)
     conn.commit()
@@ -1701,6 +1705,7 @@ def admin_candidate_sheet(cid):
         row = get_candidat(conn, cid)
         if row:
             school_context = sheet_context(conn, cid)
+            school_context['student_access'] = student_access_status(conn, cid)
             school_context['signed_copy'] = conn.execute(
                 'SELECT start,end,revision FROM student_card_copies WHERE candidate_id=?', (cid,)
             ).fetchone()
@@ -2666,7 +2671,7 @@ def confirm_inscription():
         if row.get("statut") == "confirmee":
             return render_template(
                 "confirm_inscription.html",
-                title="Place déjà confirmée",
+                title="Inscription déjà confirmée",
                 row=row,
                 token=token,
                 sig=sig,
@@ -2681,7 +2686,7 @@ def confirm_inscription():
 
         return render_template(
             "confirm_inscription.html",
-            title="Confirmer ma place",
+            title="Confirmer mon inscription",
             row=row,
             token=token,
             sig=sig,
@@ -2748,11 +2753,11 @@ def confirm_inscription():
         form_mode_label=mode_label,
         lien_espace=lien_espace   # 👈 ESSENTIEL
     )
-    send_dossier_mail(row, "Place confirmée – Intégrale Academy", html, "inscription_confirmee")
+    send_dossier_mail(row, "Inscription confirmée – Intégrale Academy", html, "inscription_confirmee")
 
     log_event(row, "STATUT_CHANGE", {"statut": "confirmee"})
 
-    return render_template("confirm_ok.html", title="Place confirmée")
+    return render_template("confirm_ok.html", title="Inscription confirmée")
 
 
 
@@ -3073,8 +3078,8 @@ def render_candidate_portal(conn, row, slug=None, admissions_preview=False):
 
     explications = {
         "preinscription": "Nous avons reçu ta candidature. L’équipe des admissions analyse ton dossier.",
-        "validee": "Ta candidature est validée. Dès que tu reçois le lien de l’équipe des admissions, tu peux confirmer ta place.",
-        "confirmee": "Ta place est confirmée. Ton espace étudiant est ouvert.",
+        "validee": "Ta candidature est validée. Dès que tu reçois le lien de l’équipe des admissions, tu peux confirmer ton inscription.",
+        "confirmee": "Ton inscription est confirmée. Ton espace étudiant est ouvert.",
         "rentree": "Bienvenue à Intégrale Academy. Retrouve tes cours et ton planning dans ton espace étudiant.",
         "reconf_en_cours": "Confirme que tu souhaites toujours nous rejoindre depuis le lien reçu par e-mail.",
         "reconfirmee": "Ta présence à la rentrée est confirmée. À très bientôt !",
@@ -3305,7 +3310,7 @@ def _send_relance_candidature_validee(cur, row):
     mail_html_content = mail_html("relance_candidature_validee", **ctx)
     mail_id = send_mail(
         email,
-        "Relance – Confirmez votre place BTS en alternance",
+        "Relance – Confirmez votre inscription en BTS en alternance",
         mail_html_content
     )
 
@@ -3362,7 +3367,7 @@ def admin_relance_all_validated():
 
 
 # =====================================================
-# 🧮 COMPTE LES CANDIDATS "Place confirmée"
+# 🧮 COMPTE LES CANDIDATS "Inscription confirmée"
 # =====================================================
 @app.route("/admin/count_confirmed")
 def admin_count_confirmed():
@@ -3379,7 +3384,7 @@ def admin_count_confirmed():
 
 
 # =====================================================
-# 📢 ENVOI DE RECONFIRMATION À TOUS LES CANDIDATS "Place confirmée"
+# 📢 ENVOI DE RECONFIRMATION À TOUS LES CANDIDATS "Inscription confirmée"
 # =====================================================
 @app.route("/admin/reconfirm_all", methods=["POST"])
 def admin_reconfirm_all():

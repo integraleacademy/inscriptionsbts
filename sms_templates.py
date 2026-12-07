@@ -33,8 +33,8 @@ def sms_text(template, prenom="", bts_label="", lien_espace="", lien_confirmatio
     f"🎓 Intégrale Academy – {bts_label}\n"
     f"Bonjour {prenom},\n"
     "Je reviens vers toi concernant notre BTS en alternance ! Nous avons étudié ta candidature et notre commission a donné un AVIS FAVORABLE 🎉 à ta demande d'admission.\n"
-    "Pour intégrer notre école, tu dois maintenant confirmer ta place ✅.\n"
-    f"Tu peux confirmer ta place directement en cliquant ici ou via le mail que je viens de t'envoyer : {lien_confirmation}\n"
+    "Pour intégrer notre école, tu dois maintenant confirmer ton inscription ✅.\n"
+    f"Tu peux confirmer ton inscription directement en cliquant ici ou via le mail que je viens de t'envoyer : {lien_confirmation}\n"
     "📩 Pense à vérifier tes courriers indésirables.\n"
     "Si tu as des questions, tu peux m'écrire sur WhatsApp ici : http://wa.me/33744304527\n"
     "- Clément VAILLANT · Directeur Intégrale Academy"
@@ -43,11 +43,11 @@ def sms_text(template, prenom="", bts_label="", lien_espace="", lien_confirmatio
 
 
 
-        # 🎓 Place confirmée
+        # 🎓 Inscription confirmée
     "inscription_confirmee": (
     f"🎓 Intégrale Academy – {bts_label}\n"
     f"Bonjour {prenom},\n"
-    "Ta place à Intégrale Academy est confirmée ! 🎉\n"
+    "Ton inscription à Intégrale Academy est confirmée ! 🎉\n"
     "📩 Tu recevras prochainement par courrier ta carte étudiante et ton certificat de scolarité.\n"
     f"🔗 Tu peux suivre les étapes de ta candidature depuis ton Espace Candidat : {lien_espace}\n"
     "💬 Si tu as des questions, tu peux m'envoyer un message sur WhatsApp : http://wa.me/33744304527\n"
@@ -115,7 +115,7 @@ def sms_text(template, prenom="", bts_label="", lien_espace="", lien_confirmatio
             f"🔔 Intégrale Academy – Votre BTS {bts_label}\n"
             f"Bonjour {prenom},\n"
             "Votre candidature est validée ✅ mais nous n’avons pas encore reçu votre confirmation.\n"
-            f"Confirmez votre place ici 👉 {lien_espace}\n"
+            f"Confirmez votre inscription ici 👉 {lien_espace}\n"
             "— Intégrale Academy"
         ),
 
