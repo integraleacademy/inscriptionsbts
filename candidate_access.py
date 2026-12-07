@@ -43,7 +43,31 @@ def _dob(value):
         return None
 
 
+def ensure_student_login_activity(conn):
+    # A new account starts with a known empty history. Older accounts have no row
+    # until their next successful login, regardless of their password state.
+    conn.execute('''CREATE TABLE IF NOT EXISTS student_login_activity (
+        account_id TEXT PRIMARY KEY, last_login_at REAL
+    )''')
+
+
+def student_access_status(conn, candidate_id):
+    # Account tables are created lazily by the student authentication flow.
+    if not conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='student_account_members'").fetchone():
+        return None
+    return conn.execute('''
+        SELECT l.last_login_at, l.account_id IS NULL AS history_incomplete,
+               a.must_change = 0 AS password_changed,
+               CASE WHEN a.must_change = 0 THEN a.updated_at END AS password_changed_at
+        FROM student_account_members m
+        JOIN student_accounts a ON a.id = m.account_id
+        LEFT JOIN student_login_activity l ON l.account_id = a.id
+        WHERE m.candidate_id = ?
+    ''', (candidate_id,)).fetchone()
+
+
 def _schema(conn):
+    ensure_student_login_activity(conn)
     conn.executescript('''
         CREATE TABLE IF NOT EXISTS student_accounts (
             id TEXT PRIMARY KEY, password_hash TEXT NOT NULL,
@@ -196,6 +220,7 @@ def register_candidate_access(app, db_connect, send_mail, log_event=None):
                 initial = _dob(people[0].get('date_naissance')) or secrets.token_urlsafe(32)
                 password_hash = generate_password_hash(initial, method='scrypt')
                 conn.execute('INSERT INTO student_accounts(id,password_hash,must_change,version,created_at,updated_at) VALUES(?,?,1,1,?,?)', (account_id, password_hash, now, now))
+                conn.execute('INSERT INTO student_login_activity(account_id) VALUES(?)', (account_id,))
                 existing = [dict(id=account_id,password_hash=password_hash,must_change=1,version=1)]
             if len(existing) == 1:
                 account = existing[0]
@@ -248,7 +273,7 @@ def register_candidate_access(app, db_connect, send_mail, log_event=None):
             _clear_student_session()
             surname = request.form.get('nom', '').strip()[:254]
             password = request.form.get('password', '')
-            selected = None
+            account = None
             reason = 'invalid'
             if surname and 1 <= len(password) <= 128:
                 with closing(db_connect()) as conn:
@@ -262,7 +287,10 @@ def register_candidate_access(app, db_connect, send_mail, log_event=None):
                             check_password_hash(dummy_password_hash, password)
                         # Never pick an arbitrary person when a surname/password pair is ambiguous.
                         if len(matches) == 1:
-                            selected = matches[0]
+                            account, people = matches[0]
+                            conn.execute('''INSERT INTO student_login_activity(account_id, last_login_at)
+                                VALUES (?, ?) ON CONFLICT(account_id) DO UPDATE
+                                SET last_login_at = excluded.last_login_at''', (account['id'], time.time()))
                             # Successful logins are not failed attempts. In particular,
                             # repeated tests must not lock a known, valid account.
                             conn.execute('DELETE FROM student_auth_requests WHERE kind=? AND identity_key=?',
@@ -272,9 +300,8 @@ def register_candidate_access(app, db_connect, send_mail, log_event=None):
                     else:
                         reason = 'limited'
                     conn.commit()
-            if selected:
+            if account:
                 app.logger.info('student_login_result=success')
-                account, people = selected
                 establish(account, people[0])
                 return safe_redirect('student_change_password') if account['must_change'] else after_login()
             app.logger.info('student_login_result=%s', reason)

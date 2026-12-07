@@ -164,7 +164,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
   {% elif is_trainer_space or is_trainer_admin %}
     <script src="{{ url_for('static', filename='js/trainer-space.js') }}?v=7" defer></script>
   {% elif request.endpoint in ['admin', 'admin_candidate_sheet'] %}
-    <script src="{{ url_for('static', filename='js/bts-management.js') }}?v=13" defer></script>
+    <script src="{{ url_for('static', filename='js/bts-management.js') }}?v=14" defer></script>
   {% elif request.endpoint == 'admin_candidate_create' %}
     <script src="{{ url_for('static', filename='js/candidate-create.js') }}?v=1" defer></script>
   {% elif request.endpoint in ['admin_enrollments','admin_school_messages','admin_mail_catalogue','admin_absence_guide'] %}
@@ -174,7 +174,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
   {% elif is_company_space %}
     {% if request.endpoint in ['admin_companies', 'admin_company_detail'] %}<script src="{{ url_for('static', filename='js/company-admin.js') }}?v=2" defer></script><script src="{{ url_for('static', filename='js/company-registry.js') }}?v=2" defer></script>{% endif %}
   {% elif 'admin' in portal_path or 'parcoursup' in portal_path %}
-    <script src="{{ url_for('static', filename='js/main_admin.js') }}?v=1"></script>
+    <script src="{{ url_for('static', filename='js/main_admin.js') }}?v=2"></script>
   {% elif request.path.startswith('/replace-files') or portal_path.startswith('/espace/') or request.path == '/login' or request.path == '/' or request.path == '/candidature' or request.path.startswith(('/titres-professionnels/', '/bachelor-dms', '/reprendre/')) %}
     {# Pas de JS front sur cette page #}
   {% else %}

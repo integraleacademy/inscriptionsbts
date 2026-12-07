@@ -7,7 +7,7 @@
 {% endblock %}
 {% block content %}
 {% set year = candidate_year(row) %}
-{% set labels = {'preinscription':'Candidature reçue','validee':'Candidature validée','confirmee':'Place confirmée','reconf_en_cours':'Reconfirmation attendue','reconfirmee':'Présence reconfirmée','docs_non_conformes':'Documents à compléter','annulee':'Candidature annulée','rentree':'Bienvenue à l’école'} %}
+{% set labels = {'preinscription':'Candidature reçue','validee':'Candidature validée','confirmee':'Inscription confirmée','reconf_en_cours':'Reconfirmation attendue','reconfirmee':'Présence reconfirmée','docs_non_conformes':'Documents à compléter','annulee':'Candidature annulée','rentree':'Bienvenue à l’école'} %}
 {% if is_student_space %}
   {% include 'student_home.html' %}
 {% else %}

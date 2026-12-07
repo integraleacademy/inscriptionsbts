@@ -35,7 +35,7 @@ def test_validation_has_real_clickable_contacts_and_safe_personalization():
     assert not soup.select('img[src=x]')
     assert 'entretien' in email_plain_text(html)
     assert ADVISER['email'] in email_plain_text(html)
-    assert 'Confirmer ma place' not in html and '/confirm-inscription' not in html
+    assert 'Confirmer mon inscription' not in html and '/confirm-inscription' not in html
     assert 'Merci de votre confiance' in soup.select_one('.email-footer').text
     assert 'Votre parcours, notre engagement.' not in soup.text
     for detail in ('Ton projet et tes motivations', 'Ton organisation et tes disponibilités',

@@ -815,7 +815,7 @@ def get_stats_parcoursup():
 STATUTS_STYLE = {
     "preinscription": {"label": "Candidature à étudier", "color": "#808080"},
     "validee": {"label": "Candidature validée", "color": "#3498db"},
-    "confirmee": {"label": "Place confirmée", "color": "#f4c45a"},
+    "confirmee": {"label": "Inscription confirmée", "color": "#f4c45a"},
     "reconf_en_cours": {"label": "Reconfirmation en cours", "color": "#ff9800"},
     "reconfirmee": {"label": "Présence reconfirmée", "color": "#2ecc71"},
     "annulee": {"label": "Candidature annulée", "color": "#e74c3c"},

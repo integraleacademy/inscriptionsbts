@@ -29,7 +29,7 @@
   {% set profile = profiles.get(offer.name.upper().replace("'", "’")) %}
   <article data-training-info="{{ offer.code }}" hidden>
     <p class="eyebrow">TA FORMATION EN QUELQUES MOTS</p><h3>TP {{ offer.name }}</h3>
-    {% if offer.intake_token %}<p>Tu peux déposer ton dossier pour septembre {{ admission_year }}. L’équipe te communiquera les dates avant de confirmer ta place.</p>{% elif not offer.promotions and not preview %}<p>Les candidatures pour ce titre sont fermées. <a href="mailto:aurelie@integraleacademy.com?subject={{ ('Prochaine rentrée · ' ~ offer.name)|urlencode }}">Demander la prochaine date aux admissions</a> ou appeler le <a href="tel:+33487830615">04 87 83 06 15</a>.</p>{% endif %}
+    {% if offer.intake_token %}<p>Tu peux déposer ton dossier pour septembre {{ admission_year }}. L’équipe te communiquera les dates avant de confirmer ton inscription.</p>{% elif not offer.promotions and not preview %}<p>Les candidatures pour ce titre sont fermées. <a href="mailto:aurelie@integraleacademy.com?subject={{ ('Prochaine rentrée · ' ~ offer.name)|urlencode }}">Demander la prochaine date aux admissions</a> ou appeler le <a href="tel:+33487830615">04 87 83 06 15</a>.</p>{% endif %}
     {% if profile %}<p>{{ profile[1] }}</p><p>{{ profile[2] }}</p>{% endif %}
     <dl class="training-facts">
       <div><dt>Lieu des cours</dt><dd>À l’école à Puget-sur-Argens, Côte d’Azur</dd></div>

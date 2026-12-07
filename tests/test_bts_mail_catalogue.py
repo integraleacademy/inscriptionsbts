@@ -127,9 +127,9 @@ def test_admissions_dossier_and_candidate_actions(stage, mode):
     assert brochure.a.text == 'Télécharger le dossier de présentation'
     assert brochure.a['href'] == 'https://www.integraleacademy.com/dossiersbts'
     assert 'border-radius:25px' in brochure.a.parent['style']
-    assert bool(doc.find('a', string='Confirmer ma place')) == ('validee' in stage)
+    assert bool(doc.find('a', string='Confirmer mon inscription')) == ('validee' in stage)
     if 'validee' in stage:
-        assert doc.find('a', string='Confirmer ma place')['href'] == confirm
+        assert doc.find('a', string='Confirmer mon inscription')['href'] == confirm
     assert (' visioconférence sur Zoom' in doc.text) == (mode == 'distanciel')
 
 
