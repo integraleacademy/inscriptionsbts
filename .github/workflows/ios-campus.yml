@@ -21,7 +21,7 @@ jobs:
           test -d "$xcode"
           sudo xcode-select --switch "$xcode/Contents/Developer"
           xcodebuild -version
-          xcodebuild -project ios/IntegraleAcademy.xcodeproj -scheme IntegraleAcademy -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/campus" CODE_SIGNING_ALLOWED=NO build
+          xcodebuild -project ios/IntegraleAcademy.xcodeproj -scheme IntegraleAcademy -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/campus" SWIFT_ACTIVE_COMPILATION_CONDITIONS='DEBUG CAMPUS_STORE_PREVIEWS' CODE_SIGNING_ALLOWED=NO build
       - name: Préparer une archive pour les appareils Apple
         run: |
           set -eu
@@ -40,14 +40,24 @@ jobs:
             xcrun simctl boot "$udid"
             xcrun simctl bootstatus "$udid" -b
             xcrun simctl install "$udid" "$RUNNER_TEMP/campus/Build/Products/Debug-iphonesimulator/IntegraleAcademy.app"
+            xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged --batteryLevel 100
             xcrun simctl launch "$udid" com.integraleacademy.campus
             sleep 3
             xcrun simctl io "$udid" screenshot "$RUNNER_TEMP/$family.png"
+            container=$(xcrun simctl get_app_container "$udid" com.integraleacademy.campus data)
+            mkdir -p "$container/tmp/CampusPreviews"
+            cp ios/Previews/* "$container/tmp/CampusPreviews/"
+            for screen in planning recto verso; do
+              xcrun simctl terminate "$udid" com.integraleacademy.campus
+              SIMCTL_CHILD_CAMPUS_STORE_SCREEN="$screen" xcrun simctl launch "$udid" com.integraleacademy.campus
+              sleep 3
+              xcrun simctl io "$udid" screenshot "$RUNNER_TEMP/$family-$screen.png"
+            done
             xcrun simctl shutdown "$udid"
           done
       - uses: actions/upload-artifact@v4
         with:
           name: apercus-iphone-ipad
           path: |
-            ${{ runner.temp }}/iPhone.png
-            ${{ runner.temp }}/iPad.png
+            ${{ runner.temp }}/iPhone*.png
+            ${{ runner.temp }}/iPad*.png

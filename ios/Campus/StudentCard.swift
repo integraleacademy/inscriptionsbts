@@ -105,6 +105,13 @@ struct StudentCardView: View {
     @State private var adding = false
     @State private var fullScreen = false
 
+    init(openSpace: @escaping () -> Void) {
+        self.openSpace = openSpace
+        #if CAMPUS_STORE_PREVIEWS && targetEnvironment(simulator)
+        if CampusService.preview == "verso" { _side = State(initialValue: .verso) }
+        #endif
+    }
+
     var body: some View {
         VStack(spacing: 12) {
             Picker("Face de la carte", selection: $side) {

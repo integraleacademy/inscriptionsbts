@@ -1,0 +1,90 @@
+{
+  "owner": "demo-capture",
+  "start": "2026-12-07",
+  "today": "2026-12-07",
+  "label": "Du 7 au 13 décembre 2026",
+  "message": "",
+  "days": [
+    {
+      "date": "2026-12-07",
+      "label": "lundi 7 décembre 2026",
+      "status": "À l’école",
+      "courses": [
+        {
+          "id": "cours-0-0",
+          "start": "09:00",
+          "end": "11:00",
+          "subject": "Culture générale et expression",
+          "title": "Lire et argumenter",
+          "room": "Salle 1B",
+          "trainer": "Léa Exemple"
+        },
+        {
+          "id": "cours-0-1",
+          "start": "13:30",
+          "end": "16:30",
+          "subject": "Management opérationnel",
+          "title": "Préparer une mission",
+          "room": "Salle 1B",
+          "trainer": "Alex Exemple"
+        }
+      ]
+    },
+    {
+      "date": "2026-12-08",
+      "label": "mardi 8 décembre 2026",
+      "status": "À l’école",
+      "courses": [
+        {
+          "id": "cours-1-0",
+          "start": "09:00",
+          "end": "12:00",
+          "subject": "Anglais professionnel",
+          "title": "Accueillir un visiteur",
+          "room": "Salle 2",
+          "trainer": "Léa Exemple"
+        }
+      ]
+    },
+    {
+      "date": "2026-12-09",
+      "label": "mercredi 9 décembre 2026",
+      "status": "En entreprise",
+      "courses": []
+    },
+    {
+      "date": "2026-12-10",
+      "label": "jeudi 10 décembre 2026",
+      "status": "À l’école",
+      "courses": [
+        {
+          "id": "cours-3-0",
+          "start": "10:00",
+          "end": "12:00",
+          "subject": "Prévention des risques",
+          "title": "Étude de cas",
+          "room": "Salle 1B",
+          "trainer": "Alex Exemple"
+        }
+      ]
+    },
+    {
+      "date": "2026-12-11",
+      "label": "vendredi 11 décembre 2026",
+      "status": "En entreprise",
+      "courses": []
+    },
+    {
+      "date": "2026-12-12",
+      "label": "samedi 12 décembre 2026",
+      "status": "Aucun cours prévu",
+      "courses": []
+    },
+    {
+      "date": "2026-12-13",
+      "label": "dimanche 13 décembre 2026",
+      "status": "Aucun cours prévu",
+      "courses": []
+    }
+  ]
+}

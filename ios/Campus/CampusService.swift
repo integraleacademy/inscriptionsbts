@@ -49,6 +49,23 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
 }
 
 enum CampusService {
+    #if CAMPUS_STORE_PREVIEWS && targetEnvironment(simulator)
+    // The screenshot build reads only synthetic files installed in its simulator sandbox.
+    static var preview: String? { ProcessInfo.processInfo.environment["CAMPUS_STORE_SCREEN"] }
+
+    private static func previewFile(for url: URL) throws -> Data {
+        let name: String
+        switch url.path {
+        case "/application/ios/student/semaine": name = "semaine.json"
+        case "/espace/documents/carte-etudiante/recto.png": name = "recto.png"
+        case "/espace/documents/carte-etudiante/verso.png": name = "verso.png"
+        default: throw CampusIssue.unavailable
+        }
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("CampusPreviews")
+        return try Data(contentsOf: folder.appendingPathComponent(name))
+    }
+    #endif
+
     static let origin = URL(string: "https://inscriptionsbts.onrender.com")!
     private static let transport: URLSession = {
         let config = URLSessionConfiguration.ephemeral
@@ -68,6 +85,9 @@ enum CampusService {
 
     @MainActor static func data(at url: URL, type: String) async throws -> Data {
         guard trusted(url) else { throw CampusIssue.invalid }
+        #if CAMPUS_STORE_PREVIEWS && targetEnvironment(simulator)
+        if preview != nil { return try previewFile(for: url) }
+        #endif
         let cookies = await WKWebsiteDataStore.default().httpCookieStore.allCookies()
         let matching = cookies.filter { cookie in
             let domain = cookie.domain.lowercased()
