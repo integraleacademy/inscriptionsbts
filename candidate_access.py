@@ -53,7 +53,7 @@ def ensure_student_login_activity(conn):
 
 def student_access_status(conn, candidate_id):
     # Account tables are created lazily by the student authentication flow.
-    if not conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='student_accounts'").fetchone():
+    if not conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='student_account_members'").fetchone():
         return None
     return conn.execute('''
         SELECT l.last_login_at, l.account_id IS NULL AS history_incomplete,

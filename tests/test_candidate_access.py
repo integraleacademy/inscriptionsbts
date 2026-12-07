@@ -235,6 +235,9 @@ def test_cross_cohort_same_student_shares_password_and_latest_dossier(access):
     with access[1]() as conn:
         assert conn.execute('SELECT COUNT(*) FROM student_accounts').fetchone()[0]==1
         assert conn.execute('SELECT COUNT(*) FROM student_account_members').fetchone()[0]==2
+        latest = dict(candidate_access.student_access_status(conn, 'person'))
+        assert latest['last_login_at'] and latest['password_changed_at']
+        assert dict(candidate_access.student_access_status(conn, 'old')) == latest
     assert access[0].get('/espace/mon-dossier').headers['Location']=='/espace/private-existing-slug?vue=etudiant'
     assert login(access,DOB_PASSWORD).status_code==200
 
