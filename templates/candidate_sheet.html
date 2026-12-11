@@ -87,6 +87,7 @@
             <option value="photo">Photo d’identité</option><option value="cv">CV</option><option value="lm">Lettre de motivation</option>
             {% if row.bts == bachelor_code %}
               <option value="dms_diplome">Diplôme ou certification</option>
+              {% if row.dms_diplome_prepare %}<option value="dms_scolarite">Certificat de scolarité</option>{% endif %}
               {% if row.dms_niveau != '5' %}<option value="dms_experience">Expérience en sécurité privée</option>{% endif %}
             {% endif %}
             <option value="autre">Autre document</option>

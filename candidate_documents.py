@@ -27,12 +27,13 @@ DOC_FIELDS = {
     "cv": ("fichiers_cv", "📄 CV"),
     "lm": ("fichiers_lm", "🖋️ Lettre de motivation"),
     "dms_diplome": ("fichiers_dms_diplome", "🎓 Diplôme ou certification · Bachelor DMS"),
+    "dms_scolarite": ("fichiers_dms_scolarite", "📄 Certificat de scolarité · Bachelor DMS"),
     "dms_experience": ("fichiers_dms_experience", "📄 Expérience en sécurité privée · Bachelor DMS"),
     "autre": ("fichiers_autres", "📎 Autre document"),
 }
 DOCUMENT_FIELDS = tuple(column for column, _ in DOC_FIELDS.values())
 DOCUMENT_LIMIT = 8 * 1024 * 1024
-ADMIN_DOCUMENT_NAME = re.compile(r'^Depot-(?:ci|carte_vitale|cv|lm|dms_diplome|dms_experience|autre)-[0-9a-f]{32}-(.+)$')
+ADMIN_DOCUMENT_NAME = re.compile(r'^Depot-(?:ci|carte_vitale|cv|lm|dms_diplome|dms_scolarite|dms_experience|autre)-[0-9a-f]{32}-(.+)$')
 
 
 def document_name(filename):

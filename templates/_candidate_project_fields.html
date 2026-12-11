@@ -15,7 +15,10 @@
     <div class="sheet-fields">
       {% if row.bts == bachelor_code and row.dms_niveau %}
         <div class="sheet-field"><span>Niveau déclaré</span><strong>Niveau {{ row.dms_niveau }} ({{ 'bac +2' if row.dms_niveau == '5' else 'bac' }})</strong></div>
-        <div class="sheet-field"><span>Diplôme ou certification</span><strong>{{ row.diplome_obtenu }}</strong></div>
+        <div class="sheet-field"><span>Diplôme ou certification</span><strong>{{ row.dms_diplome_prepare or row.diplome_obtenu }}</strong></div>
+        <div class="sheet-field"><span>Situation à la candidature</span><strong>{{ 'Prévu en ' ~ row.rentree_annee if row.dms_diplome_prepare else 'Déjà obtenu' }}</strong>
+          {% if row.dms_diplome_prepare and row.fichiers_dms_diplome in (none, '', '[]') %}<small>Diplôme ou attestation de réussite à fournir avant la rentrée.</small>{% endif %}
+        </div>
         {% if row.dms_niveau == '4' %}
           <div class="sheet-field"><span>Expérience en sécurité privée</span><strong>{{ row.dms_experience_mois }} mois</strong></div>
         {% endif %}
