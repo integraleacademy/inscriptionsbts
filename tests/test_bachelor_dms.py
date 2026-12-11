@@ -7,7 +7,7 @@ from test_admissions_2027 import application, auth, client, payload
 from training_programs import BACHELOR_DMS
 
 
-OPENING = datetime(2027, 1, 9, 23, tzinfo=timezone.utc)
+OPENING = datetime(2026, 12, 10, 23, tzinfo=timezone.utc)
 FORM = '/bachelor-dms/candidature'
 COUNTDOWN = '/#inscriptions-bachelor-dms'
 
@@ -17,20 +17,20 @@ def test_bachelor_opens_at_paris_midnight_independently_of_other_courses(client)
         clock.now.return_value = OPENING - timedelta(microseconds=1)
         home = BeautifulSoup(client.get('/').data, 'html.parser')
         card = home.select_one('#bachelor-dms')
-        assert card['href'] == '#inscriptions-bachelor-dms' and '10 janvier 2027 à minuit' in card.text
+        assert card['href'] == '#inscriptions-bachelor-dms' and '11 décembre 2026 à minuit' in card.text
         period = 'Du 1er septembre 2027 au 31 août 2028, avec juillet et août en entreprise'
         assert period in card.text
         assert {item.text for item in card.select('li strong')} == {'DESP', 'SSIAP 3'}
         assert client.get(card.img['src']).mimetype == 'image/jpeg'
         assert home.select_one('a[href="/candidature"]') and home.select_one('a[href="/parcoursalternance/candidature"]')
         timer, = home.select('[role=timer]')
-        assert timer['data-opens'] == '2027-01-10T00:00:00+01:00'
+        assert timer['data-opens'] == '2026-12-11T00:00:00+01:00'
         assert [node['data-unit'] for node in timer.select('[data-unit]')] == ['days', 'hours', 'minutes', 'seconds']
         assert client.get('/bachelor-dms').location == client.get(FORM).location == COUNTDOWN
         choices = BeautifulSoup(client.get('/candidature').data, 'html.parser')
         assert period in choices.select_one(f'.route-option[href="{COUNTDOWN}"]').text
         calendar = client.get(home.select_one('a[href*="formation=bachelor-dms"]')['href'])
-        assert calendar.mimetype == 'text/calendar' and b'DTSTART:20270109T230000Z' in calendar.data
+        assert calendar.mimetype == 'text/calendar' and b'DTSTART:20261210T230000Z' in calendar.data
         assert b'UID:bachelor-dms-2027-opening@' in calendar.data and FORM.encode() in calendar.data
         assert client.post(FORM).status_code == 403
         assert client.post(FORM + '/brouillon', json={}).status_code == 403
@@ -46,7 +46,10 @@ def test_bachelor_opens_at_paris_midnight_independently_of_other_courses(client)
         home = BeautifulSoup(client.get('/').data, 'html.parser')
         card = home.select_one('#bachelor-dms')
         assert card['href'] == FORM and 'Commencer ma candidature' in card.text
+        assert card.select_one('#inscriptions-bachelor-dms')
         assert not home.select('[role=timer], a[href*="formation=bachelor-dms"]')
+        choices = BeautifulSoup(client.get('/candidature').data, 'html.parser')
+        assert period in choices.select_one(f'.route-option[href="{FORM}"]').text
         assert client.get('/bachelor-dms').location == FORM
 
 

@@ -7,8 +7,8 @@ ADMISSION_YEAR = 2027
 OPENS_AT = datetime(2026, 12, 1, 9, 0, tzinfo=timezone.utc)
 OPENING_LABEL = "1er décembre 2026 à 10 h (heure de Paris)"
 BACHELOR_YEAR = 2027
-BACHELOR_OPENS_AT = datetime(BACHELOR_YEAR, 1, 10, tzinfo=ZoneInfo("Europe/Paris"))
-BACHELOR_OPENING_LABEL = "10 janvier 2027"
+BACHELOR_OPENS_AT = datetime(2026, 12, 11, tzinfo=ZoneInfo("Europe/Paris"))
+BACHELOR_OPENING_LABEL = "11 décembre 2026"
 BACHELOR_PERIOD = "Du 1er septembre 2027 au 31 août 2028, avec juillet et août en entreprise"
 
 

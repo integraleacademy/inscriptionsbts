@@ -52,7 +52,7 @@ from trainer_availability import register_trainer_availability
 from trainer_admin_planning import register_admin_trainer_planning
 from legacy_links import snapshot_legacy_links, verify_legacy_link
 from campaign import (ADMISSION_YEAR, OPENS_AT, OPENING_LABEL, BACHELOR_OPENING_LABEL, BACHELOR_OPENS_AT, BACHELOR_PERIOD,
-                      bachelor_is_open, campaign_is_open, candidate_year)
+                      BACHELOR_YEAR, bachelor_is_open, campaign_is_open, candidate_year)
 from flask import Flask, g, render_template, request, redirect, url_for, send_file, session, abort, jsonify, flash
 from werkzeug.utils import secure_filename
 from utils import send_mail, send_sms_brevo, dossier_number, new_token, sign_token, make_signed_link
@@ -1198,7 +1198,7 @@ register_school_messaging(app, db, require_admin, lambda *args, **kwargs: send_m
 def opening_calendar():
     if request.args.get("formation") == "bachelor-dms":
         start = BACHELOR_OPENS_AT.astimezone(timezone.utc)
-        slug = f"bachelor-dms-{BACHELOR_OPENS_AT.year}"
+        slug = f"bachelor-dms-{BACHELOR_YEAR}"
         summary = "Ouverture des inscriptions au Bachelor DMS en alternance"
         site = "https://admissions.integraleconnect.com/"
         event_url = site + "bachelor-dms/candidature"
