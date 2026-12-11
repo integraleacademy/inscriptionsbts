@@ -94,7 +94,14 @@
       {% call screen('responsable-contact','Les coordonnées de ton responsable légal',1,'Comment le <em>contacter ?</em>','Les coordonnées de ton responsable légal.','minor') %}<div class="fields-grid">{{ field('E-mail','resp_email','email') }}{{ field('Téléphone','resp_tel','tel') }}</div>{% endcall %}
       {% call screen('email','Ton adresse e-mail',2,'Pour garder <em>le contact.</em>','La réponse concernant ton admission arrivera notamment par e-mail. Vérifie bien ton adresse.') %}{{ field('Ton adresse e-mail','email','email',autocomplete='email',placeholder='toi@exemple.fr') }}{{ field('Confirme ton e-mail','email_confirm','email',autocomplete='email') }}{% endcall %}
       {% call screen('origine','La découverte d’Intégrale Academy',2,'Comment as-tu connu <em>Intégrale Academy ?</em>','') %}
-        <label class="field"><span>Canal de découverte *</span>{% include '_discovery_select.html' %}</label>
+        <label class="field">
+          {% if is_bachelor %}
+            <span class="sr-only">Comment as-tu connu Intégrale Academy ?</span>
+          {% else %}
+            <span>Canal de découverte *</span>
+          {% endif %}
+          {% include '_discovery_select.html' %}
+        </label>
       {% endcall %}
       {% call screen('telephone','Ton téléphone',2,'Sur quel numéro <em>peut-on te joindre ?</em>','Il nous permettra aussi de t’envoyer les informations concernant ton admission par SMS.') %}{{ field('Ton téléphone portable','tel','tel',autocomplete='tel',placeholder='0612345678') }}{% endcall %}
       {% call screen('adresse','Ton adresse',2,'Où habites-tu <em>aujourd’hui ?</em>') %}{{ field('Ton adresse','adresse',autocomplete='street-address') }}<div class="fields-grid">{{ field('Ton code postal','cp',autocomplete='postal-code') }}{{ field('Ta ville','ville',autocomplete='address-level2') }}</div>{% endcall %}
