@@ -38,9 +38,9 @@
       {% if is_bachelor %}
       {% call screen('formation',formation_chapter,0,'Ta candidature au <em>Bachelor DMS</em>', bachelor_period ~ ' · En présentiel à Puget-sur-Argens.') %}
         <label class="training-choice"><input type="radio" name="bts" value="{{ bachelor_code }}" checked required><span><b>{{ title_label }}</b><small>Deux diplômes en alternance · DESP et SSIAP 3</small></span></label>
-        <details class="application-information-details"><summary>À prévoir pour le DESP et le SSIAP 3</summary><div>
-          <p>Pour le DESP, prévois une autorisation préalable ou provisoire du CNAPS ou une carte professionnelle en cours de validité. Pour le SSIAP 3, prépare ton justificatif de secourisme.</p>
-        </div></details>
+        <p class="information-note"><strong>Pour le DESP, si une autorisation préalable est nécessaire, Intégrale Academy dépose la demande auprès du CNAPS pour toi.</strong>
+          Tu as déjà une carte professionnelle ou une autorisation en cours de validité ? Signale-le à notre équipe.</p>
+        <p class="step-hint">Pour le SSIAP 3, prépare ton justificatif de secourisme.</p>
       {% endcall %}
       {% call screen('dms-prerequis','Tes prérequis',0,'Quel est le <em>niveau de ton diplôme ou de ta certification ?</em>','Choisis le niveau du justificatif que tu joindras à ta candidature.') %}
         {{ choices('dms_niveau', [

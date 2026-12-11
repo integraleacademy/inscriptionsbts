@@ -88,7 +88,13 @@ def test_bachelor_draft_and_submission_reach_the_correct_dossier(client, monkeyp
     monkeypatch.setattr(application, 'send_mail', lambda *args, **kwargs: messages.append(args) or True)
     with patch('campaign.datetime', wraps=datetime) as clock:
         clock.now.return_value = OPENING
-        form = BeautifulSoup(client.get(FORM).data, 'html.parser').select_one('#application-form')
+        page = BeautifulSoup(client.get(FORM).data, 'html.parser')
+        assert 'Intégrale Academy se charge de la demande auprès du CNAPS' in page.select_one('#application-guide').text
+        form = page.select_one('#application-form')
+        first_step = form.select_one('[data-step-id="formation"]')
+        assert 'Intégrale Academy dépose la demande auprès du CNAPS pour toi' in first_step.text
+        assert 'justificatif de secourisme' in first_step.text
+        assert 'CNAPS' not in ' '.join(step.text for step in form.select('[data-group="5"]'))
         assert form['action'] == FORM and form['data-draft-url'] == FORM + '/brouillon'
         assert form.select_one('[name=bts][checked]')['value'] == BACHELOR_DMS
         assert not form.select('[name=cherche_idf], [name=mode][value=distanciel]')
