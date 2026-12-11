@@ -6,6 +6,7 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 
+import pytest
 from bs4 import BeautifulSoup
 from PIL import Image
 from test_admissions_2027 import application, auth, client, payload
@@ -252,7 +253,8 @@ def test_legacy_replay_preserves_notes_and_sends_nothing(client,monkeypatch):
         assert conn.execute('SELECT count(*) FROM formation_receipts').fetchone()[0]==0
 
 
-def test_announced_title_accepts_dossier_before_dates_and_resumes_draft(client, monkeypatch):
+@pytest.mark.parametrize('selected_title', ['Secrétaire assistant médico-administratif', 'Formateur professionnel d’adultes (FPA)'])
+def test_announced_title_accepts_dossier_before_dates_and_resumes_draft(client, monkeypatch, selected_title):
     from training_programs import ACADEMY_TITLES
 
     monkeypatch.setattr(application, 'campaign_is_open', lambda: True)
@@ -267,6 +269,9 @@ def test_announced_title_accepts_dossier_before_dates_and_resumes_draft(client, 
         radio = page.select_one('input[name=bts][checked]')
         assert radio['value'] == code and radio['data-intake-submit']
         assert 'session ouverte' not in radio.parent.get_text()
+    code = 'TP ' + selected_title.upper()
+    page = BeautifulSoup(guest.get('/titres-professionnels', query_string={'formation': code}).data, 'html.parser')
+    radio = page.select_one('input[name=bts][checked]')
     endpoint = radio['data-intake-submit']
     token = radio['data-intake-token']
     csrf = page.select_one('[name=csrf]')['value']

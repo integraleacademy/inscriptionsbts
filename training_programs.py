@@ -19,6 +19,7 @@ BACHELOR_LABEL = 'Bachelor DMS – Direction et management de la sécurité'
 ACADEMY_TITLES = (
     'Assistant ressources humaines',
     'Chargé d’accueil et de gestion administrative',
+    'Formateur professionnel d’adultes (FPA)',
     'Gestionnaire de paie',
     'Opérateur en vidéoprotection et en télésurveillance',
     'Secrétaire assistant médico-administratif',

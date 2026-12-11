@@ -88,6 +88,25 @@ def test_preview_starts_with_preparation_then_offers_bts_and_titles_without_subm
         assert not conn.execute('SELECT 1 FROM formation_receipts').fetchone()
 
 
+def test_fpa_september_2027_is_listed_and_preselected_from_the_catalogue(client, monkeypatch):
+    monkeypatch.setattr(application, 'campaign_is_open', lambda: True)
+    label = 'TP Formateur professionnel d’adultes (FPA)'
+    code = label.upper()
+    card = page(client, '/').select_one('a#titres-professionnels')
+    assert [li.get_text(strip=True) for li in card.select('li')].count(label) == 1
+    for incoming in (code, code.replace("’", "'")):
+        form = page(client, card['href'] + '?' + urlencode({'formation': incoming}))
+        selected, = form.select('#titres-professionnels input[checked]')
+        assert selected['value'] == code
+        assert 'Candidature pour septembre 2027' in selected.parent.get_text()
+        assert selected['data-intake-submit'] and selected['data-intake-draft']
+        assert form.select_one('[name=rentree_annee]')['value'] == '2027'
+        info = form.select_one(f'[data-training-info="{code}"]')
+        assert info.select_one('a[href="https://www.francecompetences.fr/recherche/rncp/37275/"]')
+        assert 'tutorat à distance' in info.get_text()
+        assert 'présentiel uniquement' not in info.get_text()
+
+
 def test_catalog_tracks_promotions_in_public_and_admin_views(client, monkeypatch):
     monkeypatch.setattr(application, 'campaign_is_open', lambda: True)
     auth(client)

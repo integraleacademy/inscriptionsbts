@@ -58,7 +58,7 @@ def title_key(code):
 
 
 def titles_awaiting_dates(conn):
-    """Only the five announced titles may take an application before a cohort is scheduled."""
+    """Only announced Academy titles may accept applications before a cohort is scheduled."""
     names = {title_key('TP ' + name) for name in ACADEMY_TITLES}
     if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='promotions'").fetchone():
         # A closed or incomplete cohort remains under the admissions team's control.
