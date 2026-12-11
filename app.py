@@ -414,6 +414,8 @@ FILE_PREFIX = {
     "carte_vitale": "CarteVitale",
     "cv": "CV",
     "lm": "LettreMotivation",
+    "dms_diplome": "DiplomeCertification",
+    "dms_experience": "ExperienceSecuritePrivee",
     "autre": "Complement",
 }
 
@@ -776,6 +778,7 @@ def ensure_schema():
 
     expected_cols = [
         "nationalite", "raison_aps", "diplome_obtenu", "fichiers_autres", "infos_parcours_securite", "discovery_source",
+        "dms_niveau", "dms_experience_mois", "fichiers_dms_diplome", "fichiers_dms_experience",
         "projet_qualites", "projet_motivation", "projet_recherche", "projet_travail",
         "verif_docs", "nouveau_doc", "replace_token", "replace_token_exp", "replace_meta",
         "label_ypareo", "label_carte_etudiante",
@@ -1331,7 +1334,20 @@ def reprendre_formulaire(token):
 
 
 def validate_application(form, files, *, program_code=None):
-    required = ("nom", "prenom", "sexe", "date_naissance", "ville_naissance", "cp_naissance", "pays_naissance", "nationalite", "email", "email_confirm", "tel", "adresse", "cp", "ville", "num_secu", "baccalaureat", "bac_type", "permis_b", "projet_pourquoi", "projet_objectif", "projet_passions")
+    required = ("nom", "prenom", "sexe", "date_naissance", "ville_naissance", "cp_naissance", "pays_naissance", "nationalite", "email", "email_confirm", "tel", "adresse", "cp", "ville", "num_secu", "permis_b", "projet_pourquoi", "projet_objectif", "projet_passions")
+    dms_level = None
+    if program_code == BACHELOR_DMS:
+        dms_level = form.get("dms_niveau")
+        if dms_level not in ("5", "4"):
+            return "Pour candidater au Bachelor DMS, indique ton diplôme ou ta certification de niveau 5 ou 4."
+        if not 1 <= len(form.get("diplome_obtenu", "").strip()) <= 160:
+            return "Indique l’intitulé de ton diplôme ou de ta certification (160 caractères maximum)."
+        if dms_level == "4":
+            months = form.get("dms_experience_mois", "").strip()
+            if not re.fullmatch(r"[0-9]{1,4}", months) or int(months) < 36:
+                return "Avec un niveau 4, il faut au moins 3 ans (36 mois) d’expérience dans le secteur de la sécurité privée."
+    else:
+        required += ("baccalaureat", "bac_type")
     if any(not (form.get(k) or "").strip() for k in required):
         return "Complétez les champs obligatoires avant d’envoyer votre candidature."
     if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", form.get("email", "")) or form.get("email", "").lower() != form.get("email_confirm", "").lower():
@@ -1367,7 +1383,7 @@ def validate_application(form, files, *, program_code=None):
             return "Précisez votre situation pour le BTS MOS."
         if form.get("mos_parcours") == "autre" and form.get("aps_souhaitee") not in {"oui", "non"}:
             return "Précisez votre souhait concernant la formation APS."
-    if form.get("bac_type") == "Autre" and not form.get("bac_autre", "").strip():
+    if not dms_level and form.get("bac_type") == "Autre" and not form.get("bac_autre", "").strip():
         return "Précisez votre type de baccalauréat."
     search_fields = ("entreprise_trouvee", "recherches_commencees")
     for key in search_fields if program_code else (*search_fields, "cherche_idf"):
@@ -1382,16 +1398,24 @@ def validate_application(form, files, *, program_code=None):
         return str(exc)
     if form.get("consent") != "1":
         return "Confirmez l’exactitude de vos informations."
-    return validate_guided_uploads(files)
+    return validate_guided_uploads(files, dms_level=dms_level)
 
 
-def validate_guided_uploads(files, *, security=False):
+def dms_document_keys(level):
+    if level == "4":
+        return ("dms_diplome", "dms_experience")
+    return ("dms_diplome",) if level == "5" else ()
+
+
+def validate_guided_uploads(files, *, security=False, dms_level=None):
     allowed = {"ci": {"pdf", "jpg", "jpeg", "png"}, "ci2": {"pdf", "jpg", "jpeg", "png"}, "photo": {"jpg", "jpeg", "png"}, "carte_vitale": {"pdf"}, "cv": {"pdf"}, "lm": {"pdf"}}
+    for key in dms_document_keys(dms_level):
+        allowed[key] = {"pdf", "jpg", "jpeg", "png"}
     for key, extensions in allowed.items():
         submitted = [file for file in files.getlist(key) if file and file.filename]
         if not submitted and key != "ci2" and not (security and key in ("cv", "lm")):
             return f"Ajoutez le justificatif obligatoire : {DOC_FIELDS[key][1]}."
-        if security and len(submitted) > 1:
+        if (security or key == "dms_diplome") and len(submitted) > 1:
             return "Choisissez un seul fichier par emplacement."
         for file in submitted:
             extension = file.filename.rsplit(".", 1)[-1].lower()
@@ -1435,14 +1459,22 @@ def guided_application_fields(form):
                   aps_souhaitee=aps, label_aps=aps, raison_aps=form.get("raison_aps", "") if form.get("bts") == "MOS" else "",
                   aps_session="Calendrier 2027 à confirmer avec l’équipe" if aps else "", souhaite_accompagnement="")
     fields["discovery_source"] = discovery_source(form)
+    if form.get("bts") == BACHELOR_DMS:
+        level = form["dms_niveau"]
+        fields.update(dms_niveau=level, diplome_obtenu=form["diplome_obtenu"].strip(),
+                      dms_experience_mois=str(int(form["dms_experience_mois"])) if level == "4" else "")
+        for key in ("baccalaureat", "bac_type", "bac_autre", "bac_status"):
+            fields.pop(key, None)
     fields.update(profile_fields(form))
     return fields
 
 
-def guided_uploads(candidate_id, existing=None, written=None):
+def guided_uploads(candidate_id, existing=None, written=None, *, dms_level=None):
     documents = {}
-    for column, names in (("fichiers_ci", ("ci", "ci2")), ("fichiers_photo", ("photo",)),
-                          ("fichiers_carte_vitale", ("carte_vitale",)), ("fichiers_cv", ("cv",)), ("fichiers_lm", ("lm",))):
+    groups = [("fichiers_ci", ("ci", "ci2")), ("fichiers_photo", ("photo",)),
+              ("fichiers_carte_vitale", ("carte_vitale",)), ("fichiers_cv", ("cv",)), ("fichiers_lm", ("lm",))]
+    groups.extend((DOC_FIELDS[key][0], (key,)) for key in dms_document_keys(dms_level))
+    for column, names in groups:
         if existing and existing[column] not in (None, "", "[]"):
             continue
         paths = [path for name in names for path in save_files(name, candidate_id, written=written)]
@@ -1465,9 +1497,10 @@ def security_dossier_fields(form, files):
 
 def attach_formation_dossier(conn, candidate_id, answers, written):
     row = conn.execute("SELECT c.*, s.created_dossier FROM candidats c JOIN formation_submissions s ON s.candidate_id=c.id WHERE c.id=?", (candidate_id,)).fetchone()
+    level = answers.get("dms_niveau") if row["bts"] == BACHELOR_DMS else None
     if not row["created_dossier"]:
         answers = {key: value for key, value in answers.items() if row[key] in (None, "")}
-    answers.update(guided_uploads(candidate_id, existing=row, written=written))
+    answers.update(guided_uploads(candidate_id, existing=row, written=written, dms_level=level))
     if answers:
         columns = ", ".join(key + "=?" for key in answers)
         conn.execute(f"UPDATE candidats SET {columns} WHERE id=?", [*answers.values(), candidate_id])

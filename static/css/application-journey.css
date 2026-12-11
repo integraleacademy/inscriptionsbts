@@ -32,6 +32,21 @@ body.academy-ui.application-page {
 .academy-ui.application-page .preparation-limits { flex-shrink: 0; display: flex; flex-direction: column; align-items: end; gap: 5px; font-size: 11px; color: #68788e; }
 .academy-ui.application-page .preparation-limits b { color: #2a405e; font-size: 13px; }
 .academy-ui.application-page #preparation-count { display: inline-block; background: #e8f1ff; border-radius: 30px; padding: 7px 14px; font-weight: 700; color: #245dc0; margin-top: 9px; }
+.academy-ui.application-page .dms-preparation { margin-bottom: 24px; padding: clamp(18px, 2.2vw, 28px); background: #edf4ff; border: 1px solid #d5e4fa; border-radius: 17px; }
+.academy-ui.application-page .dms-preparation h2 { font-size: 20px; margin: 0 0 16px; color: #172b46; }
+.academy-ui.application-page .dms-paths { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.6fr); gap: 20px; align-items: center; }
+.academy-ui.application-page .dms-paths h3 { font-size: 15px; color: #203550; line-height: 1.5; margin: 0 0 5px; }
+.academy-ui.application-page .dms-paths strong { text-transform: uppercase; color: #245dc0; font-size: 13px; }
+.academy-ui.application-page .dms-preparation p { margin: 0; color: #435c7b; font-size: 13px; line-height: 1.6; }
+.academy-ui.application-page .dms-preparation > p { padding-top: 14px; margin-top: 16px; border-top: 1px solid #cfddf1; }
+.academy-ui.application-page .dms-qualification { margin-top: 22px; }
+.academy-ui.application-page .dms-paths h3,
+.academy-ui.application-page [data-step-id="dms-prerequis"] .choice span { text-wrap: pretty; }
+.academy-ui.application-page [data-step-id="dms-prerequis"] .choice input { flex-shrink: 0; }
+.academy-ui.application-page [data-dms-qualification], .academy-ui.application-page .file-state { overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .academy-ui.application-page .dms-paths { grid-template-columns: 1fr; gap: 10px; }
+}
 .academy-ui.application-page .preparation-document-list { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 22px; }
 .academy-ui.application-page .preparation-document { display: flex; flex-direction: column; min-width: 0; border: 1px solid #dce4ef; background: white; border-radius: 17px; overflow: hidden; box-shadow: 0 5px 18px #19365605; }
 .academy-ui.application-page .preparation-document-art { position: relative; background: #dbeeff; }

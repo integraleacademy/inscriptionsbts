@@ -14,7 +14,7 @@
   {% set submit_url = request.path if is_title else url_for('submit') %}
 {% endif %}
 {% block body_class %}application-page{% endblock %}
-{% block page_styles %}<link rel="stylesheet" href="{{ url_for('static',filename='css/application-receipt.css') }}"><link rel="stylesheet" href="{{ url_for('static',filename='css/admission-catalog.css') }}"><link rel="stylesheet" href="{{ url_for('static',filename='css/application-journey.css') }}?v=9">{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="{{ url_for('static',filename='css/application-receipt.css') }}"><link rel="stylesheet" href="{{ url_for('static',filename='css/admission-catalog.css') }}"><link rel="stylesheet" href="{{ url_for('static',filename='css/application-journey.css') }}?v=10">{% endblock %}
 {% block content %}
 {% if preview %}<div class="preview-notice"><b>Aperçu administrateur</b><span>Parcourez le guide et toutes les questions sans saisir de données.</span><label><input type="checkbox" id="preview-validation"> Tester les contrôles de saisie</label><label>Aller à <select id="preview-step"><option value="guide">Guide de préparation</option>{% if is_bts %}<option value="choice">Choix de formation</option>{% endif %}</select></label><button type="button" id="preview-success">Voir la confirmation</button></div>{% endif %}
 {% include 'application_preparation.html' %}
@@ -38,10 +38,28 @@
       {% if is_bachelor %}
       {% call screen('formation',formation_chapter,0,'Ta candidature au <em>Bachelor DMS</em>', bachelor_period ~ ' · En présentiel à Puget-sur-Argens.') %}
         <label class="training-choice"><input type="radio" name="bts" value="{{ bachelor_code }}" checked required><span><b>{{ title_label }}</b><small>Deux diplômes en alternance · DESP et SSIAP 3</small></span></label>
-        <details class="application-information-details"><summary>Conditions d’entrée</summary><div>
-          <p>Tu peux candidater avec un diplôme de niveau 5 (bac +2), comme le BTS MOS, ou avec un bac ou un titre de niveau 4 et trois ans d’expérience en sécurité privée en équivalent temps plein.</p>
+        <details class="application-information-details"><summary>À prévoir pour le DESP et le SSIAP 3</summary><div>
           <p>Pour le DESP, prévois une autorisation préalable ou provisoire du CNAPS ou une carte professionnelle en cours de validité. Pour le SSIAP 3, prépare ton justificatif de secourisme.</p>
         </div></details>
+      {% endcall %}
+      {% call screen('dms-prerequis','Tes prérequis',0,'Quel est le <em>niveau de ton diplôme ou de ta certification ?</em>','Choisis le niveau du justificatif que tu joindras à ta candidature.') %}
+        {{ choices('dms_niveau', [
+          ('5','Diplôme ou certification de niveau 5 (bac +2)'),
+          ('4','Diplôme ou certification de niveau 4 (bac) avec au moins 3 ans d’expérience dans le secteur de la sécurité privée'),
+          ('aucun','Je ne remplis aucune de ces deux conditions')
+        ]) }}
+        <p data-condition="dms-none" class="information-note" role="status" hidden>Ces prérequis sont nécessaires pour candidater au Bachelor DMS. En cas de doute sur ton niveau, <a href="tel:+33487830615">appelle Aurélie au 04 87 83 06 15</a>.</p>
+        <div data-condition="dms-qualified" class="dms-qualification" hidden>
+          <label class="field"><span>Intitulé du diplôme ou de la certification *</span>
+            <input name="diplome_obtenu" maxlength="160" placeholder="Intitulé exact figurant sur ton justificatif" required>
+          </label>
+        </div>
+        <div data-condition="dms-level4" hidden>
+          <label class="field"><span>Expérience en sécurité privée (en mois) *</span>
+            <input name="dms_experience_mois" inputmode="numeric" pattern="[0-9]{1,4}" maxlength="4" placeholder="Ex. 42 pour 3 ans et 6 mois" aria-describedby="dms-duration" required>
+            <small id="dms-duration">Additionne tes mois de travail en sécurité privée chez tes différents employeurs. Il faut au moins 36 mois (3 ans).</small>
+          </label>
+        </div>
       {% endcall %}
       {% else %}
       {% call screen('formation',formation_chapter,0,'Quel <em>titre professionnel</em> te fait envie ?' if is_title else 'Quel <em>BTS</em> te fait envie ?', 'Choisis le titre professionnel qui correspond à ton projet.' if is_title else 'Choisis le BTS qui correspond à ton projet.') %}
@@ -81,7 +99,9 @@
       {% call screen('telephone','Ton téléphone',2,'Sur quel numéro <em>peut-on te joindre ?</em>','Il nous permettra aussi de t’envoyer les informations concernant ton admission par SMS.') %}{{ field('Ton téléphone portable','tel','tel',autocomplete='tel',placeholder='0612345678') }}{% endcall %}
       {% call screen('adresse','Ton adresse',2,'Où habites-tu <em>aujourd’hui ?</em>') %}{{ field('Ton adresse','adresse',autocomplete='street-address') }}<div class="fields-grid">{{ field('Ton code postal','cp',autocomplete='postal-code') }}{{ field('Ta ville','ville',autocomplete='address-level2') }}</div>{% endcall %}
       {% call screen('securite-sociale','Ton numéro de sécurité sociale',2,'Une information pour <em>ton dossier.</em>','Ton numéro de sécurité sociale permet de préparer ton dossier administratif d’apprentissage.') %}<label class="field"><span>Ton numéro de sécurité sociale *</span><input id="num_secu" name="num_secu" maxlength="21" required autocomplete="off" spellcheck="false" aria-describedby="numSecuHelp" placeholder="1 08 01 75 123 456 78"><span id="numSecuHelp" class="nir-feedback" aria-live="polite">15 caractères, avec la clé de contrôle. Vérification automatique pendant la saisie.</span><small>Lettres A et B acceptées pour la Corse.</small></label>{% endcall %}
+      {% if not is_bachelor %}
       {% call screen('bac','Ton baccalauréat',3,'Parlons de <em>ton parcours.</em>') %}<div class="fields-grid"><label class="field"><span>As-tu le baccalauréat ? *</span><select name="baccalaureat" required><option value="">Sélectionner</option><option value="Oui">Oui, je l’ai obtenu</option><option value="Prévu en {{ promotion.rentree_annee if promotion else admission_year }}">Je le prépare en {{ promotion.rentree_annee if promotion else admission_year }}</option><option value="Non">Non</option></select></label><label class="field"><span>Type de baccalauréat *</span><select name="bac_type" required><option value="">Sélectionner</option><option>Général</option><option>Technologique</option><option>Professionnel</option><option>Autre</option></select></label></div><div data-condition="bac-other" hidden>{{ field('Précise ton diplôme ou ta situation','bac_autre') }}</div>{% endcall %}
+      {% endif %}
       {% call screen('permis','Ton permis B',3,'As-tu <em>le permis B ?</em>') %}{{ choices('permis_b',[('Oui','Oui, j’ai le permis B'),('Non','Non, pas encore')]) }}{% endcall %}
       {% call screen('entreprise','Ton entreprise',3,'Une entreprise <em>t’attend déjà ?</em>','Tu peux candidater même si tu n’as pas encore signé de contrat d’apprentissage.') %}{{ choices('entreprise_trouvee',[('oui','Oui, j’ai trouvé mon entreprise'),('non','Pas encore')]) }}<details class="application-information-details"><summary>Et si je n’ai pas encore d’entreprise à la rentrée ?</summary><div><p>{% if not is_bts %}Tu peux déposer ta candidature pendant ta recherche d’entreprise. Notre équipe fera le point avec toi sur les démarches et les dates de la session choisie.{% else %}Tu peux candidater et commencer les cours en septembre même si tu n’as pas encore signé de contrat d’apprentissage. La recherche d’entreprise peut se poursuivre après la rentrée ; les étudiants trouvent généralement leur entreprise dans les semaines qui suivent, entre octobre et novembre. Notre équipe te précisera le délai applicable à la rentrée 2027 et les prochaines étapes.{% endif %}</p></div></details>{% endcall %}
       {% call screen('recherches','Ta recherche d’alternance',3,'As-tu commencé <em>tes recherches ?</em>') %}{{ choices('recherches_commencees',[('oui','Oui, mes recherches sont en cours'),('non','Pas encore, je démarre')]) }}{% endcall %}
@@ -93,6 +113,16 @@
       {% call screen('piece-identite','Ta pièce d’identité',5,'Commençons par <em>ta pièce d’identité.</em>','Carte d’identité ou passeport : le document entier doit être net et lisible.') %}<div class="upload-grid">{{ upload('ci','Pièce d’identité · recto','.pdf,.jpg,.jpeg,.png','Carte d’identité ou passeport · PDF, JPG, PNG') }}{{ upload('ci2','Pièce d’identité · verso','.pdf,.jpg,.jpeg,.png','Si nécessaire · PDF, JPG, PNG',false) }}</div><p class="field-hint">Pour une carte d’identité, ajoute les deux faces dans un seul fichier ou utilise le second emplacement pour le verso. Pour un passeport, la page d’identité suffit.</p>{% endcall %}
       {% call screen('photo','Ta photo d’identité',5,'Une photo <em>pour ton dossier.</em>','Le fichier doit être une image JPG ou PNG.') %}{{ upload('photo','Photo d’identité','.jpg,.jpeg,.png','Photo nette sur fond neutre · JPG, PNG') }}{% endcall %}
       {% call screen('carte-vitale','Ta carte Vitale',5,'Ta carte <em>Vitale.</em>','Ajoute une copie lisible au format PDF.') %}{{ upload('carte_vitale','Carte Vitale','.pdf','Document au format PDF') }}<details class="application-information-details"><summary>Comment créer un PDF ?</summary><div><p>Utilise un scanner ou la fonction de numérisation de ton téléphone. Renommer un fichier « .pdf » ne le convertit pas.</p></div></details>{% endcall %}
+      {% if is_bachelor %}
+      {% call screen('dms-diplome','Ton diplôme ou ta certification',5,'Ton diplôme ou <em>ta certification.</em>','Ajoute une copie lisible du document correspondant au niveau déclaré.') %}
+        <p class="information-note" data-dms-qualification></p>
+        {{ upload('dms_diplome','Diplôme ou certification','.pdf,.jpg,.jpeg,.png','PDF, JPG ou PNG') }}
+      {% endcall %}
+      {% call screen('dms-experience','Tes justificatifs d’expérience',5,'Ton expérience en <em>sécurité privée.</em>','Joins les certificats de travail ou les attestations d’employeur qui justifient au moins 3 ans d’expérience dans le secteur de la sécurité privée.','dms-level4') %}
+        {{ upload('dms_experience','Justificatifs d’expérience en sécurité privée','.pdf,.jpg,.jpeg,.png','PDF, JPG ou PNG',multiple=true) }}
+        <p class="field-hint">Tu peux sélectionner plusieurs fichiers en une seule fois. Les postes et les dates de chaque période de travail doivent être lisibles.</p>
+      {% endcall %}
+      {% endif %}
       {% call screen('cv','Ton CV',5,'Place à <em>ton CV.</em>','Le document qui présente ton parcours.') %}{{ upload('cv','Ton CV','.pdf','Document au format PDF') }}{% endcall %}
       {% call screen('lettre','Ta lettre de motivation',5,'La dernière <em>pièce.</em>','Ajoute ta lettre de motivation au format PDF.') %}{{ upload('lm','Ta lettre de motivation','.pdf','Document au format PDF') }}<p class="field-hint">Une pièce te manque ? Enregistre tes réponses pour reprendre plus tard. Les fichiers devront être sélectionnés à nouveau si tu reprends ton brouillon sur une autre page ou un autre appareil.</p>{% endcall %}
       {% call screen('recap','Le récapitulatif',6,'Ta candidature <em>en résumé.</em>','Relis tes réponses et tes pièces jointes. Tu peux modifier chaque rubrique avant l’envoi.') %}<div id="application-recap"></div>{% if is_bts %}{{ information.aps_guidance() }}{{ information.funding_information() }}{% endif %}{{ information.next_steps(commission=not is_bachelor) }}<label class="consent-choice"><input type="checkbox" name="consent" value="1" required><span>Je confirme l’exactitude de mes informations et souhaite candidater {% if is_bachelor %}au <strong>Bachelor DMS</strong> pour la session {{ bachelor_period|lower }}{% elif is_title %}pour le titre professionnel <strong><span id="recap-title-name">{{ title_label or 'choisi' }}</span></strong>{% else %}pour la rentrée de <strong>septembre {{ admission_year }}</strong>{% endif %}.</span></label><p class="field-hint">Ces informations et documents sont utilisés par Intégrale Academy pour étudier ta candidature et, si elle est acceptée, préparer ton entrée en formation. <a href="https://www.integraleconnect.com/confidentialite" target="_blank" rel="noopener">Politique de confidentialité</a></p>{% endcall %}
@@ -121,5 +151,5 @@
 <script id="saved-application" type="application/json">{{ saved_data | default(None) | tojson }}</script>
 <script src="{{ url_for('static', filename='js/admission-validation.js') }}?v=3" defer></script>
 <script src="{{ url_for('static', filename='js/place-autocomplete.js') }}" defer></script>
-<script src="{{ url_for('static', filename='js/application-2027.js') }}?v=16" defer></script>
+<script src="{{ url_for('static', filename='js/application-2027.js') }}?v=17" defer></script>
 {% endblock %}

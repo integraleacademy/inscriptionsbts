@@ -119,7 +119,14 @@
 {{ section('Parcours et alternance') }}
 <table class="facts">
   {% if row.bts == 'PARCOURS-SECURITE' %}<tr><td colspan="3">{{ fact('Diplôme le plus élevé obtenu', row.diplome_obtenu) }}</td></tr>{% endif %}
+  {% if row.bts == bachelor_code and row.dms_niveau %}
+  <tr><td>{{ fact('Diplôme ou certification', row.diplome_obtenu) }}</td>
+      <td>{{ fact('Niveau déclaré', 'Niveau ' ~ row.dms_niveau ~ (' (bac +2)' if row.dms_niveau == '5' else ' (bac)')) }}</td>
+      <td>{{ fact('Promotion', promotion.nom if promotion else 'Non affectée') }}</td></tr>
+  {% if row.dms_niveau == '4' %}<tr><td colspan="3">{{ fact('Expérience en sécurité privée', row.dms_experience_mois ~ ' mois') }}</td></tr>{% endif %}
+  {% else %}
   <tr><td>{{ fact('Baccalauréat', bac) }}</td><td>{{ fact('Type de bac', row.bac_type) }}</td><td>{{ fact('Promotion', promotion.nom if promotion else 'Non affectée') }}</td></tr>
+  {% endif %}
   <tr><td>{{ fact('Entreprise trouvée au dépôt', answer(row.entreprise_trouvee)) }}</td><td>{{ fact('Recherches commencées', answer(row.recherches_commencees)) }}</td><td>{{ fact('Recherche en Île-de-France', answer(row.get('cherche_idf'))) }}</td></tr>
 </table>
 {% if bac_detail %}{{ response('Précision sur le baccalauréat', bac_detail) }}{% endif %}

@@ -68,7 +68,14 @@
     if (formationInfo) formationInfo.hidden = !trainingPanels.some(panel => !panel.hidden);
     const mos = selectedBts === 'MOS';
     const aps = mos && value('mos_parcours') === 'autre';
-    const conditions = {mos, aps, 'aps-yes': aps && value('aps_souhaitee') === 'oui', 'aps-no': aps && value('aps_souhaitee') === 'non', minor: !!birth && age < 18, 'bac-other': value('bac_type') === 'Autre', idf: value('cherche_idf') === 'oui'};
+    const level = value('dms_niveau');
+    const conditions = {
+      'dms-qualified': level === '5' || level === '4',
+      'dms-level4': level === '4',
+      'dms-none': level === 'aucun',
+      mos, aps, 'aps-yes': aps && value('aps_souhaitee') === 'oui', 'aps-no': aps && value('aps_souhaitee') === 'non',
+      minor: !!birth && age < 18, 'bac-other': value('bac_type') === 'Autre', idf: value('cherche_idf') === 'oui',
+    };
     form.querySelectorAll('[data-condition]').forEach(block => { block.hidden = !conditions[block.dataset.condition]; });
     steps.forEach(step => { step.dataset.available = String(!step.dataset.stepCondition || !!conditions[step.dataset.stepCondition]); });
     // Hide irrelevant questions from validation and payload, keeping their answers
@@ -91,6 +98,10 @@
       showMessage(document.getElementById('title-intake-notice')?.textContent || 'Choisis un titre et une session ouverte pour continuer.'); return false;
     }
     if (!enforce() || steps[step].dataset.available === 'false') return true;
+    if (steps[step].dataset.stepId === 'dms-prerequis' && !['5','4'].includes(value('dms_niveau'))) {
+      showMessage(value('dms_niveau') ? 'Tu dois remplir l’une des deux conditions pour candidater au Bachelor DMS.' : 'Sélectionne ta situation avant de continuer.');
+      return false;
+    }
     const fields = [...steps[step].querySelectorAll('input,select,textarea')].filter(x => !x.disabled);
     for (const field of fields) {
       field.setCustomValidity('');
@@ -98,8 +109,13 @@
       if (field.name === 'email_confirm' && field.value.toLowerCase() !== value('email').toLowerCase()) field.setCustomValidity('Les deux adresses e-mail doivent être identiques.');
       if (field.name === 'num_secu') {const result=AdmissionValidation.nir(field.value,value('date_naissance'),value('sexe'));field.setCustomValidity(result.ok?'':result.message);}
       if (field.name === 'date_naissance' && field.value >= new Date().toLocaleDateString('en-CA')) field.setCustomValidity('Vérifie ta date de naissance.');
-      if (field.type === 'file' && field.files[0]) {
-        const file = field.files[0];
+      if (field.name === 'diplome_obtenu' && !field.value.trim()) field.setCustomValidity('Précise l’intitulé de ton diplôme ou de ta certification.');
+      if (field.name === 'dms_experience_mois' && (!/^[0-9]{1,4}$/.test(field.value) || Number(field.value) < 36)) {
+        field.setCustomValidity('Avec un niveau 4, il faut au moins 3 ans (36 mois) d’expérience dans le secteur de la sécurité privée.');
+      }
+      if (field.name === 'dms_diplome' && !field.files.length) field.setCustomValidity('Ajoute une copie de ton diplôme ou de ta certification.');
+      if (field.name === 'dms_experience' && !field.files.length) field.setCustomValidity('Ajoute tes justificatifs d’expérience en sécurité privée.');
+      for (const file of field.files || []) {
         const ext = '.' + file.name.split('.').pop().toLowerCase();
         if (['carte_vitale','cv','lm'].includes(field.name) && file.size < 10*1024) field.setCustomValidity('Ce PDF semble vide ou incomplet (moins de 10 Ko). Ajoute un document lisible.');
         if (!field.accept.split(',').includes(ext) || file.size > 8 * 1024 * 1024 || file.size === 0) field.setCustomValidity('Vérifie le format et la taille du fichier (8 Mo maximum).');
@@ -129,7 +145,7 @@
   function recap() {
     const container = document.getElementById('application-recap'); container.replaceChildren();
     const chapters = new Map();
-    const radioLabels = {bts:'Formation', mode:'Format des cours', mos_parcours:'Situation', aps_souhaitee:'Formation APS', permis_b:'Permis B', entreprise_trouvee:'Entreprise', recherches_commencees:'Recherche', cherche_idf:'Zone de recherche'};
+    const radioLabels = {bts:'Formation', dms_niveau:'Prérequis du Bachelor DMS', mode:'Format des cours', mos_parcours:'Situation', aps_souhaitee:'Formation APS', permis_b:'Permis B', entreprise_trouvee:'Entreprise', recherches_commencees:'Recherche', cherche_idf:'Zone de recherche'};
     function addAnswer(list, label, answer, missing = 'À compléter') {
       const dt = document.createElement('dt'), dd = document.createElement('dd');
       dt.textContent = label.replace(/\s*\*$/, ''); dd.textContent = answer || missing;
@@ -159,7 +175,7 @@
           name = radioLabels[field.name] || step.dataset.title;
           answer = [...step.querySelectorAll('input:checked')].filter(item => item.name === field.name)
             .map(item => { const option = item.closest('label'); return (option.querySelector('b') || option).textContent.trim(); }).join(', ');
-        } else if (field.type === 'file') { answer = field.files[0]?.name; }
+        } else if (field.type === 'file') { answer = [...field.files].map(file => file.name).join(', '); }
         else if (field.name === 'num_secu' && answer) { answer = '•••••••••••' + answer.slice(-4); }
         else if (field.type === 'date' && answer) { answer = answer.split('-').reverse().join('/'); }
         else if (field.tagName === 'SELECT' && answer) { answer = field.selectedOptions[0].textContent; }
@@ -215,6 +231,11 @@
     furthest = Math.max(furthest,index); error.hidden = true; notice.hidden = true;
     steps.forEach((section,i) => { section.hidden = i !== index; });
     updateProgress();
+    if (current.dataset.stepId === 'dms-diplome') {
+      const level = value('dms_niveau');
+      current.querySelector('[data-dms-qualification]').textContent = ['4', '5'].includes(level)
+        ? `Niveau ${level} · ${value('diplome_obtenu').trim()}` : 'Niveau à préciser';
+    }
     if (current.dataset.stepId === 'recap') recap();
     if (focus) focusHeading(current.querySelector('h2'),document.querySelector('.application-main'));
   }
@@ -264,7 +285,7 @@
   if (catalog) window.addEventListener('hashchange', openLinkedSection);
   document.querySelectorAll('[data-prepared]').forEach(input => input.addEventListener('change', () => {
     const count = document.querySelectorAll('[data-prepared]:checked').length;
-    document.getElementById('preparation-count').textContent = `${count} / 5 pièces préparées`;
+    document.getElementById('preparation-count').textContent = `${count} / 5 pièces${form.elements.dms_niveau ? ' communes' : ''} préparées`;
   }));
   if (previewSelect) {
     steps.forEach((step,i) => {
@@ -277,12 +298,32 @@
   form.addEventListener('change', event=>{if (sessionChoice && (event.target.name === 'bts' || event.target === sessionChoice)) syncTitleSession(); conditional();if(event.target.name==='mode' && distanceInfo)distanceInfo.open=value('mode')==='distanciel';if(['num_secu','date_naissance','sexe'].includes(event.target.name))nirFeedback();});
   form.addEventListener('input', event => {
     const input = event.target; input.setCustomValidity?.(''); input.classList.remove('invalid'); input.removeAttribute('aria-invalid');
+    if (input.closest('[data-step-id^="dms-"]')) error.hidden = true;
     if (input.type === 'tel') input.value = input.value.replace(/\D/g,'');
     if (input.name === 'num_secu') input.value = input.value.toUpperCase().replace(/[^0-9AB]/g,'').slice(0,15);
     if(['num_secu','date_naissance','sexe'].includes(input.name))nirFeedback();
   });
-  form.querySelectorAll('input[type="file"]').forEach(input => input.addEventListener('change', () => {
-    const state = input.closest('label').querySelector('.file-state'); const file = input.files[0]; state.textContent = file ? `${file.name} · ${(file.size/1024/1024).toFixed(1)} Mo` : 'Choisir un fichier'; input.closest('label').classList.toggle('has-file',!!file);
+  function updateFileState(input) {
+    const label = input.closest('label');
+    const files = [...input.files];
+    const size = file => file.size < 1024 * 1024
+      ? Math.ceil(file.size / 1024) + ' Ko'
+      : (file.size / 1024 / 1024).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + ' Mo';
+    label.querySelector('.file-state').textContent = files.length
+      ? files.map(file => `${file.name} · ${size(file)}`).join(' / ')
+      : input.multiple ? 'Choisir un ou plusieurs fichiers' : 'Choisir un fichier';
+    label.classList.toggle('has-file', !!files.length);
+  }
+  form.querySelectorAll('input[type="file"]').forEach(input => input.addEventListener('change', () => updateFileState(input)));
+  form.querySelectorAll('[name="dms_niveau"]').forEach(choice => choice.addEventListener('change', () => {
+    // Une pièce jointe pour une autre voie ne doit pas être transmise par erreur.
+    for (const key of ['dms_diplome', 'dms_experience']) {
+      const input = form.elements.namedItem(key);
+      input.value = '';
+      updateFileState(input);
+    }
+    form.elements.diplome_obtenu.value = '';
+    form.elements.dms_experience_mois.value = '';
   }));
   form.addEventListener('keydown', event => { if(!event.defaultPrevented && event.key==='Enter' && event.target.tagName==='INPUT' && !['file','checkbox','radio','submit'].includes(event.target.type)) { event.preventDefault(); if(index<steps.length-1) advance(); } });
   save.addEventListener('click', async () => {
@@ -299,6 +340,13 @@
     event.preventDefault(); if(submitting || form.dataset.preview==='true') return;
     if(steps[index].dataset.stepId!=='recap') { advance(); return; }
     for(let i=0;i<steps.length;i++){if(!validate(i)){show(i);validate(i);return;}}
+    if (form.elements.dms_niveau) {
+      const files = [...form.querySelectorAll('input[type="file"]:enabled')].flatMap(input => [...input.files]);
+      if (files.reduce((size, file) => size + file.size, 0) >= 50 * 1024 * 1024) {
+        showMessage('Le dossier dépasse 50 Mo. Dans « Tes documents », ajoute des fichiers plus légers.');
+        return;
+      }
+    }
     submitting=true;document.body.classList.add('application-sending');send.disabled=true;save.disabled=true;previous.disabled=true;send.textContent='Envoi de ta candidature…';form.setAttribute('aria-busy','true');
     try{const res=await fetch(form.action,{method:'POST',headers:{Accept:'application/json'},body:new FormData(form)}); const type=res.headers.get('content-type') || ''; if(!type.includes('application/json')) throw new Error('L’envoi n’a pas pu être confirmé. Réessaie ou contacte notre équipe.'); const data=await res.json();if(!res.ok || !data.ok)throw new Error(data.error || 'Impossible de transmettre ta candidature.');document.body.classList.remove('application-sending'); if(window.BTSAdmissionCelebration) await window.BTSAdmissionCelebration.show(data.redirect); else window.location.assign(data.redirect);}
     catch(err){showMessage(err.message);document.body.classList.remove('application-sending');submitting=false;send.disabled=false;save.disabled=false;previous.disabled=false;send.textContent='Envoyer ma candidature';form.removeAttribute('aria-busy');}

@@ -59,7 +59,7 @@ def _documents(row, upload_dir, inventory):
 
     result = []
     for kind, states in groups.items():
-        if kind == 'autre' and not states:
+        if kind in ('autre', 'dms_diplome', 'dms_experience') and not states:
             continue
         count = sum(states.values()) - states['Refus antérieur'] - states['Indisponible']
         result.append(dict(label=labels[kind], count=count, checks=states))

@@ -84,7 +84,12 @@
           <label class="sheet-field"><span>Type de pièce</span><select name="category" required>
             <option value="">Choisir le type de pièce</option>
             <option value="ci">Pièce d’identité ou passeport</option><option value="carte_vitale">Carte Vitale</option>
-            <option value="photo">Photo d’identité</option><option value="cv">CV</option><option value="lm">Lettre de motivation</option><option value="autre">Autre document</option>
+            <option value="photo">Photo d’identité</option><option value="cv">CV</option><option value="lm">Lettre de motivation</option>
+            {% if row.bts == bachelor_code %}
+              <option value="dms_diplome">Diplôme ou certification</option>
+              {% if row.dms_niveau != '5' %}<option value="dms_experience">Expérience en sécurité privée</option>{% endif %}
+            {% endif %}
+            <option value="autre">Autre document</option>
           </select></label>
           <label class="sheet-field"><span>Fichier(s) à déposer</span><input type="file" name="documents" multiple required aria-describedby="document-upload-help" accept=".pdf,.jpg,.jpeg,.png,.docx"></label>
           <small id="document-upload-help">PDF, JPG ou PNG. Word (.docx) pour le CV, la lettre et les autres documents. 8 Mo par fichier.</small>

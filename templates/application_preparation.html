@@ -1,8 +1,25 @@
 <section id="application-guide" class="preparation-page" aria-labelledby="preparation-title">
   <header class="preparation-intro">
-    <div><p class="eyebrow">{{ "PARCOURS SÉCURITÉ EN ALTERNANCE" if security_guide else "TA CANDIDATURE · INTÉGRALE ACADEMY" }}</p><h1 id="preparation-title" tabindex="-1">Quelques pièces,<br><em>et c’est parti.</em></h1>{% if security_guide %}<p>Prépare ta pièce d’identité, ta photo et ta carte Vitale. Tu peux aussi joindre un CV et une lettre de motivation.</p>{% elif is_bachelor %}<p>Prépare ces cinq pièces pour ta candidature au Bachelor DMS à Puget-sur-Argens. {{ bachelor_period }}.</p>{% else %}<p>Tu souhaites rejoindre un BTS, préparer un titre professionnel, intégrer le parcours sécurité ou suivre le Bachelor DMS en alternance ? Voici les pièces à avoir sous la main selon la formation choisie.</p>{% endif %}</div>
-    <div class="preparation-limits"><b>8 Mo maximum par fichier</b><span>Des documents entiers, nets et lisibles.</span><span id="preparation-count" role="status">0 / {{ "3 pièces obligatoires préparées" if security_guide else "5 pièces préparées" }}</span></div>
+    <div><p class="eyebrow">{{ "PARCOURS SÉCURITÉ EN ALTERNANCE" if security_guide else "TA CANDIDATURE · INTÉGRALE ACADEMY" }}</p><h1 id="preparation-title" tabindex="-1">Quelques pièces,<br><em>et c’est parti.</em></h1>{% if security_guide %}<p>Prépare ta pièce d’identité, ta photo et ta carte Vitale. Tu peux aussi joindre un CV et une lettre de motivation.</p>{% elif is_bachelor %}<p>Bachelor DMS en alternance à Puget-sur-Argens. {{ bachelor_period }}.</p>{% else %}<p>Tu souhaites rejoindre un BTS, préparer un titre professionnel, intégrer le parcours sécurité ou suivre le Bachelor DMS en alternance ? Voici les pièces à avoir sous la main selon la formation choisie.</p>{% endif %}</div>
+    <div class="preparation-limits"><b>8 Mo maximum par fichier</b>{% if is_bachelor %}<span>Moins de 50 Mo pour l’ensemble du dossier.</span>{% endif %}<span>Des documents entiers, nets et lisibles.</span><span id="preparation-count" role="status">0 / {{ "3 pièces obligatoires préparées" if security_guide else "5 pièces communes préparées" if is_bachelor else "5 pièces préparées" }}</span></div>
   </header>
+  {% if is_bachelor %}
+  <section class="dms-preparation" aria-labelledby="dms-preparation-title">
+    <h2 id="dms-preparation-title">Prérequis et justificatifs du Bachelor DMS</h2>
+    <div class="dms-paths">
+      <div>
+        <h3>Diplôme ou certification de niveau 5 (bac +2)</h3>
+        <p>Prépare une copie de ton diplôme ou de ta certification.</p>
+      </div>
+      <strong>ou</strong>
+      <div>
+        <h3>Diplôme ou certification de niveau 4 (bac) et au moins 3 ans d’expérience dans le secteur de la sécurité privée</h3>
+        <p>Prépare une copie de ton diplôme ou de ta certification et tes justificatifs d’expérience (certificats de travail ou attestations d’employeur).</p>
+      </div>
+    </div>
+    <p>Ajoute ces justificatifs au format PDF, JPG ou PNG dans « Tes documents » avec les cinq pièces ci-dessous.</p>
+  </section>
+  {% endif %}
   <div class="preparation-document-list" aria-label="Les documents à préparer">
     {% for code,number,title,format,description,alt in [
       ('identity','01','Ta pièce d’identité','PDF, JPG ou PNG','Carte d’identité recto-verso, ou page d’identité du passeport.','Un candidat prépare sa carte d’identité et son passeport.'),

@@ -13,9 +13,17 @@
   <section class="sheet-card">
     <div class="sheet-section-heading"><h2>Parcours & alternance</h2><button class="btn primary" type="submit">Enregistrer le projet</button></div>
     <div class="sheet-fields">
-      {{ project_choice('baccalaureat', 'Baccalauréat') }}
-      {{ project_choice('bac_type', 'Type de bac') }}
-      {{ field('Précisions sur le bac', 'bac_autre') }}
+      {% if row.bts == bachelor_code and row.dms_niveau %}
+        <div class="sheet-field"><span>Niveau déclaré</span><strong>Niveau {{ row.dms_niveau }} ({{ 'bac +2' if row.dms_niveau == '5' else 'bac' }})</strong></div>
+        <div class="sheet-field"><span>Diplôme ou certification</span><strong>{{ row.diplome_obtenu }}</strong></div>
+        {% if row.dms_niveau == '4' %}
+          <div class="sheet-field"><span>Expérience en sécurité privée</span><strong>{{ row.dms_experience_mois }} mois</strong></div>
+        {% endif %}
+      {% else %}
+        {{ project_choice('baccalaureat', 'Baccalauréat') }}
+        {{ project_choice('bac_type', 'Type de bac') }}
+        {{ field('Précisions sur le bac', 'bac_autre') }}
+      {% endif %}
       {{ project_choice('permis_b', 'Permis B') }}
       {{ project_choice('entreprise_trouvee', 'Entreprise trouvée') }}
       {{ project_choice('recherches_commencees', 'Recherches commencées') }}
