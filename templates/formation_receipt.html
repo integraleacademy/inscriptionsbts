@@ -8,6 +8,10 @@
     <p style="margin:0 0 12px">Nous avons reçu votre candidature pour la formation <strong>{{ program }}</strong>. Votre numéro de dossier est <strong>{{ row.numero_dossier }}</strong>.</p>
     <p style="margin:0">Notre équipe va étudier votre dossier et vous recontacter pour la suite de l’admission.</p>
   {% endif %}
+  {% if row.dms_diplome_prepare %}
+    <p style="margin:12px 0 0"><strong>Diplôme prévu en {{ row.rentree_annee }}</strong> · {{ row.dms_diplome_prepare }}.</p>
+    <p style="margin:6px 0 0">{% if staff %}Certificat de scolarité joint. Diplôme ou attestation de réussite à vérifier avant la rentrée.{% else %}Votre admission reste sous réserve de l’obtention du diplôme ou de la certification. Merci de nous transmettre votre diplôme ou votre attestation de réussite avant la rentrée.{% endif %}</p>
+  {% endif %}
 {% endblock %}
 {% block sections %}
   {% if security and not staff %}{{ dossier('Pour préparer votre échange avec Aurélie, vous pouvez consulter la brochure du parcours sécurité en alternance.', brochure_url) }}{% endif %}

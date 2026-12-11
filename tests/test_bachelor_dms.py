@@ -189,3 +189,91 @@ def test_bachelor_checks_each_attachment_and_ignores_irrelevant_experience(clien
         row, = conn.execute('SELECT * FROM candidats')
         assert not row['dms_experience_mois'] and not row['fichiers_dms_experience']
     assert not list(Path(application.UPLOAD_DIR).glob('*/ExperienceSecuritePrivee*'))
+
+
+def small_pdf():
+    from reportlab.pdfgen.canvas import Canvas
+    content = BytesIO()
+    pdf = Canvas(content)
+    pdf.drawString(55, 700, 'Document de test')
+    pdf.save()
+    assert 0 < content.tell() < 10 * 1024
+    return content.getvalue()
+
+
+@pytest.mark.parametrize('level', ['5', '4'])
+def test_diploma_in_progress_uses_school_certificate_and_preserves_level_rules(client, monkeypatch, level):
+    from pypdf import PdfReader
+    monkeypatch.setattr('formation_intake.bachelor_is_open', lambda: True)
+    messages = []
+    monkeypatch.setattr(application, 'send_mail', lambda *args, **kwargs: messages.append(args[2]) or True)
+    page = BeautifulSoup(client.get(FORM).data, 'html.parser')
+    guide = page.select_one('#application-guide')
+    assert guide.select_one('.dms-start [data-start-application]')
+    assert {node['data-picker'] for node in guide.select('[data-picker]')} == {'ci', 'ci2', 'photo', 'cv', 'lm', 'carte_vitale'}
+    form = page.select_one('#application-form')
+    assert [option.parent.text for option in form.select('[name=dms_statut][required]')] == ['Déjà obtenu', 'Prévu en 2027']
+    assert form.select_one('[data-step-condition=dms-pending] [name=dms_scolarite][required]')
+    assert form.select_one('[data-step-condition=dms-obtained] [name=dms_diplome][required]')
+    fields = {key: form.select_one(f'[name={key}]')['value'] for key in ('csrf', 'submission_token')}
+    fields['dms_statut'] = 'prevu'
+    draft = dict(fields, bts=BACHELOR_DMS, email='camille@example.test', dms_niveau=level, diplome_obtenu='Titre professionnel')
+    link = client.post(FORM + '/brouillon', json={'full_form': draft}).json['link']
+    resumed = BeautifulSoup(client.get(link).data, 'html.parser')
+    assert json.loads(resumed.select_one('#saved-application').text)['dms_statut'] == 'prevu'
+    assert client.post(FORM, data=bachelor_payload(fields, level)).status_code == 400  # Missing certificate.
+    if level == '4':
+        incomplete = bachelor_payload(fields, level)
+        incomplete.update(dms_scolarite=proof('scolarite.pdf'), dms_experience_mois='35')
+        assert client.post(FORM, data=incomplete).status_code == 400
+        incomplete = bachelor_payload(fields, level)
+        incomplete.update(dms_scolarite=proof('scolarite.pdf'))
+        del incomplete['dms_experience']
+        assert client.post(FORM, data=incomplete).status_code == 400
+
+    data = bachelor_payload(fields, level)
+    del data['dms_diplome']
+    content = small_pdf()
+    for key in ('dms_scolarite', 'cv', 'carte_vitale', 'lm'):
+        data[key] = (BytesIO(content), key + '.pdf')
+    assert client.post(FORM, data=data, headers={'Accept': 'application/json'}).json['ok']
+    with application.db() as conn:
+        row, = conn.execute('SELECT * FROM candidats')
+        assert row['statut'] == 'preinscription' and row['dms_niveau'] == level
+        assert row['dms_diplome_prepare'] == data['diplome_obtenu'] and not row['diplome_obtenu']
+        assert not row['fichiers_dms_diplome']
+        for key in ('dms_scolarite', 'cv', 'carte_vitale', 'lm'):
+            path, = json.loads(row['fichiers_' + key])
+            assert Path(path).read_bytes() == content
+    assert len(messages) == 3 and all('Diplôme prévu en 2027' in message for message in messages[-2:])
+    auth(client)
+    sheet = BeautifulSoup(client.get('/admin/candidat/' + row['id']).data, 'html.parser')
+    assert 'Prévu en 2027' in sheet.select_one('#candidate-project-form').text
+    assert sheet.select_one('option[value=dms_scolarite]')
+    categories = [item['category'] for item in client.get('/admin/files/' + row['id']).json]
+    assert categories.count('dms_scolarite') == 1 and 'dms_diplome' not in categories
+    assert categories.count('dms_experience') == (2 if level == '4' else 0)
+    pdf = PdfReader(BytesIO(client.get('/admin/print/' + row['id']).data))
+    text = ' '.join(' '.join(page.extract_text() for page in pdf.pages).split())
+    assert 'Prévu en 2027' in text and 'Certificat de scolarité' in text
+
+
+def test_bachelor_rejects_bad_status_wrong_evidence_and_unreadable_pdf(client, monkeypatch):
+    monkeypatch.setattr('formation_intake.bachelor_is_open', lambda: True)
+    form = BeautifulSoup(client.get(FORM).data, 'html.parser')
+    fields = {key: form.select_one(f'[name={key}]')['value'] for key in ('csrf', 'submission_token')}
+    for status in ('', 'inconnu'):
+        assert client.post(FORM, data=bachelor_payload(dict(fields, dms_statut=status))).status_code == 400
+    data = bachelor_payload(dict(fields, dms_statut='obtenu'))
+    data['dms_scolarite'] = data.pop('dms_diplome')
+    assert client.post(FORM, data=data).status_code == 400
+    for attachment in [(BytesIO(b'invalide'), 'faux.pdf'), [proof('a.pdf'), proof('b.pdf')]]:
+        data = bachelor_payload(dict(fields, dms_statut='prevu'))
+        data['dms_scolarite'] = attachment
+        assert client.post(FORM, data=data).status_code == 400
+    data = bachelor_payload(dict(fields, dms_statut='obtenu'))
+    data['cv'] = BytesIO(b'%PDF-1.4\n'), 'fichier.pdf'
+    response = client.post(FORM, data=data)
+    assert response.status_code == 400 and 'CV' in response.json['error']
+    with application.db() as conn:
+        assert not conn.execute('SELECT 1 FROM candidats').fetchone()

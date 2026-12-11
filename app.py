@@ -415,6 +415,7 @@ FILE_PREFIX = {
     "cv": "CV",
     "lm": "LettreMotivation",
     "dms_diplome": "DiplomeCertification",
+    "dms_scolarite": "CertificatScolarite",
     "dms_experience": "ExperienceSecuritePrivee",
     "autre": "Complement",
 }
@@ -779,6 +780,7 @@ def ensure_schema():
     expected_cols = [
         "nationalite", "raison_aps", "diplome_obtenu", "fichiers_autres", "infos_parcours_securite", "discovery_source",
         "dms_niveau", "dms_experience_mois", "fichiers_dms_diplome", "fichiers_dms_experience",
+        "dms_diplome_prepare", "fichiers_dms_scolarite",
         "projet_qualites", "projet_motivation", "projet_recherche", "projet_travail",
         "verif_docs", "nouveau_doc", "replace_token", "replace_token_exp", "replace_meta",
         "label_ypareo", "label_carte_etudiante",
@@ -1336,10 +1338,15 @@ def reprendre_formulaire(token):
 def validate_application(form, files, *, program_code=None):
     required = ("nom", "prenom", "sexe", "date_naissance", "ville_naissance", "cp_naissance", "pays_naissance", "nationalite", "email", "email_confirm", "tel", "adresse", "cp", "ville", "num_secu", "permis_b", "projet_pourquoi", "projet_objectif", "projet_passions")
     dms_level = None
+    pending = False
     if program_code == BACHELOR_DMS:
         dms_level = form.get("dms_niveau")
         if dms_level not in ("5", "4"):
             return "Pour candidater au Bachelor DMS, indique ton diplôme ou ta certification de niveau 5 ou 4."
+        # A form opened before the new choice was released still requires the diploma.
+        if form.get("dms_statut", "obtenu") not in ("obtenu", "prevu"):
+            return f"Précise si ton diplôme est déjà obtenu ou prévu en {BACHELOR_YEAR}."
+        pending = form.get("dms_statut") == "prevu"
         if not 1 <= len(form.get("diplome_obtenu", "").strip()) <= 160:
             return "Indique l’intitulé de ton diplôme ou de ta certification (160 caractères maximum)."
         if dms_level == "4":
@@ -1398,35 +1405,52 @@ def validate_application(form, files, *, program_code=None):
         return str(exc)
     if form.get("consent") != "1":
         return "Confirmez l’exactitude de vos informations."
-    return validate_guided_uploads(files, dms_level=dms_level)
+    return validate_guided_uploads(files, dms_level=dms_level, pending=pending)
 
 
-def dms_document_keys(level):
-    if level == "4":
-        return ("dms_diplome", "dms_experience")
-    return ("dms_diplome",) if level == "5" else ()
+def dms_document_keys(level, pending):
+    if level not in ("4", "5"):
+        return ()
+    proof = "dms_scolarite" if pending else "dms_diplome"
+    return (proof, "dms_experience") if level == "4" else (proof,)
 
 
-def validate_guided_uploads(files, *, security=False, dms_level=None):
+def readable_small_pdf(upload):
+    """Un CV d'une page peut peser bien moins de 10 Ko. Vérifier ses pages sans modifier le fichier."""
+    from pypdf import PdfReader
+    try:
+        reader = PdfReader(upload.stream)
+        return any(page.get("/Contents") or page.get("/Annots") for page in reader.pages)
+    except Exception:
+        # Fichier tronqué, illisible ou protégé par un mot de passe.
+        return False
+    finally:
+        upload.seek(0)
+
+
+def validate_guided_uploads(files, *, security=False, dms_level=None, pending=False):
     allowed = {"ci": {"pdf", "jpg", "jpeg", "png"}, "ci2": {"pdf", "jpg", "jpeg", "png"}, "photo": {"jpg", "jpeg", "png"}, "carte_vitale": {"pdf"}, "cv": {"pdf"}, "lm": {"pdf"}}
-    for key in dms_document_keys(dms_level):
+    for key in dms_document_keys(dms_level, pending):
         allowed[key] = {"pdf", "jpg", "jpeg", "png"}
     for key, extensions in allowed.items():
         submitted = [file for file in files.getlist(key) if file and file.filename]
         if not submitted and key != "ci2" and not (security and key in ("cv", "lm")):
             return f"Ajoutez le justificatif obligatoire : {DOC_FIELDS[key][1]}."
-        if (security or key == "dms_diplome") and len(submitted) > 1:
+        if (security or key in ("dms_diplome", "dms_scolarite")) and len(submitted) > 1:
             return "Choisissez un seul fichier par emplacement."
         for file in submitted:
             extension = file.filename.rsplit(".", 1)[-1].lower()
             file.seek(0, 2); size = file.tell(); file.seek(0)
             if extension not in extensions or not 0 < size <= 8 * 1024 * 1024:
                 return "Un justificatif a un format non accepté ou dépasse 8 Mo."
-            if not security and key in ("carte_vitale", "cv", "lm") and size < 10 * 1024:
-                return "Un PDF semble vide ou incomplet (moins de 10 Ko). Transmettez un document lisible."
             header = file.read(8); file.seek(0)
             if (extension == "pdf" and not header.startswith(b"%PDF-")) or (extension in ("jpg", "jpeg") and not header.startswith(b"\xff\xd8")) or (extension == "png" and not header.startswith(b"\x89PNG\r\n\x1a\n")):
                 return "Le contenu d’un justificatif ne correspond pas à son format. Vérifiez le fichier."
+            if not security and key in ("carte_vitale", "cv", "lm") and size < 10 * 1024:
+                if not dms_level:
+                    return "Un PDF semble vide ou incomplet (moins de 10 Ko). Transmettez un document lisible."
+                if not readable_small_pdf(file):
+                    return f"{DOC_FIELDS[key][1]} — Le PDF est vide, illisible ou protégé. Choisis un autre PDF dans « Tes documents »."
             if security and key == "photo":
                 from PIL import Image
                 try:
@@ -1461,7 +1485,9 @@ def guided_application_fields(form):
     fields["discovery_source"] = discovery_source(form)
     if form.get("bts") == BACHELOR_DMS:
         level = form["dms_niveau"]
-        fields.update(dms_niveau=level, diplome_obtenu=form["diplome_obtenu"].strip(),
+        diploma_key = "dms_diplome_prepare" if form.get("dms_statut") == "prevu" else "diplome_obtenu"
+        fields[diploma_key] = form["diplome_obtenu"].strip()
+        fields.update(dms_niveau=level,
                       dms_experience_mois=str(int(form["dms_experience_mois"])) if level == "4" else "")
         for key in ("baccalaureat", "bac_type", "bac_autre", "bac_status"):
             fields.pop(key, None)
@@ -1469,11 +1495,11 @@ def guided_application_fields(form):
     return fields
 
 
-def guided_uploads(candidate_id, existing=None, written=None, *, dms_level=None):
+def guided_uploads(candidate_id, existing=None, written=None, *, dms_level=None, pending=False):
     documents = {}
     groups = [("fichiers_ci", ("ci", "ci2")), ("fichiers_photo", ("photo",)),
               ("fichiers_carte_vitale", ("carte_vitale",)), ("fichiers_cv", ("cv",)), ("fichiers_lm", ("lm",))]
-    groups.extend((DOC_FIELDS[key][0], (key,)) for key in dms_document_keys(dms_level))
+    groups.extend((DOC_FIELDS[key][0], (key,)) for key in dms_document_keys(dms_level, pending))
     for column, names in groups:
         if existing and existing[column] not in (None, "", "[]"):
             continue
@@ -1498,9 +1524,10 @@ def security_dossier_fields(form, files):
 def attach_formation_dossier(conn, candidate_id, answers, written):
     row = conn.execute("SELECT c.*, s.created_dossier FROM candidats c JOIN formation_submissions s ON s.candidate_id=c.id WHERE c.id=?", (candidate_id,)).fetchone()
     level = answers.get("dms_niveau") if row["bts"] == BACHELOR_DMS else None
+    pending = bool(answers.get("dms_diplome_prepare"))
     if not row["created_dossier"]:
         answers = {key: value for key, value in answers.items() if row[key] in (None, "")}
-    answers.update(guided_uploads(candidate_id, existing=row, written=written, dms_level=level))
+    answers.update(guided_uploads(candidate_id, existing=row, written=written, dms_level=level, pending=pending))
     if answers:
         columns = ", ".join(key + "=?" for key in answers)
         conn.execute(f"UPDATE candidats SET {columns} WHERE id=?", [*answers.values(), candidate_id])

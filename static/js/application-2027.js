@@ -17,6 +17,7 @@
   const notice = document.getElementById('application-notice');
   const preview = form.dataset.preview === 'true';
   const titleJourney = form.dataset.titleJourney === 'true';
+  const bachelor = !!form.elements.dms_niveau;
   const distanceInfo = document.getElementById('infosDistanciel');
   const enforce = () => !preview || !!document.getElementById('preview-validation')?.checked;
   let index = 0, furthest = 0, submitting = false, started = false;
@@ -69,8 +70,11 @@
     const mos = selectedBts === 'MOS';
     const aps = mos && value('mos_parcours') === 'autre';
     const level = value('dms_niveau');
+    const pending = value('dms_statut') === 'prevu';
     const conditions = {
       'dms-qualified': level === '5' || level === '4',
+      'dms-pending': pending,
+      'dms-obtained': !pending,
       'dms-level4': level === '4',
       'dms-none': level === 'aucun',
       mos, aps, 'aps-yes': aps && value('aps_souhaitee') === 'oui', 'aps-no': aps && value('aps_souhaitee') === 'non',
@@ -91,6 +95,20 @@
     }
     updateProgress();
   }
+  function fileError(input) {
+    for (const file of input.files) {
+      const ext = '.' + file.name.split('.').pop().toLowerCase();
+      if (!file.size) return 'Ce fichier est vide. Choisis un autre fichier.';
+      if (file.size > 8 * 1024 * 1024) return 'Ce fichier dépasse 8 Mo. Choisis un fichier plus léger.';
+      if (!input.accept.split(',').includes(ext)) {
+        return 'Format non accepté. Choisis un fichier ' + input.accept.replaceAll('.', '').toUpperCase().split(',').join(' ou ') + '.';
+      }
+      if (!bachelor && ['carte_vitale','cv','lm'].includes(input.name) && file.size < 10*1024) {
+        return 'Ce PDF semble vide ou incomplet (moins de 10 Ko). Ajoute un document lisible.';
+      }
+    }
+    return '';
+  }
   function validate(step) {
     normalizeNames();
     conditional();
@@ -100,6 +118,11 @@
     if (!enforce() || steps[step].dataset.available === 'false') return true;
     if (steps[step].dataset.stepId === 'dms-prerequis' && !['5','4'].includes(value('dms_niveau'))) {
       showMessage(value('dms_niveau') ? 'Tu dois remplir l’une des deux conditions pour candidater au Bachelor DMS.' : 'Sélectionne ta situation avant de continuer.');
+      return false;
+    }
+    if (steps[step].dataset.stepId === 'dms-prerequis' && !value('dms_statut')) {
+      showMessage('Indique si tu as déjà obtenu ton diplôme ou si tu le prépares cette année.');
+      steps[step].querySelector('[name="dms_statut"]').focus();
       return false;
     }
     const fields = [...steps[step].querySelectorAll('input,select,textarea')].filter(x => !x.disabled);
@@ -114,12 +137,9 @@
         field.setCustomValidity('Avec un niveau 4, il faut au moins 3 ans (36 mois) d’expérience dans le secteur de la sécurité privée.');
       }
       if (field.name === 'dms_diplome' && !field.files.length) field.setCustomValidity('Ajoute une copie de ton diplôme ou de ta certification.');
+      if (field.name === 'dms_scolarite' && !field.files.length) field.setCustomValidity('Ajoute ton certificat de scolarité pour le diplôme que tu prépares.');
       if (field.name === 'dms_experience' && !field.files.length) field.setCustomValidity('Ajoute tes justificatifs d’expérience en sécurité privée.');
-      for (const file of field.files || []) {
-        const ext = '.' + file.name.split('.').pop().toLowerCase();
-        if (['carte_vitale','cv','lm'].includes(field.name) && file.size < 10*1024) field.setCustomValidity('Ce PDF semble vide ou incomplet (moins de 10 Ko). Ajoute un document lisible.');
-        if (!field.accept.split(',').includes(ext) || file.size > 8 * 1024 * 1024 || file.size === 0) field.setCustomValidity('Vérifie le format et la taille du fichier (8 Mo maximum).');
-      }
+      if (field.files?.length) field.setCustomValidity(fileError(field));
       if (!field.checkValidity()) {
         field.classList.add('invalid'); field.setAttribute('aria-invalid','true');
         if (!steps[step].hidden) field.reportValidity();
@@ -145,7 +165,7 @@
   function recap() {
     const container = document.getElementById('application-recap'); container.replaceChildren();
     const chapters = new Map();
-    const radioLabels = {bts:'Formation', dms_niveau:'Prérequis du Bachelor DMS', mode:'Format des cours', mos_parcours:'Situation', aps_souhaitee:'Formation APS', permis_b:'Permis B', entreprise_trouvee:'Entreprise', recherches_commencees:'Recherche', cherche_idf:'Zone de recherche'};
+    const radioLabels = {bts:'Formation', dms_niveau:'Prérequis du Bachelor DMS', dms_statut:'Situation du diplôme', mode:'Format des cours', mos_parcours:'Situation', aps_souhaitee:'Formation APS', permis_b:'Permis B', entreprise_trouvee:'Entreprise', recherches_commencees:'Recherche', cherche_idf:'Zone de recherche'};
     function addAnswer(list, label, answer, missing = 'À compléter') {
       const dt = document.createElement('dt'), dd = document.createElement('dd');
       dt.textContent = label.replace(/\s*\*$/, ''); dd.textContent = answer || missing;
@@ -202,7 +222,8 @@
     document.getElementById('step-percent').textContent = `${Math.round(position / (active.length - 1) * 100)} %`;
     document.getElementById('application-progress').value = position;
     document.getElementById('application-progress').max = active.length - 1;
-    previous.setAttribute('aria-label', position === 0 ? 'Revenir au choix de formation' : 'Revenir à l’étape précédente');
+    const startLabel = bachelor ? 'Revenir aux pièces à préparer' : 'Revenir au choix de formation';
+    previous.setAttribute('aria-label', position === 0 ? startLabel : 'Revenir à l’étape précédente');
     next.hidden = current === active.at(-1); send.hidden = !next.hidden;
     if (previewSelect && started && !journey.hidden) previewSelect.value = String(index);
   }
@@ -215,8 +236,9 @@
     journey.hidden = true; guide.hidden = false;
     document.body.dataset.applicationView = 'guide';
     if (previewSelect) previewSelect.value = 'guide';
-    const label = document.querySelector('[data-start-label]');
-    label.textContent = started ? 'Reprendre ma candidature' : 'Candidater';
+    if (started) guide.querySelectorAll('[data-start-label]').forEach(label => {
+      label.textContent = 'Reprendre ma candidature';
+    });
     if (focus) focusHeading(document.getElementById('preparation-title'),guide);
   }
   function show(step, focus = true) {
@@ -231,9 +253,10 @@
     furthest = Math.max(furthest,index); error.hidden = true; notice.hidden = true;
     steps.forEach((section,i) => { section.hidden = i !== index; });
     updateProgress();
-    if (current.dataset.stepId === 'dms-diplome') {
+    const qualification = current.querySelector('[data-dms-qualification]');
+    if (qualification) {
       const level = value('dms_niveau');
-      current.querySelector('[data-dms-qualification]').textContent = ['4', '5'].includes(level)
+      qualification.textContent = ['4', '5'].includes(level)
         ? `Niveau ${level} · ${value('diplome_obtenu').trim()}` : 'Niveau à préciser';
     }
     if (current.dataset.stepId === 'recap') recap();
@@ -268,10 +291,10 @@
     if (previewSelect) previewSelect.value = 'choice';
     focusHeading(document.getElementById('catalog-title'), catalog);
   }
-  document.getElementById('start-application').addEventListener('click', () => {
+  guide.querySelectorAll('[data-start-application]').forEach(button => button.addEventListener('click', () => {
     if (started || !catalog) show(index);
     else showChoice();
-  });
+  }));
   document.getElementById('start-bts')?.addEventListener('click', () => show(index));
   document.getElementById('choice-back')?.addEventListener('click', () => showGuide());
   document.getElementById('review-preparation').addEventListener('click', () => showGuide());
@@ -285,7 +308,7 @@
   if (catalog) window.addEventListener('hashchange', openLinkedSection);
   document.querySelectorAll('[data-prepared]').forEach(input => input.addEventListener('change', () => {
     const count = document.querySelectorAll('[data-prepared]:checked').length;
-    document.getElementById('preparation-count').textContent = `${count} / 5 pièces${form.elements.dms_niveau ? ' communes' : ''} préparées`;
+    document.getElementById('preparation-count').textContent = `${count} / 5 pièces préparées`;
   }));
   if (previewSelect) {
     steps.forEach((step,i) => {
@@ -298,10 +321,25 @@
   form.addEventListener('change', event=>{if (sessionChoice && (event.target.name === 'bts' || event.target === sessionChoice)) syncTitleSession(); conditional();if(event.target.name==='mode' && distanceInfo)distanceInfo.open=value('mode')==='distanciel';if(['num_secu','date_naissance','sexe'].includes(event.target.name))nirFeedback();});
   form.addEventListener('input', event => {
     const input = event.target; input.setCustomValidity?.(''); input.classList.remove('invalid'); input.removeAttribute('aria-invalid');
-    if (input.closest('[data-step-id^="dms-"]')) error.hidden = true;
+    if (input.type === 'file' || input.closest('[data-step-id^="dms-"]')) error.hidden = true;
     if (input.type === 'tel') input.value = input.value.replace(/\D/g,'');
     if (input.name === 'num_secu') input.value = input.value.toUpperCase().replace(/[^0-9AB]/g,'').slice(0,15);
     if(['num_secu','date_naissance','sexe'].includes(input.name))nirFeedback();
+  });
+  // Both screens use the same file inputs. Files never enter a saved draft.
+  const pickers = new Map();
+  guide.querySelectorAll('[data-picker]').forEach(picker => {
+    const input = form.elements.namedItem(picker.dataset.picker);
+    const choose = picker.querySelector('.pick-file');
+    const clear = picker.querySelector('.clear-file');
+    const caption = choose.querySelector('span');
+    pickers.set(input, {picker, clear, caption, initial: caption.textContent});
+    choose.addEventListener('click', () => input.click());
+    clear.addEventListener('click', () => {
+      input.value = '';
+      updateFileState(input);
+      choose.focus();
+    });
   });
   function updateFileState(input) {
     const label = input.closest('label');
@@ -309,21 +347,37 @@
     const size = file => file.size < 1024 * 1024
       ? Math.ceil(file.size / 1024) + ' Ko'
       : (file.size / 1024 / 1024).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + ' Mo';
-    label.querySelector('.file-state').textContent = files.length
-      ? files.map(file => `${file.name} · ${size(file)}`).join(' / ')
-      : input.multiple ? 'Choisir un ou plusieurs fichiers' : 'Choisir un fichier';
-    label.classList.toggle('has-file', !!files.length);
+    const issue = fileError(input);
+    const summary = issue || files.map(file => `${file.name} · ${size(file)}`).join(' / ');
+    input.setCustomValidity(issue);
+    input.setAttribute('aria-invalid', String(!!issue));
+    label.querySelector('.file-state').textContent = summary || (input.multiple ? 'Choisir un ou plusieurs fichiers' : 'Choisir un fichier');
+    label.classList.toggle('has-file', !!files.length && !issue);
+    label.classList.toggle('file-error', !!issue);
+    if (!pickers.has(input)) return;
+    const {picker, clear, caption, initial} = pickers.get(input);
+    clear.hidden = !files.length;
+    caption.textContent = files.length ? 'Remplacer' : initial;
+    picker.classList.toggle('file-error', !!issue);
+    picker.querySelector('[role=status]').textContent = summary;
+    const required = [...pickers.keys()].filter(field => field.required);
+    const count = required.filter(field => field.files.length && !field.validity.customError).length;
+    document.getElementById('preparation-count').textContent = `${count} / ${required.length} pièces communes sélectionnées`;
   }
   form.querySelectorAll('input[type="file"]').forEach(input => input.addEventListener('change', () => updateFileState(input)));
-  form.querySelectorAll('[name="dms_niveau"]').forEach(choice => choice.addEventListener('change', () => {
+  form.querySelectorAll('[name="dms_niveau"], [name="dms_statut"]').forEach(choice => choice.addEventListener('change', () => {
     // Une pièce jointe pour une autre voie ne doit pas être transmise par erreur.
-    for (const key of ['dms_diplome', 'dms_experience']) {
+    const levelChanged = choice.name === 'dms_niveau';
+    for (const key of ['dms_diplome', 'dms_scolarite', ...(levelChanged ? ['dms_experience'] : [])]) {
       const input = form.elements.namedItem(key);
       input.value = '';
       updateFileState(input);
     }
-    form.elements.diplome_obtenu.value = '';
-    form.elements.dms_experience_mois.value = '';
+    if (levelChanged) {
+      form.elements.diplome_obtenu.value = '';
+      form.elements.dms_experience_mois.value = '';
+      form.querySelectorAll('[name="dms_statut"]').forEach(input => { input.checked = false; });
+    }
   }));
   form.addEventListener('keydown', event => { if(!event.defaultPrevented && event.key==='Enter' && event.target.tagName==='INPUT' && !['file','checkbox','radio','submit'].includes(event.target.type)) { event.preventDefault(); if(index<steps.length-1) advance(); } });
   save.addEventListener('click', async () => {
@@ -340,7 +394,7 @@
     event.preventDefault(); if(submitting || form.dataset.preview==='true') return;
     if(steps[index].dataset.stepId!=='recap') { advance(); return; }
     for(let i=0;i<steps.length;i++){if(!validate(i)){show(i);validate(i);return;}}
-    if (form.elements.dms_niveau) {
+    if (bachelor) {
       const files = [...form.querySelectorAll('input[type="file"]:enabled')].flatMap(input => [...input.files]);
       if (files.reduce((size, file) => size + file.size, 0) >= 50 * 1024 * 1024) {
         showMessage('Le dossier dépasse 50 Mo. Dans « Tes documents », ajoute des fichiers plus légers.');

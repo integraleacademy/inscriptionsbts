@@ -32,6 +32,17 @@ body.academy-ui.application-page {
 .academy-ui.application-page .preparation-limits { flex-shrink: 0; display: flex; flex-direction: column; align-items: end; gap: 5px; font-size: 11px; color: #68788e; }
 .academy-ui.application-page .preparation-limits b { color: #2a405e; font-size: 13px; }
 .academy-ui.application-page #preparation-count { display: inline-block; background: #e8f1ff; border-radius: 30px; padding: 7px 14px; font-weight: 700; color: #245dc0; margin-top: 9px; }
+.academy-ui.application-page .dms-start { display: flex; align-items: center; gap: 20px; margin-bottom: 24px; }
+.academy-ui.application-page .dms-start button { flex-shrink: 0; }
+.academy-ui.application-page .dms-start p { margin: 0; max-width: 62ch; font-size: 13px; line-height: 1.6; color: #435c7b; }
+.academy-ui.application-page .dms-pickers { display: grid; gap: 10px; margin-top: auto; }
+.academy-ui.application-page .dms-picker { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; }
+.academy-ui.application-page .dms-picker button { background: #edf4ff; border: 1px solid #bfd4f4; border-radius: 10px; padding: 10px 15px; min-height: 44px; cursor: pointer; color: #194f9d; font: inherit; font-size: 13px; font-weight: 700; box-shadow: none; }
+.academy-ui.application-page .dms-picker .clear-file { background: none; border: none; text-decoration: underline; padding-inline: 5px; color: #526174; }
+.academy-ui.application-page .dms-picker [role=status] { width: 100%; color: #206344; font-size: 12px; overflow-wrap: anywhere; }
+.academy-ui.application-page .dms-picker [role=status]:empty { display: none; }
+.academy-ui.application-page .file-error [role=status], .academy-ui.application-page .file-error .file-state { color: #a03641; }
+.academy-ui.application-page .upload-card.file-error { background: #fff4f4; border-color: #b94f58; }
 .academy-ui.application-page .dms-preparation { margin-bottom: 24px; padding: clamp(18px, 2.2vw, 28px); background: #edf4ff; border: 1px solid #d5e4fa; border-radius: 17px; }
 .academy-ui.application-page .dms-preparation h2 { font-size: 20px; margin: 0 0 16px; color: #172b46; }
 .academy-ui.application-page .dms-paths { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.6fr); gap: 20px; align-items: center; }
@@ -40,12 +51,17 @@ body.academy-ui.application-page {
 .academy-ui.application-page .dms-preparation p { margin: 0; color: #435c7b; font-size: 13px; line-height: 1.6; }
 .academy-ui.application-page .dms-preparation > p { padding-top: 14px; margin-top: 16px; border-top: 1px solid #cfddf1; }
 .academy-ui.application-page .dms-qualification { margin-top: 22px; }
+.academy-ui.application-page .dms-status { border: 0; padding: 0; margin: 0 0 20px; min-width: 0; }
+.academy-ui.application-page .dms-status legend { font-size: 14px; font-weight: 700; margin-bottom: 12px; padding: 0; }
+.academy-ui.application-page .dms-status .choice-list { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin: 0; }
+.academy-ui.application-page .dms-status .choice { padding: 12px; min-height: 50px; }
 .academy-ui.application-page .dms-paths h3,
 .academy-ui.application-page [data-step-id="dms-prerequis"] .choice span { text-wrap: pretty; }
 .academy-ui.application-page [data-step-id="dms-prerequis"] .choice input { flex-shrink: 0; }
 .academy-ui.application-page [data-dms-qualification], .academy-ui.application-page .file-state { overflow-wrap: anywhere; }
 @media (max-width: 760px) {
   .academy-ui.application-page .dms-paths { grid-template-columns: 1fr; gap: 10px; }
+  .academy-ui.application-page .dms-start { flex-direction: column; align-items: stretch; gap: 12px; }
 }
 .academy-ui.application-page .preparation-document-list { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 22px; }
 .academy-ui.application-page .preparation-document { display: flex; flex-direction: column; min-width: 0; border: 1px solid #dce4ef; background: white; border-radius: 17px; overflow: hidden; box-shadow: 0 5px 18px #19365605; }
