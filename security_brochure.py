@@ -4,12 +4,19 @@ from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
 
-from flask import send_file
+from flask import abort, send_file
+from security_intake import CALENDARS
 from pypdf import PdfReader, PdfWriter, Transformation
 from pypdf.generic import Fit
 
 
 BROCHURE = Path(__file__).parent / 'assets' / 'brochures' / 'Brochure-Parcours-securite-alternance-2027.pdf'
+
+
+def send_security_planning(session_key):
+    if session_key not in CALENDARS:
+        abort(404)
+    return send_file(BROCHURE.with_name(f'Planning-alternance-{session_key}.pdf'), mimetype='application/pdf')
 
 
 @lru_cache(maxsize=1)

@@ -40,7 +40,8 @@
   {% if row.bts == 'PARCOURS-SECURITE' %}
     <section class="sheet-card"><h2>Candidature au parcours sécurité</h2>
       <div class="sheet-fields">
-        {{ project_choice('available_year', 'Disponibilité annuelle') }}
+        {{ project_choice('security_session', 'Rentrée souhaitée') }}
+        {{ project_choice('available_year', 'Disponibilité sur la période choisie') }}
         {{ project_choice('mobile_departments', 'Mobilité Var et Alpes-Maritimes') }}
         {{ project_choice('situation', 'Situation') }}
         {{ project_choice('vehicle', 'Véhicule') }}

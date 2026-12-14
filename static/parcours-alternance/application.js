@@ -24,16 +24,32 @@
   const blocked = document.getElementById('blocked');
   let index = 0, busy = false, completed = false;
   progress.max = questions.length;
-  const labels = {last_name:'Nom', first_name:'Prénom', birth_date:'Date de naissance', email:'E-mail', phone:'Téléphone', discovery_source:'Découverte d’Intégrale Academy', city:'Ville', postcode:'Code postal', situation:'Situation actuelle', vehicle:'Véhicule', motivation:'Ta motivation', contact_slot:'Créneau de contact'};
+  const labels = {security_session:'Rentrée souhaitée',last_name:'Nom', first_name:'Prénom', birth_date:'Date de naissance', email:'E-mail', phone:'Téléphone', discovery_source:'Découverte d’Intégrale Academy', city:'Ville', postcode:'Code postal', situation:'Situation actuelle', vehicle:'Véhicule', motivation:'Ta motivation', contact_slot:'Créneau de contact'};
   const messages = {
     age:`Le parcours sécurité en alternance est réservé aux personnes de moins de ${ageLimit} ans au moment de leur candidature.`,
-    availability:'Malheureusement, tu ne peux pas candidater à ce parcours sans être disponible sur toute l’année 2027, de janvier à décembre, pour les cours, les examens et l’entreprise.',
+    availability:'Tu dois être disponible pour toute la durée de la promotion choisie. Tu peux revenir en arrière et vérifier les dates de l’autre rentrée.',
     judicial_clear:'Malheureusement, tu ne peux pas poursuivre cette candidature en ligne. Il faut d’abord faire le point sur ta situation et les démarches CNAPS avec notre équipe. Seul le CNAPS décide de la délivrance de ses autorisations.',
     license_b:'Le permis B en cours de validité est nécessaire pour ce parcours. Tu ne peux pas poursuivre cette candidature tant que cette condition n’est pas remplie.',
     mobile_departments:'Les déplacements en entreprise dans le Var et les Alpes-Maritimes sont nécessaires. Tu ne peux pas poursuivre cette candidature si tu ne peux pas organiser ces trajets.'
   };
   function value(field) { return form.elements.namedItem(field)?.value || ''; }
+  function updateIntake() {
+    const input = form.querySelector('input[name="security_session"]:checked');
+    form.querySelectorAll('[data-intake-panel]').forEach(panel => {
+      panel.hidden = panel.dataset.intakePanel !== input?.value;
+    });
+    form.querySelectorAll('[data-selected-period]').forEach(item => {
+      item.textContent = input?.dataset.period || 'pour la promotion choisie';
+    });
+  }
+  form.addEventListener('change', event => {
+    if (event.target.name === 'security_session') {
+      form.elements.namedItem('available_year').checked = false;
+      updateIntake();
+    }
+  });
   function show(i) {
+    updateIntake();
     index = i;
     form.hidden = false; blocked.hidden = true;
     document.getElementById('progress-wrap').hidden = false;
@@ -85,7 +101,7 @@
     }
     const control = form.elements.namedItem(field);
     const v = control.type === 'checkbox' && !control.checked ? '' : value(field).trim();
-    if (!v) { error.textContent = field === 'available_year' ? 'Confirme ta disponibilité pour toute l’année 2027 pour continuer.' : field === 'privacy_consent' ? 'Ton accord est nécessaire pour transmettre ta candidature.' : 'Ajoute ta réponse pour continuer.'; return false; }
+    if (!v) { error.textContent = field === 'security_session' ? 'Choisis une rentrée pour continuer.' : field === 'available_year' ? 'Confirme ta disponibilité pour la période choisie.' : field === 'privacy_consent' ? 'Ton accord est nécessaire pour transmettre ta candidature.' : 'Ajoute ta réponse pour continuer.'; return false; }
     const input = q.querySelector('input:not([type=radio]):not([type=checkbox]),textarea');
     if (input && !input.checkValidity()) { error.textContent = 'Vérifie ta réponse avant de continuer.'; input.focus(); return false; }
     if (field === 'birth_date') {
@@ -115,6 +131,7 @@
       const field = q.dataset.field;
       if (labels[field]) {
         let text = value(field);
+        if (field === 'security_session') text = form.querySelector('input[name="security_session"]:checked')?.dataset.period;
         if (field === 'birth_date') text = text.split('-').reverse().join('/');
         if (field === 'vehicle') text = {yes:'Oui', no:'Autre organisation', planned:'Prévu pour la rentrée'}[text];
         add(labels[field], text, step);

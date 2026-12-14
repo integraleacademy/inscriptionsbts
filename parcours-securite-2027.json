@@ -1,0 +1,247 @@
+[
+  {
+    "key": "janvier-2027",
+    "name": "Janvier 2027",
+    "start": "2027-01-08",
+    "end": "2028-01-08",
+    "period": "8 janvier 2027 au 8 janvier 2028",
+    "worked": 1106,
+    "steps": [
+      {
+        "start": "2027-01-08",
+        "end": "2027-01-19",
+        "period": "8 au 19 janvier 2027",
+        "theme": "aps",
+        "kind": "distance",
+        "title": "APS à distance",
+        "description": "Tu commences les cours de prévention et de sécurité sur la plateforme de formation."
+      },
+      {
+        "start": "2027-01-20",
+        "end": "2027-02-11",
+        "period": "20 janvier au 11 février 2027",
+        "theme": "aps",
+        "kind": "centre",
+        "title": "APS au centre de formation",
+        "description": "Tu poursuis les 175 h de formation à Puget-sur-Argens."
+      },
+      {
+        "start": "2027-02-12",
+        "end": "2027-02-12",
+        "period": "12 février 2027",
+        "theme": "aps",
+        "kind": "examen",
+        "title": "Examen APS",
+        "description": "Après réussite, tu peux demander ta carte professionnelle au CNAPS."
+      },
+      {
+        "start": "2027-02-13",
+        "end": "2027-06-06",
+        "period": "13 février au 6 juin 2027",
+        "theme": "work",
+        "kind": "entreprise",
+        "title": "En entreprise · période 1",
+        "description": "Tu rejoins ton employeur selon son planning et les autorisations obtenues."
+      },
+      {
+        "start": "2027-06-07",
+        "end": "2027-06-18",
+        "period": "7 au 18 juin 2027",
+        "theme": "a3p",
+        "kind": "centre",
+        "title": "A3P · 1re partie",
+        "description": "Tu commences ta formation à la protection physique des personnes."
+      },
+      {
+        "start": "2027-06-21",
+        "end": "2027-06-25",
+        "period": "21 au 25 juin 2027",
+        "theme": "work",
+        "kind": "entreprise",
+        "title": "En entreprise · période 2",
+        "description": "Tu passes cinq jours en entreprise avant la reprise de l’A3P."
+      },
+      {
+        "start": "2027-06-28",
+        "end": "2027-08-10",
+        "period": "28 juin au 10 août 2027",
+        "theme": "a3p",
+        "kind": "centre",
+        "title": "A3P · 2e partie",
+        "description": "Tu reprends les cours jusqu’au 4 août, puis les 5, 6, 9 et 10 août. Les 7 et 8 août, tu suis le planning de ton employeur."
+      },
+      {
+        "start": "2027-08-11",
+        "end": "2027-11-30",
+        "period": "11 août au 30 novembre 2027",
+        "theme": "work",
+        "kind": "entreprise",
+        "title": "En entreprise · période 3",
+        "description": "Tu retrouves ton entreprise avant le SSIAP 1."
+      },
+      {
+        "start": "2027-12-01",
+        "end": "2027-12-14",
+        "period": "1er au 14 décembre 2027",
+        "theme": "ssiap",
+        "kind": "centre",
+        "title": "Formation SSIAP 1",
+        "description": "70 h de formation en sécurité incendie et assistance aux personnes."
+      },
+      {
+        "start": "2027-12-15",
+        "end": "2027-12-15",
+        "period": "15 décembre 2027",
+        "theme": "ssiap",
+        "kind": "examen",
+        "title": "Examen SSIAP 1",
+        "description": "Tu passes les épreuves du diplôme de sécurité incendie."
+      },
+      {
+        "start": "2027-12-16",
+        "end": "2027-12-20",
+        "period": "16 au 20 décembre 2027",
+        "theme": "a3p",
+        "kind": "centre",
+        "title": "Révisions A3P",
+        "description": "Tu révises les 16, 17 et 20 décembre au centre de formation."
+      },
+      {
+        "start": "2027-12-21",
+        "end": "2027-12-21",
+        "period": "21 décembre 2027",
+        "theme": "a3p",
+        "kind": "examen",
+        "title": "Examen A3P",
+        "description": "Tu passes l’examen de protection rapprochée avant ton retour en entreprise."
+      },
+      {
+        "start": "2027-12-22",
+        "end": "2028-01-08",
+        "period": "22 décembre 2027 au 8 janvier 2028",
+        "theme": "work",
+        "kind": "entreprise",
+        "title": "En entreprise · période 4",
+        "description": "Tu retournes en entreprise jusqu’à la fin du parcours."
+      }
+    ]
+  },
+  {
+    "key": "juin-2027",
+    "name": "Juin 2027",
+    "start": "2027-06-07",
+    "end": "2028-06-30",
+    "period": "7 juin 2027 au 30 juin 2028",
+    "worked": 1099,
+    "steps": [
+      {
+        "start": "2027-06-07",
+        "end": "2027-06-16",
+        "period": "7 au 16 juin 2027",
+        "theme": "aps",
+        "kind": "distance",
+        "title": "APS à distance",
+        "description": "Tu commences les cours de prévention et de sécurité sur la plateforme de formation."
+      },
+      {
+        "start": "2027-06-17",
+        "end": "2027-07-09",
+        "period": "17 juin au 9 juillet 2027",
+        "theme": "aps",
+        "kind": "centre",
+        "title": "APS au centre de formation",
+        "description": "Tu poursuis les 175 h de formation à Puget-sur-Argens."
+      },
+      {
+        "start": "2027-07-12",
+        "end": "2027-07-12",
+        "period": "12 juillet 2027",
+        "theme": "aps",
+        "kind": "examen",
+        "title": "Examen APS",
+        "description": "Après réussite, tu peux demander ta carte professionnelle au CNAPS."
+      },
+      {
+        "start": "2027-07-13",
+        "end": "2027-08-31",
+        "period": "13 juillet au 31 août 2027",
+        "theme": "work",
+        "kind": "entreprise",
+        "title": "En entreprise · période 1",
+        "description": "Tu rejoins ton employeur selon son planning et les autorisations obtenues."
+      },
+      {
+        "start": "2027-09-01",
+        "end": "2027-10-13",
+        "period": "1er septembre au 13 octobre 2027",
+        "theme": "a3p",
+        "kind": "centre",
+        "title": "A3P · 1re partie",
+        "description": "Tu commences ta formation à la protection physique des personnes."
+      },
+      {
+        "start": "2027-10-14",
+        "end": "2028-01-02",
+        "period": "14 octobre 2027 au 2 janvier 2028",
+        "theme": "work",
+        "kind": "entreprise",
+        "title": "En entreprise · période 2",
+        "description": "Tu retrouves ton entreprise entre les deux périodes de cours A3P."
+      },
+      {
+        "start": "2028-01-03",
+        "end": "2028-01-14",
+        "period": "3 au 14 janvier 2028",
+        "theme": "a3p",
+        "kind": "centre",
+        "title": "A3P · 2e partie",
+        "description": "Tu reprends la formation en protection rapprochée à Puget-sur-Argens."
+      },
+      {
+        "start": "2028-01-15",
+        "end": "2028-06-08",
+        "period": "15 janvier au 8 juin 2028",
+        "theme": "work",
+        "kind": "entreprise",
+        "title": "En entreprise · période 3",
+        "description": "Tu poursuis tes missions en entreprise avant le SSIAP 1."
+      },
+      {
+        "start": "2028-06-09",
+        "end": "2028-06-22",
+        "period": "9 au 22 juin 2028",
+        "theme": "ssiap",
+        "kind": "centre",
+        "title": "Formation SSIAP 1",
+        "description": "70 h de formation en sécurité incendie et assistance aux personnes."
+      },
+      {
+        "start": "2028-06-23",
+        "end": "2028-06-23",
+        "period": "23 juin 2028",
+        "theme": "ssiap",
+        "kind": "examen",
+        "title": "Examen SSIAP 1",
+        "description": "Tu passes les épreuves du diplôme de sécurité incendie."
+      },
+      {
+        "start": "2028-06-26",
+        "end": "2028-06-29",
+        "period": "26 au 29 juin 2028",
+        "theme": "a3p",
+        "kind": "centre",
+        "title": "Révisions A3P",
+        "description": "Tu prépares les épreuves pendant quatre jours au centre de formation."
+      },
+      {
+        "start": "2028-06-30",
+        "end": "2028-06-30",
+        "period": "30 juin 2028",
+        "theme": "a3p",
+        "kind": "examen",
+        "title": "Examen A3P",
+        "description": "Tu termines le parcours par l’examen de protection rapprochée."
+      }
+    ]
+  }
+]

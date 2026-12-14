@@ -25,7 +25,7 @@ def security_data(client):
                 email='alice@example.test', birth_date='2005-05-15', phone='06 12 34 56 78', city='Puget-sur-Argens',
                 discovery_source='Instagram', postcode='83480', situation='En études', contact_slot='Le matin', vehicle='planned',
                 motivation='Je souhaite travailler dans les métiers de la sécurité en alternance.',
-                available_year=True, judicial_clear=True, license_b=True, mobile_departments=True, privacy_consent=True)
+                security_session='janvier-2027', available_year=True, judicial_clear=True, license_b=True, mobile_departments=True, privacy_consent=True)
 
 
 def security_submission(data, *, optional=False):
@@ -310,3 +310,41 @@ def test_announced_title_accepts_dossier_before_dates_and_resumes_draft(client, 
     assert guest.post(endpoint, data=dossier()).status_code == 409
     monkeypatch.setattr(application, 'campaign_is_open', lambda: False)
     assert guest.post(endpoint, data={}).status_code == 403
+
+
+@pytest.mark.parametrize('key,period,exam', [
+    ('janvier-2027', '8 janvier 2027 au 8 janvier 2028', '21 décembre 2027'),
+    ('juin-2027', '7 juin 2027 au 30 juin 2028', '30 juin 2028'),
+])
+def test_security_intake_selection_and_receipts(client, monkeypatch, key, period, exam):
+    path = '/parcoursalternance/candidature'
+    guide = BeautifulSoup(client.get(path + '?session=' + key).data, 'html.parser')
+    link = guide.select_one('#start-application')['href']
+    page = BeautifulSoup(client.get(link).data, 'html.parser')
+    assert page.select_one('input[name=security_session]:checked')['value'] == key
+    assert len(page.select('input[name=security_session]')) == 2
+    panel = page.select_one(f'[data-intake-panel="{key}"]')
+    assert exam in panel.text
+    target = panel.select_one('a')['href']
+    assert target == f'/parcoursalternance/planning/{key}.pdf'
+    result = client.get(target)
+    assert result.status_code == 200 and result.mimetype == 'application/pdf'
+    assert client.get('/parcoursalternance/planning/absent.pdf').status_code == 404
+    assert 'de janvier à décembre 2027' not in page.text
+    messages = []
+    monkeypatch.setattr(application, 'send_mail', lambda *args, **kw: messages.append(args[2]) or True)
+    data = security_data(client)
+    for invalid in ('', 'mars-2027'):
+        response = client.post(path, data=security_submission({**data, 'security_session':invalid}))
+        assert response.status_code == 400
+    assert client.post(path, data=security_submission({**data, 'security_session':key, 'available_year':False})).status_code == 400
+    assert messages == []
+    response = client.post(path, data=security_submission({**data, 'security_session':key}))
+    assert response.status_code == 201
+    assert len(messages) == 2 and all(period in msg and target in msg for msg in messages)
+    with application.db() as conn:
+        row, = conn.execute('SELECT candidate_id,details FROM formation_submissions').fetchall()
+        assert json.loads(row['details'])['security_session'] == key
+    auth(client)
+    sheet = BeautifulSoup(client.get('/admin/candidat/'+row['candidate_id']).data, 'html.parser')
+    assert sheet.select_one('select[name=security_session] option[selected]')['value'] == key

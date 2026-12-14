@@ -3,6 +3,17 @@
     <div><p class="eyebrow">{{ "PARCOURS SÉCURITÉ EN ALTERNANCE" if security_guide else "TA CANDIDATURE · INTÉGRALE ACADEMY" }}</p><h1 id="preparation-title" tabindex="-1">Quelques pièces,<br><em>et c’est parti.</em></h1>{% if security_guide %}<p>Prépare ta pièce d’identité, ta photo et ta carte Vitale. Tu peux aussi joindre un CV et une lettre de motivation.</p>{% elif is_bachelor %}<p>Bachelor DMS en alternance à Puget-sur-Argens. {{ bachelor_period }}.</p>{% else %}<p>Tu souhaites rejoindre un BTS, préparer un titre professionnel, intégrer le parcours sécurité ou suivre le Bachelor DMS en alternance ? Voici les pièces à avoir sous la main selon la formation choisie.</p>{% endif %}</div>
     <div class="preparation-limits"><b>8 Mo maximum par fichier</b>{% if is_bachelor %}<span>Moins de 50 Mo pour l’ensemble du dossier.</span>{% endif %}<span>Des documents entiers, nets et lisibles.</span><span id="preparation-count" role="status">0 / {{ "3 pièces obligatoires préparées" if security_guide else "5 pièces communes préparées" if is_bachelor else "5 pièces préparées" }}</span></div>
   </header>
+  {% if security_guide %}
+  <section class="security-dates" aria-label="Plannings de formation">
+    <div><h2>Deux rentrées au choix</h2><a href="{{ url_for('security_interest_brochure') }}">Brochure 2027 (PDF)</a></div>
+    {% for key, entry in calendars.items() %}
+    <div{% if key == selected_session %} class="selected-intake"{% endif %}>
+      <strong>Du {{ entry.period }}</strong>
+      <a target="_blank" rel="noopener" href="{{ url_for('security_planning', session_key=key) }}">Planning de {{ entry.name|lower }} (PDF)</a>
+    </div>
+    {% endfor %}
+  </section>
+  {% endif %}
   {% if is_bachelor %}
   <section class="dms-preparation" aria-labelledby="dms-preparation-title">
     <h2 id="dms-preparation-title">Prérequis et justificatifs du Bachelor DMS</h2>
@@ -38,7 +49,7 @@
       <p class="eyebrow">À TON RYTHME</p><h2>Prêt à <em>te lancer ?</em></h2>
       <ol class="preparation-route" aria-label="Les étapes de ta candidature"><li><span>01</span>Tu complètes ton dossier.</li><li><span>02</span>Notre équipe étudie ta candidature.</li><li><span>03</span>Notre équipe te recontacte pour la suite.</li></ol>
       {% if security_guide %}
-      <a id="start-application" class="button preparation-cta" href="{{ url_for('security_application_preview' if preview else 'security_application', etape='dossier') }}">Commencer ma candidature</a>
+      <a id="start-application" class="button preparation-cta" href="{{ url_for('security_application_preview' if preview else 'security_application', etape='dossier', session=selected_session) }}">Commencer ma candidature</a>
       {% else %}
       <button type="button" id="start-application" class="button preparation-cta" data-start-application><span data-start-label>Candidater</span></button>
       {% if not is_bachelor %}<p class="preparation-resume">Tu choisiras ta formation à l’étape suivante.</p>{% endif %}

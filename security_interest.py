@@ -10,7 +10,7 @@ from flask import redirect, render_template, request, session, url_for
 
 from branded_email import SECURITY_COVER, render_branded_email
 from school_email import SENDERS
-from security_brochure import send_security_brochure
+from security_brochure import send_security_brochure, send_security_planning
 from security_intake import SECURITY_AGE_LIMIT, contact_details
 from utils import MailOutcomeUnknown
 
@@ -71,6 +71,10 @@ def retry_pending_interest(connect, send_mail):
 
 def register_security_interest(app, connect, send_mail, credentials, check_request, rate_allowed):
     scope = 'security-interest'
+
+    @app.get('/parcoursalternance/planning/<session_key>.pdf')
+    def security_planning(session_key):
+        return send_security_planning(session_key)
 
     @app.get('/formulaireparcoursalternance/brochure')
     def security_interest_brochure():

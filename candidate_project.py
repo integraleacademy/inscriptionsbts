@@ -8,12 +8,13 @@ from flask import abort, jsonify, request, session
 from admission_options import MOS_PATHS, PROFILE_COLUMNS, PROFILE_GROUPS, answer, profile_answers
 from campaign import candidate_year
 from candidate_messages import _equal
-from security_intake import SITUATIONS, SLOTS
+from security_intake import CALENDARS, SITUATIONS, SLOTS
 from training_programs import SECURITY
 
 
 YES_NO = {'oui': 'Oui', 'non': 'Non'}
 SECURITY_CHOICES = {
+    'security_session': {key: item['period'] for key, item in CALENDARS.items()},
     'available_year': YES_NO,
     'mobile_departments': YES_NO,
     'situation': {value: value for value in SITUATIONS},

@@ -24,7 +24,8 @@ from candidate_creation import insert_candidate
 from email_archive import archived_body
 from promotions import assign_candidate_promotion
 from security_interest import register_security_interest, retry_pending_interest
-from security_intake import SECURITY_AGE_LIMIT, PUBLIC_URL, SITUATIONS, SLOTS, TIMELINE, YEAR, today, validate
+from security_intake import (ADMISSIONS_URL, BROCHURE_URL, CALENDARS, PUBLIC_URL,
+                             SECURITY_AGE_LIMIT, SITUATIONS, SLOTS, YEAR, today, validate)
 from training_programs import ACADEMY_TITLES, BACHELOR_DMS, BACHELOR_LABEL, SECURITY, professional_titles, program_name
 
 STATUS_MAP = {'new': 'preinscription', 'contacted': 'preinscription', 'interview': 'preinscription',
@@ -120,11 +121,13 @@ def formation_receipt_email(row, staff):
     subject = 'Nouvelle candidature · ' + program_name(row['bts']) if staff else 'Ta candidature est bien reçue · Intégrale Academy'
     security = row['bts'] == SECURITY
     program = program_name(row['bts'])
+    intake = CALENDARS.get(row.get('security_session')) if security else None
     action_url = (os.getenv('BASE_URL', DEFAULT_BASE).rstrip('/') + '/admin/candidat/' + row['id'] if staff else
                   candidate_dossier_url(row.get('slug_public')))
     content = render_branded_email(
         subject if staff else 'Votre candidature est bien reçue', template='formation_receipt.html',
-        row=row, program=program, security=security, staff=staff, brochure_url=PUBLIC_URL + '/brochure',
+        row=row, program=program, security=security, staff=staff, brochure_url=BROCHURE_URL,
+        intake=intake, planning_url=(ADMISSIONS_URL + '/parcoursalternance/planning/' + intake['key'] + '.pdf') if intake else None,
         eyebrow='Admissions · Équipe' if staff else 'Admissions', accent_title='' if staff else program,
         cover=formation_cover(row['bts']), sender=None if staff else SENDERS['aurelie'],
         closing='' if staff else 'Je vous souhaite une excellente journée,',
@@ -207,7 +210,7 @@ def register_formation_intake(app, connect, send_mail, require_admin, validate_a
             row = insert_candidate(conn, fields, date.fromisoformat(clean['birth_date']), received_at=received_at)
         if promotion and not conn.execute('SELECT 1 FROM student_promotions WHERE candidate_id=?', (row['id'],)).fetchone():
             assign_candidate_promotion(conn, row['id'], promotion['id'])
-        details = {k: clean[k] for k in ('available_year','license_b','mobile_departments','privacy_consent','situation','contact_slot','vehicle','privacy_version') if k in clean}
+        details = {k: clean[k] for k in ('security_session','available_year','license_b','mobile_departments','privacy_consent','situation','contact_slot','vehicle','privacy_version') if k in clean}
         if program.startswith('TP ') and not promotion:
             details['awaiting_session'] = True
         if legacy_status:
@@ -229,11 +232,16 @@ def register_formation_intake(app, connect, send_mail, require_admin, validate_a
                 (now+300,cid,recipient,now)).rowcount
             if not claimed:
                 return
-            row = conn.execute('SELECT * FROM candidats WHERE id=?', (cid,)).fetchone()
-        if not row:
-            return
+            record = conn.execute('SELECT * FROM candidats WHERE id=?', (cid,)).fetchone()
+            if not record:
+                return
+            row = dict(record)
+            if row['bts'] == SECURITY:
+                submission = conn.execute('SELECT details FROM formation_submissions WHERE candidate_id=?', (cid,)).fetchone()
+                if submission:
+                    row['security_session'] = json.loads(submission['details']).get('security_session')
         staff = recipient == 'staff'
-        subject, content = formation_receipt_email(dict(row), staff)
+        subject, content = formation_receipt_email(row, staff)
         sent = send_mail('clement@integraleacademy.com' if staff else row['email'], subject, content,
                          copy_admin=False, reply_to=row['email'] if staff else 'aurelie@integraleacademy.com')
         if sent:
@@ -284,11 +292,13 @@ def register_formation_intake(app, connect, send_mail, require_admin, validate_a
     register_security_interest(app, connect, send_mail, credentials, check_request, rate_allowed)
 
     def security_form(preview=False):
+        selected = request.args.get('session')
+        common = dict(preview=preview, public_url=PUBLIC_URL, age_limit=SECURITY_AGE_LIMIT,
+                      calendars=CALENDARS, selected_session=selected if selected in CALENDARS else None)
         if request.args.get('etape') != 'dossier':
-            return render_template('parcours_alternance/preparation.html', security_guide=True, preview=preview,
-                                   public_url=PUBLIC_URL, age_limit=SECURITY_AGE_LIMIT)
-        return render_template('parcours_alternance/application.html', preview=preview, timeline=TIMELINE,
-                               situations=SITUATIONS, slots=SLOTS, public_url=PUBLIC_URL, server_date=today().isoformat(), age_limit=SECURITY_AGE_LIMIT,
+            return render_template('parcours_alternance/preparation.html', security_guide=True, **common)
+        return render_template('parcours_alternance/application.html', **common,
+                               situations=SITUATIONS, slots=SLOTS, server_date=today().isoformat(),
                                **({} if preview else credentials(SECURITY)))
 
     @app.get('/parcoursalternance/candidature/apercu')

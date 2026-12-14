@@ -1,20 +1,21 @@
 """Admission rules and calendar of the existing 2027 security apprenticeship."""
 import datetime as dt
+import json
+from pathlib import Path
 import re
 from zoneinfo import ZoneInfo
 
 YEAR = 2027
 SECURITY_AGE_LIMIT = 29
-PUBLIC_URL = "https://www.integraleconnect.com/parcoursalternance"
+PUBLIC_URL = "https://integraleacademy.com/parcoursalternance"
+ADMISSIONS_URL = "https://admissions.integraleconnect.com"
+BROCHURE_URL = ADMISSIONS_URL + "/formulaireparcoursalternance/brochure"
+CALENDARS = {item["key"]: item for item in json.loads(
+    Path(__file__).with_name("parcours-securite-2027.json").read_text(encoding="utf-8")
+)}
+
 SITUATIONS = ("En études", "En emploi", "En recherche d’emploi", "En reconversion", "Autre situation")
 SLOTS = ("Le matin", "L’après-midi", "Peu importe")
-TIMELINE = (
-    {"period": "Janvier → février", "title": "Agent de prévention et de sécurité (APS)", "detail": "175 h pour apprendre à surveiller un site et prévenir les incidents, puis un examen avant la demande de carte professionnelle.", "kind": "aps"},
-    {"period": "Mars → juin", "title": "Tu passes à l’action en entreprise", "detail": "Tes premières missions de sécurité, après obtention des autorisations nécessaires.", "kind": "work"},
-    {"period": "Juin → juillet", "title": "Agent de protection physique des personnes (A3P)", "detail": "328 h pour apprendre à protéger une personne lors de ses déplacements et travailler en équipe.", "kind": "a3p"},
-    {"period": "Juillet → décembre", "title": "Tu développes ton expérience", "detail": "Une nouvelle période en entreprise pour gagner en autonomie.", "kind": "work"},
-    {"period": "Décembre", "title": "Agent de sécurité incendie et d’assistance à personnes (SSIAP 1)", "detail": "70 h pour apprendre à prévenir les incendies et à porter assistance aux occupants, puis un examen.", "kind": "ssiap"},
-)
 
 
 def today():
@@ -55,8 +56,11 @@ def validate(payload, day=None, *, imported=False):
         raise ValueError("Vérifie ta date de naissance.")
     if age_on(birth, day) >= SECURITY_AGE_LIMIT:
         raise ValueError(f"Le parcours sécurité en alternance est réservé aux personnes de moins de {SECURITY_AGE_LIMIT} ans au moment de leur candidature.")
+    intake = payload.get("security_session")
+    if not imported and (not isinstance(intake, str) or intake not in CALENDARS):
+        raise ValueError("Choisis la rentrée de janvier ou de juin 2027.")
     if payload.get("available_year") is not True:
-        raise ValueError("Tu dois être disponible de janvier à décembre 2027 pour candidater à ce parcours.")
+        raise ValueError("Confirme ta disponibilité pour toute la durée de la promotion choisie.")
     if not imported and payload.get("judicial_clear") is not True:
         raise ValueError("Malheureusement, tu ne peux pas poursuivre cette candidature en ligne. Contacte notre équipe pour faire le point sur ta situation et les démarches CNAPS. Seul le CNAPS décide de la délivrance de ses autorisations.")
     if payload.get("license_b") is not True:
@@ -84,6 +88,9 @@ def validate(payload, day=None, *, imported=False):
                  situation=situation, contact_slot=slot, vehicle=vehicle, campaign=YEAR,
                  available_year=True, license_b=True, mobile_departments=True, privacy_consent=True,
                  privacy_version="2026-10-22" if imported else "2026-11-07", age_at_submission=age_on(birth, day))
+    # Historical imports did not ask for a cohort. Never infer one for them.
+    if not imported:
+        clean["security_session"] = intake
     # Do not persist criminal-history answers, failed applications or arbitrary fields.
     return clean
 

@@ -1,15 +1,14 @@
 """Interview invitation for validated security apprenticeship applications."""
 from html import unescape
 import base64
-from pathlib import Path
 from urllib.parse import urlencode
 
 from branded_email import SECURITY_COVER, render_branded_email
 from school_email import SENDERS
+from security_brochure import BROCHURE as BROCHURE_PATH
 
 
 ADVISER = SENDERS['aurelie']
-BROCHURE_PATH = Path(__file__).parent / 'assets' / 'brochures' / 'parcours-securite-alternance.pdf'
 BROCHURE_NAME = 'Brochure_Parcours_securite_en_alternance.pdf'
 
 
