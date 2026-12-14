@@ -1,3 +1,4 @@
+<p class="fineprint"><strong>Aucun cours le samedi ni le dimanche.</strong> En entreprise, les jours travaillés dépendent du planning de ton employeur.</p>
 <ol class="timeline">
 {% for phase in entry.steps %}
   <li class="phase phase--{{ phase.theme }}">
@@ -6,4 +7,4 @@
   </li>
 {% endfor %}
 </ol>
-<p class="fineprint">573 h de formation et {{ "{:,}".format(entry.worked).replace(",", " ") }} h prévues en entreprise. Les jours travaillés suivent le planning de l’employeur, selon les autorisations obtenues.</p>
+<p class="fineprint">573 h de formation et {{ "{:,}".format(entry.worked).replace(",", " ") }} h prévues en entreprise. Tes missions dépendent des autorisations obtenues.</p>

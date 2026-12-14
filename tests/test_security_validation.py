@@ -134,7 +134,7 @@ def test_status_sends_exact_preview_once_and_keeps_history(client, monkeypatch):
 
 def test_brochure_is_exact_provided_sixteen_page_pdf():
     from pypdf import PdfReader
-    assert hashlib.sha256(BROCHURE_PATH.read_bytes()).hexdigest() == '9e15735a4d59cac61ca07af2c7f0fe498a105e49e7c65ca490bf2a1a9488228c'
+    assert hashlib.sha256(BROCHURE_PATH.read_bytes()).hexdigest() == '713e05179b8d0a429aef0d70450e3348ab8106d9c1d685d8982db3fc541f3c18'
     assert len(PdfReader(BROCHURE_PATH).pages) == 16
 
 

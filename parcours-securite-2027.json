@@ -124,7 +124,8 @@
         "title": "En entreprise · période 4",
         "description": "Tu retournes en entreprise jusqu’à la fin du parcours."
       }
-    ]
+    ],
+    "nonTeachingDates": []
   },
   {
     "key": "juin-2027",
@@ -199,30 +200,39 @@
       },
       {
         "start": "2028-01-15",
-        "end": "2028-06-08",
-        "period": "15 janvier au 8 juin 2028",
+        "end": "2028-04-13",
+        "period": "15 janvier au 13 avril 2028",
         "theme": "work",
         "kind": "entreprise",
         "title": "En entreprise · période 3",
         "description": "Tu poursuis tes missions en entreprise avant le SSIAP 1."
       },
       {
-        "start": "2028-06-09",
-        "end": "2028-06-22",
-        "period": "9 au 22 juin 2028",
+        "start": "2028-04-14",
+        "end": "2028-04-27",
+        "period": "14 au 27 avril 2028",
         "theme": "ssiap",
         "kind": "centre",
         "title": "Formation SSIAP 1",
-        "description": "70 h de formation en sécurité incendie et assistance aux personnes."
+        "description": "70 h sur 9 jours. Journées de 8 h le 14, du 18 au 21 et du 24 au 26 avril, puis 6 h le 27 avril. Aucun cours le lundi de Pâques, le 17 avril."
       },
       {
-        "start": "2028-06-23",
-        "end": "2028-06-23",
-        "period": "23 juin 2028",
+        "start": "2028-04-28",
+        "end": "2028-04-28",
+        "period": "28 avril 2028",
         "theme": "ssiap",
         "kind": "examen",
         "title": "Examen SSIAP 1",
-        "description": "Tu passes les épreuves du diplôme de sécurité incendie."
+        "description": "Tu passes les épreuves du SSIAP 1 le vendredi 28 avril."
+      },
+      {
+        "start": "2028-04-29",
+        "end": "2028-06-25",
+        "period": "29 avril au 25 juin 2028",
+        "theme": "work",
+        "kind": "entreprise",
+        "title": "En entreprise · période 4",
+        "description": "Tu retrouves ton employeur après l’examen du SSIAP 1, avant les révisions A3P."
       },
       {
         "start": "2028-06-26",
@@ -242,6 +252,9 @@
         "title": "Examen A3P",
         "description": "Tu termines le parcours par l’examen de protection rapprochée."
       }
+    ],
+    "nonTeachingDates": [
+      "2028-04-17"
     ]
   }
 ]

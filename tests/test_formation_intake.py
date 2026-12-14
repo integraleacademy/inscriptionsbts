@@ -325,6 +325,16 @@ def test_security_intake_selection_and_receipts(client, monkeypatch, key, period
     assert len(page.select('input[name=security_session]')) == 2
     panel = page.select_one(f'[data-intake-panel="{key}"]')
     assert exam in panel.text
+    assert 'Aucun cours le samedi ni le dimanche' in guide.text
+    assert 'Aucun cours le samedi ni le dimanche' in panel.text
+    if key == 'juin-2027':
+        for dates in ('15 janvier au 13 avril 2028', '14 au 27 avril 2028', '28 avril 2028',
+                      '29 avril au 25 juin 2028', '26 au 29 juin 2028'):
+            assert dates in panel.text
+        assert '70 h sur 9 jours' in panel.text and 'le 17 avril' in panel.text
+        assert '9 au 22 juin 2028' not in panel.text and '23 juin 2028' not in panel.text
+    else:
+        assert '1er au 14 décembre 2027' in panel.text and '15 décembre 2027' in panel.text
     target = panel.select_one('a')['href']
     assert target == f'/parcoursalternance/planning/{key}.pdf'
     result = client.get(target)

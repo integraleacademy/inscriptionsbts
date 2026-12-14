@@ -12,6 +12,7 @@
       <a target="_blank" rel="noopener" href="{{ url_for('security_planning', session_key=key) }}">Planning de {{ entry.name|lower }} (PDF)</a>
     </div>
     {% endfor %}
+    <p class="fineprint">Aucun cours le samedi ni le dimanche. Les jours en entreprise suivent le planning de ton employeur.</p>
   </section>
   {% endif %}
   {% if is_bachelor %}
