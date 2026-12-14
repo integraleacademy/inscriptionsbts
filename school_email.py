@@ -18,7 +18,6 @@ SENDERS = {
                     mobile='07 69 39 04 57', mobile_link='+33769390457'),
 }
 BTS_ADVISER = {**SENDERS['aurelie'], 'role': 'Responsable des BTS'}
-BTS_ADMISSIONS_CONTACT = {**BTS_ADVISER, 'name': 'Aurélie Chaussé'}
 LAYOUTS = {'crm': 'Signature CRM', 'letter': 'Courrier personnel'}
 DEFAULT_ACCENT = 'On avance avec vous.'
 

@@ -436,7 +436,7 @@ passées sont grisées et leur restriction est explicitement expliquée.
   session. « Envoyé » signifie accepté par le fournisseur, pas nécessairement lu.
 - La messagerie et le compositeur de la fiche étudiante proposent les mêmes
   **Signature CRM** (bandeau bleu) et **Courrier personnel**,
-  avec les expéditeurs Clément VAILLANT et Aurélie CHAUSSEZ. Leur nom, adresse
+  avec les expéditeurs Clément VAILLANT et Aurélie BAYARD-CHAUSSEZ. Leur nom, adresse
   d’envoi, adresse de réponse, fonction et memoji rond sont liés au choix effectué.
   L’identité et le HTML sont figés ensemble dans l’aperçu (`sender_json`, migration
   additive) ; les aperçus historiques conservent leur identité d’origine.

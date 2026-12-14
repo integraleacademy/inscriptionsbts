@@ -11,7 +11,7 @@ from uuid import uuid4
 
 from flask import abort, jsonify, redirect, render_template, request, send_file, url_for
 from brochure_prospects import parse_contact, prospect_directory, save_contact
-from school_email import BTS_ADMISSIONS_CONTACT, render_bts_email
+from school_email import BTS_ADVISER, render_bts_email
 from training_programs import BTS_LABELS
 from utils import MailOutcomeUnknown
 
@@ -52,7 +52,7 @@ def brochure_email(row):
         template='emails/brochure_bts.html', first=row['prenom'], course=BTS_LABELS[code],
         download_url=f"{ADMISSIONS}/brochures/bts/{row['token']}",
         apply_url=f'https://admissions.integraleconnect.com/candidature?bts={code}',
-        sender=BTS_ADMISSIONS_CONTACT, closing='Bien cordialement,',
+        sender=BTS_ADVISER, closing='Bien cordialement,',
     )
 
 
@@ -72,9 +72,9 @@ def deliver_next(connect, send, now):
         try:
             accepted = send(
                 row['email'], f"Votre brochure BTS {row['bts']} · Intégrale Academy", brochure_email(row),
-                sender_email=BTS_ADMISSIONS_CONTACT['email'],
-                sender_name=f"{BTS_ADMISSIONS_CONTACT['name']} · Intégrale Academy",
-                reply_to=BTS_ADMISSIONS_CONTACT['email'], copy_admin=False, private=True, idempotency_key=row['mail_key'],
+                sender_email=BTS_ADVISER['email'],
+                sender_name=f"{BTS_ADVISER['name']} · Intégrale Academy",
+                reply_to=BTS_ADVISER['email'], copy_admin=False, private=True, idempotency_key=row['mail_key'],
             )
         except MailOutcomeUnknown:
             accepted = False

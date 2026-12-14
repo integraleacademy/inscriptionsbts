@@ -60,6 +60,8 @@ def test_generation_download_word_pdf_revision_and_no_duplicate(london):
     word = london.get(f'/admin/candidat/london/londres/conventions/{vid}/docx')
     doc = Document(BytesIO(word.data)); content = '\n'.join(p.text for p in doc.paragraphs)
     assert 'Entreprise Exemple' in content and '08/11/2027' in content
+    assert content.count('Aurélie BAYARD-CHAUSSEZ') == 2
+    assert 'Aurélie BAYARD-CHAUSSEZ' in ' '.join(text.split())
     assert 'LONDONFIELD_' not in content and '[sc_' not in content
     assert post(london, data(london)).status_code == 200 and len(versions()) == 1
     assert post(london, data(london, mobility_start='2027-11-09')).status_code == 200

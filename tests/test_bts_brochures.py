@@ -43,17 +43,18 @@ def test_email_and_pdf_match_requested_course(client, code, monkeypatch):
     message = transport.call_args.kwargs['json']
     assert message['to'] == [{'email': 'camille@example.test'}] and code in message['subject']
     assert message['sender'] == message['replyTo'] == {
-        'name': 'Aurélie Chaussé · Intégrale Academy', 'email': 'aurelie@integraleacademy.com',
+        'name': 'Aurélie BAYARD-CHAUSSEZ · Intégrale Academy', 'email': 'aurelie@integraleacademy.com',
     }
     body = BeautifulSoup(message['htmlContent'], 'html.parser')
     copy = ' '.join(body.stripped_strings)
     assert 'Bonjour Camille' in copy
     assert f'Je fais suite à votre demande de renseignements concernant notre {BTS_LABELS[code]}' in copy
-    assert body.select_one('.email-signature strong').text == 'Aurélie Chaussé'
+    assert body.select_one('.email-signature strong').text == 'Aurélie BAYARD-CHAUSSEZ'
+    assert 'Aurélie BAYARD-CHAUSSEZ' in message['textContent']
     assert 'Responsable des BTS' in body.select_one('.email-signature').get_text()
     assert 'sur le campus de Puget-sur-Argens en présentiel ou 100 % en ligne à distance en visioconférence' in copy
     assert '0 € de frais de scolarité' in copy and 'dans le cadre du contrat d’apprentissage' in copy
-    assert all(phrase not in copy.casefold() for phrase in ('en direct', 'entreprise', '12 pages', 'bayard'))
+    assert all(phrase not in copy.casefold() for phrase in ('en direct', 'entreprise', '12 pages'))
     download = '/brochures/bts/' + token
     assert body.find('a', string='Télécharger la brochure')['href'].endswith(download)
     application_link = body.find('a', string='Compléter mon dossier de candidature')['href']

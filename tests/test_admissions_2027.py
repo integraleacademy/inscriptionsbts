@@ -396,7 +396,8 @@ def test_preparation_precedes_small_question_groups_without_changing_other_pages
         assert (Path(application.app.root_path) / image['src'].lstrip('/')).is_file()
     assert guide.select_one('.preparation-more') is None
     adviser = guide.select_one('.preparation-adviser')
-    assert adviser is not None and 'Aurélie' in adviser.get_text()
+    assert adviser.select_one('#preparation-adviser-title').get_text(strip=True) == 'Aurélie BAYARD-CHAUSSEZ'
+    assert page.select_one('.aside-help span').get_text(strip=True) == 'Aurélie BAYARD-CHAUSSEZ · Responsable des BTS'
     assert adviser.select_one('a[href="tel:+33487830615"]')
     assert adviser.select_one('a[href="mailto:aurelie@integraleacademy.com"]')
     assert (Path(application.app.root_path) / adviser.select_one('img')['src'].lstrip('/')).is_file()
