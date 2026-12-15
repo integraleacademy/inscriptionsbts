@@ -57,6 +57,8 @@ def _schema(conn):
 def prepare_workflow(row, kind, data):
     """Pure preparation: planned database changes are applied only on confirmation."""
     row = dict(row)
+    if row.get('bts_duplicate_of'):
+        raise ValueError('Ce dépôt est regroupé. Ouvrez la fiche principale pour continuer.')
     item = dict(cid=row['id'], name=person_name(row.get('nom'),row.get('prenom')),
                 snapshot=_hash(_json(row)), changes={}, messages=[], files=[], warnings=[])
     changes = item['changes']

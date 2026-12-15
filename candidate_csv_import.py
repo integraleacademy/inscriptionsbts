@@ -70,7 +70,7 @@ def process_import(conn, records, apply):
         if key in seen:
             raise ValueError(f'Ligne {number} : adresse e-mail répétée pour la même rentrée dans le CSV.')
         seen.add(key)
-        matches = conn.execute("""SELECT * FROM candidats WHERE rentree_annee=? AND
+        matches = conn.execute("""SELECT * FROM candidats WHERE bts_duplicate_of IS NULL AND rentree_annee=? AND
             (lower(trim(email))=? OR date_naissance=?)""", (key[0], key[1],row['date_naissance'])).fetchall()
         def same_name(existing):
             return all(str(existing[k] or '').strip().casefold()==row[k].casefold() for k in ('nom','prenom'))

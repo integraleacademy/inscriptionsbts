@@ -33,6 +33,20 @@
   <nav class="sheet-tabs" role="tablist" aria-label="Rubriques du dossier">{% for key,label,symbol in [('informations','Informations','person'),('projet','Projet & parcours','briefcase'),('contrat-apprentissage','Contrat d’apprentissage','file'),('assiduite','Assiduité','clock'),('pedagogie','Pédagogie','book'),('cyclades','CYCLADES','file'),('londres','Londres','globe'),('documents','Documents','file'),('communication','Communication','chat'),('emails','E-mails envoyés','mail'),('historique','Historique','clock')] if (key != 'londres' or (row.mode == 'presentiel' and row.bts in bts_codes)) and (key != 'cyclades' or row.bts in bts_codes) %}<button type="button" role="tab" id="tab-{{ key }}" aria-controls="panel-{{ key }}" aria-selected="{{ 'true' if loop.first else 'false' }}" data-tab-target="{{ key }}" class="{{ 'active' if loop.first else '' }}">{{ icon(symbol) }} {{ label }}{% if key == 'documents' and row.nouveau_doc %}<i class="new-doc-dot" title="Nouveau document"></i>{% endif %}</button>{% endfor %}</nav>
   <div class="sheet-layout"><div class="sheet-main-column">
     <section id="panel-informations" role="tabpanel" aria-labelledby="tab-informations" class="sheet-panel">
+      {% for other in matching_deposits + linked_deposits %}
+      {% set grouped = other in linked_deposits %}
+      <section class="sheet-card">
+        <h2>{{ 'Dépôts regroupés' if grouped else 'Deux dépôts identiques' }}</h2>
+        <p>{% if grouped %}Le dépôt {{ other.numero_dossier }} est rattaché à cette fiche. Ses pièces et son historique sont conservés.
+        {% else %}Les réponses et les fichiers du dépôt {{ other.numero_dossier }} sont identiques à ceux de cette fiche.
+        Le regroupement garde le dossier {{ row.numero_dossier }} pour le suivi et la commission. Vous pourrez le défaire.{% endif %}</p>
+        <form method="post" action="{{ url_for('admin_bts_duplicate', cid=row.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ candidate_message_csrf() }}">
+          <input type="hidden" name="other_id" value="{{ other.id }}">
+          <button type="submit" class="btn" name="action" value="{{ 'restore' if grouped else 'group' }}">{{ 'Dissocier les deux dossiers' if grouped else 'Regrouper les deux dépôts' }}</button>
+        </form>
+      </section>
+      {% endfor %}
       <section class="sheet-card" aria-labelledby="student-access-title">
         <h2 id="student-access-title">Accès à l’espace étudiant</h2>
         <dl class="sheet-facts">

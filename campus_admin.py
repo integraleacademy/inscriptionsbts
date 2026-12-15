@@ -198,7 +198,7 @@ def register_campus_admin(app, db_connect, require_admin):
         results=[]
         if query:
             with closing(db_connect()) as conn:
-                for r in conn.execute('SELECT id,nom,prenom,bts,mode,rentree_annee,email,numero_dossier FROM candidats ORDER BY nom,prenom'):
+                for r in conn.execute('SELECT id,nom,prenom,bts,mode,rentree_annee,email,numero_dossier FROM candidats WHERE bts_duplicate_of IS NULL ORDER BY nom,prenom'):
                     if all(w in key(' '.join(str(r[k] or '') for k in ('nom','prenom','bts','email','numero_dossier'))) for w in query.split()):
                         results.append(dict(label=person_name(r['nom'],r['prenom']), detail=f"{program_name(r['bts'])} · {r['rentree_annee'] or 2026}", mode=r['mode'], url='/admin/candidat/'+r['id'],kind='Étudiant'))
                         if len(results)>=15: break

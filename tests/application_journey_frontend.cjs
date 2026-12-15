@@ -6,7 +6,7 @@ const {JSDOM} = require('jsdom');
 const html = fs.readFileSync(process.argv[2], 'utf8');
 let checks = 0;
 function check(condition, message) { assert.ok(condition, message); checks++; }
-function setup({preview = true, saved = null} = {}) {
+function setup({preview = true, saved = null, repeat = false, failDialog = false} = {}) {
   const dom = new JSDOM(html, {url: 'https://example.test/candidature', runScripts: 'outside-only'});
   const w = dom.window, d = w.document, form = d.getElementById('application-form');
   w.matchMedia = () => ({matches: true});
@@ -14,10 +14,13 @@ function setup({preview = true, saved = null} = {}) {
   const calls = [];
   w.fetch = async (url, options) => {
     calls.push({url, options});
-    return {ok: true, headers: {get: () => 'application/json'}, json: async () => ({success: true, ok: true, redirect: '/espace/test-only'})};
+    return {ok: true, headers: {get: () => 'application/json'}, json: async () => ({success: true, ok: true, already_received: repeat, redirect: repeat ? '/espace/connexion' : '/espace/test-only'})};
   };
   let celebrated = false;
-  w.BTSAdmissionCelebration = {show: () => { celebrated = true; }};
+  w.BTSAdmissionCelebration = {show: () => {
+    celebrated = true;
+    if (failDialog) throw new Error('Dialog unavailable');
+  }};
   form.dataset.preview = String(preview);
   if (!preview) {
     d.getElementById('send-application').disabled = false;
@@ -100,8 +103,8 @@ function setup({preview = true, saved = null} = {}) {
     check(calls.length === 0, 'Preview produced no draft or application request');
     dom.window.close();
   }
-  {
-    const {dom,d,form,calls,click,current,choose,fill,file,w,celebrated} = setup({preview:false});
+  for (const opts of [{}, {repeat:true}, {failDialog:true}]) {
+    const {dom,d,form,calls,click,current,choose,fill,file,w,celebrated} = setup({preview:false, ...opts});
     click('start-application'); click('start-bts'); click('next-step');
     check(current() === 'formation' && !d.getElementById('application-error').hidden, 'BTS selection is required');
     choose('bts','MCO'); click('next-step'); click('next-step');
@@ -147,7 +150,13 @@ function setup({preview = true, saved = null} = {}) {
     form.elements.consent.checked = true;
     form.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
     await new Promise(resolve => setImmediate(resolve));
-    check(calls.length === 1 && calls[0].url.endsWith('/submit') && celebrated(), 'Valid application makes one mocked submission and opens confirmation');
+    check(calls.length === 1 && calls[0].url.endsWith('/submit') && celebrated(), 'Valid application makes one mocked submission and requests confirmation');
+    const notice = d.getElementById('application-notice');
+    check(!notice.hidden && notice.textContent.includes(opts.repeat ? 'déjà reçu' : 'bien été reçue'), 'Inline confirmation reflects server receipt');
+    if (opts.failDialog) check(notice.querySelector('a').pathname === '/espace/connexion', 'A failed dialog offers safe access');
+    form.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
+    await new Promise(resolve => setImmediate(resolve));
+    check(calls.length === 1 && d.getElementById('send-application').disabled, 'A confirmed application stays locked even if the dialog failed');
     check(!calls[0].options.body.has('resp_nom') && !calls[0].options.body.has('mos_parcours'), 'Submitted payload excludes skipped fields');
     dom.window.close();
   }

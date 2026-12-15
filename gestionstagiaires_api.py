@@ -100,6 +100,8 @@ def register_gestionstagiaires_api(app, connect, upload_dir):
             conn.create_function("bts_normalized", 1, normalized)
             haystack = "bts_normalized(COALESCE(nom,'') || ' ' || COALESCE(prenom,'') || ' ' || COALESCE(email,'') || ' ' || COALESCE(numero_dossier,''))"
             query = "SELECT " + ",".join(SEARCH_FIELDS) + " FROM candidats WHERE "
+            if 'bts_duplicate_of' in {r[1] for r in conn.execute('PRAGMA table_info(candidats)')}:
+                query += "bts_duplicate_of IS NULL AND "
             query += " AND ".join("instr(" + haystack + ", ?) > 0" for _ in terms)
             rows = conn.execute(query + " ORDER BY nom,prenom,id LIMIT 21", terms).fetchall()
         finally:

@@ -347,9 +347,53 @@
         return;
       }
     }
-    submitting=true;document.body.classList.add('application-sending');send.disabled=true;save.disabled=true;previous.disabled=true;send.textContent='Envoi de ta candidature…';form.setAttribute('aria-busy','true');
-    try{const res=await fetch(form.action,{method:'POST',headers:{Accept:'application/json'},body:new FormData(form)}); const type=res.headers.get('content-type') || ''; if(!type.includes('application/json')) throw new Error('L’envoi n’a pas pu être confirmé. Réessaie ou contacte notre équipe.'); const data=await res.json();if(!res.ok || !data.ok)throw new Error(data.error || 'Impossible de transmettre ta candidature.');document.body.classList.remove('application-sending'); if(window.BTSAdmissionCelebration) await window.BTSAdmissionCelebration.show(data.redirect); else window.location.assign(data.redirect);}
-    catch(err){showMessage(err.message);document.body.classList.remove('application-sending');submitting=false;send.disabled=false;save.disabled=false;previous.disabled=false;send.textContent='Envoyer ma candidature';form.removeAttribute('aria-busy');}
+    submitting = true;
+    document.body.classList.add('application-sending');
+    send.disabled = save.disabled = previous.disabled = true;
+    send.textContent = 'Envoi de ta candidature…';
+    form.setAttribute('aria-busy', 'true');
+    error.hidden = notice.hidden = true;
+    let data;
+    let failure = 'La réception de ton dossier n’a pas pu être confirmée. Tu peux réessayer ou contacter notre équipe.';
+    try {
+      const res = await fetch(form.action, {method: 'POST', headers: {Accept: 'application/json'}, body: new FormData(form)});
+      if (res.status === 413) failure = 'Le dossier dépasse 50 Mo. Ajoute des fichiers plus légers.';
+      if (!(res.headers.get('content-type') || '').includes('application/json')) throw new Error();
+      data = await res.json();
+      if (!res.ok || !data.ok) {
+        failure = data.error || failure;
+        throw new Error();
+      }
+    } catch {
+      showMessage(failure);
+      submitting = false;
+      send.disabled = save.disabled = previous.disabled = false;
+      send.textContent = 'Envoyer ma candidature';
+      return;
+    } finally {
+      document.body.classList.remove('application-sending');
+      form.removeAttribute('aria-busy');
+    }
+
+    // The server has committed. Even a failed dialog or animation must never invite another POST.
+    send.textContent = 'Candidature reçue';
+    const message = data.already_received
+      ? 'Nous avons déjà reçu ta candidature pour ce BTS et cette rentrée. Ton dossier initial est conservé. Pour le modifier, contacte l’équipe des admissions.'
+      : 'Ta candidature a bien été reçue. Tu peux suivre son avancement dans ton espace candidat.';
+    showMessage(message, false);
+    try {
+      if (data.already_received) {
+        document.getElementById('celebration-message').textContent = message;
+        document.querySelector('.celebration-next p').textContent = 'Retrouve ton dossier dans ton espace candidat avec tes identifiants.';
+      }
+      await window.BTSAdmissionCelebration.show(data.redirect);
+    } catch {
+      const link = document.createElement('a');
+      link.href = '/espace/connexion';
+      link.textContent = 'Accéder à mon espace candidat';
+      notice.append(' ', link);
+      notice.scrollIntoView({block:'center'});
+    }
   });
   const saved=JSON.parse(document.getElementById('saved-application').textContent || 'null');
   if(saved) Object.entries(saved).forEach(([key,val]) => { [...form.elements].filter(x=>x.name===key&&x.type!=='file').forEach(input=>{if(['radio','checkbox'].includes(input.type))input.checked=Array.isArray(val)?val.includes(input.value):input.value===String(val);else input.value=val;}); });

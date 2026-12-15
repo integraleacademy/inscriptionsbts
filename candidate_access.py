@@ -194,8 +194,10 @@ def register_candidate_access(app, db_connect, send_mail, log_event=None):
         return True
 
     def grouped_accounts(conn, identifier):
-        rows = conn.execute('''SELECT id,nom,prenom,date_naissance,email,slug_public,rentree_annee,created_at,bts
-            FROM candidats ORDER BY COALESCE(rentree_annee,2026) DESC,created_at DESC''').fetchall()
+        columns = {r[1] for r in conn.execute('PRAGMA table_info(candidats)')}
+        active = 'WHERE bts_duplicate_of IS NULL' if 'bts_duplicate_of' in columns else ''
+        rows = conn.execute(f'''SELECT id,nom,prenom,date_naissance,email,slug_public,rentree_annee,created_at,bts
+            FROM candidats {active} ORDER BY COALESCE(rentree_annee,2026) DESC,created_at DESC''').fetchall()
         groups = {}
         for row in rows:
             email = (row['email'] or '').strip().casefold()

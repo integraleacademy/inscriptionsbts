@@ -12,7 +12,7 @@ from place_search import register_place_search
 from candidate_access import (
     ensure_student_login_activity, get_authenticated_student, register_candidate_access, student_access_status,
 )
-from candidate_messages import register_candidate_messages
+from candidate_messages import register_candidate_messages, _equal as same_csrf_token
 from candidate_photos import photo_response, register_candidate_photos
 from formation_intake import admission_titles, open_title_promotions, ensure_schema as ensure_formation_schema, register_formation_intake
 from branded_email import brand_existing_email, brevo_alert_html
@@ -26,6 +26,7 @@ from candidate_email_history import email_preview, history as candidate_email_hi
 from email_archive import archived_body, preview_html
 from candidate_csv_import import register_candidate_import
 from candidate_creation import register_candidate_creation
+from bts_applications import duplicate_options, group_duplicate, record_application
 from candidate_project import project_context, register_candidate_project
 from candidate_pdf import application_pdf
 from opco_contracts import directory_contracts
@@ -55,7 +56,7 @@ from campaign import (ADMISSION_YEAR, OPENS_AT, OPENING_LABEL, BACHELOR_OPENING_
                       BACHELOR_YEAR, bachelor_is_open, campaign_is_open, candidate_year)
 from flask import Flask, g, render_template, request, redirect, url_for, send_file, session, abort, jsonify, flash
 from werkzeug.utils import secure_filename
-from utils import send_mail, send_sms_brevo, dossier_number, new_token, sign_token, make_signed_link
+from utils import send_mail, send_sms_brevo, new_token, sign_token, make_signed_link
 from dotenv import load_dotenv
 from parcoursup import bp_parcoursup
 from sms_templates import sms_text
@@ -743,7 +744,8 @@ CREATE TABLE IF NOT EXISTS candidats (
     ypareo_sync_at TEXT,
     date_validee TEXT, date_confirmee TEXT, date_reconfirmee TEXT,
     slug_public TEXT,
-    rentree_annee INTEGER NOT NULL DEFAULT 2026
+    rentree_annee INTEGER NOT NULL DEFAULT 2026,
+    bts_duplicate_of TEXT
 );
 """)
 
@@ -912,12 +914,6 @@ def send_dossier_mail(row, subject, html, kind):
               dict(type=kind, canal='email', destinataire=recipient, objet=subject,
                    message=archived_body(html), message_id=str(provider or '')), html)
 
-
-def get_counter_for_today(conn):
-    cur = conn.cursor()
-    cur.execute("SELECT COUNT(*) FROM candidats WHERE DATE(created_at) = DATE(?)", (datetime.now().isoformat(),))
-    c = cur.fetchone()[0]
-    return c + 1
 
 def require_admin():
     return session.get("admin_ok", False)
@@ -1516,133 +1512,48 @@ def submit():
     error = validate_application(form, request.files)
     if error:
         return jsonify(ok=False, error=error), 400
-    conn = db()
-    cur = conn.cursor()
-    counter = get_counter_for_today(conn)
-    numero = dossier_number(counter=counter, year=ADMISSION_YEAR)
+    with closing(db()) as conn:
+        row = record_application(conn, form, ADMISSION_YEAR, guided_application_fields(form), guided_uploads)
 
-    form_overrides = guided_application_fields(form)
-    form_overrides["rentree_annee"] = ADMISSION_YEAR
-
-    # 🧩 Création du candidat
-    cand_id = str(uuid.uuid4())
-    now = datetime.now().isoformat()
-
-    # 📎 Sauvegarde des fichiers
-    documents = guided_uploads(cand_id)
-    token_confirm = new_token()
-    token_confirm_exp = (datetime.now() + timedelta(days=30)).isoformat()
-
-    cur.execute("PRAGMA table_info(candidats)")
-    cols = [r[1] for r in cur.fetchall()]
-    placeholders = ",".join(["?"] * len(cols))
-    sql = f"INSERT INTO candidats ({','.join(cols)}) VALUES ({placeholders})"
-
-    values = []
-    for c in cols:
-        if c == "id":
-            values.append(cand_id)
-        elif c == "numero_dossier":
-            values.append(numero)
-        elif c in ("created_at", "updated_at", "review_started_at"):
-            values.append(now)
-        elif "fichiers" in c:
-            values.append(documents.get(c, "[]"))
-        elif "verif_docs" in c or "replace_meta" in c:
-            values.append("{}")
-        elif c == "nouveau_doc":
-            values.append(0)
-        elif c in ("permis_b", "est_mineur"):
-            values.append(int(form_overrides.get(c, 0)))
-        elif "label" in c:
-            values.append(form_overrides.get(c, 0))
-        elif c == "statut":
-            values.append("preinscription")
-        elif c == "token_confirm":
-            values.append(token_confirm)
-        elif c == "token_confirm_exp":
-            values.append(token_confirm_exp)
-        elif c in ("token_reconfirm", "token_reconfirm_exp", "commentaires",
-                   "date_validee", "date_confirmee", "date_reconfirmee"):
-            values.append("")
-        elif c == "slug_public":
-            values.append("")
-        else:
-            values.append(form_overrides.get(c, form.get(c, "")))
-
-    cur.execute(sql, tuple(values))
-    conn.commit()
-
-    # 🧾 Logs et mails
-    candidat = {
-        "id": cand_id,
-        "numero_dossier": numero,
-        "email": form.get("email", ""),
-        "prenom": form.get("prenom", "")
-    }
-    log_event(candidat, "PREINSCRIPTION_RECU", {"email": candidat["email"]})
-
-    cur.execute("SELECT slug_public FROM candidats WHERE id=?", (cand_id,))
-    row = cur.fetchone()
-    slug = row[0] if row and row[0] else uuid.uuid4().hex[:10]
-    if not row or not row[0]:
-        cur.execute("UPDATE candidats SET slug_public=? WHERE id=?", (slug, cand_id))
-        conn.commit()
-
-    lien_espace = url_for("espace_candidat", slug=slug, _external=True)
-
-    # 🔹 Préparation des libellés pour le mail
-    bts_code = (form.get("bts") or "").strip().upper()
-    bts_label = BTS_LABELS.get(bts_code, form.get("bts"))
-
-    mode_raw = form.get("mode", "") or ""
-    if "dist" in mode_raw.lower():
-        mode_label_email = "💻 À distance 100% en ligne (visioconférence)"
+    # A repeat submission is not proof of ownership of the original private link.
+    if row is None:
+        destination = url_for("candidate_login")
     else:
-        mode_label_email = "🏫 En présentiel à Puget-sur-Argens (Var, 83)"
-
-    # ✉️ Mail accusé de réception
-    html = mail_html(
-        "accuse_reception",
-        rentree_annee=ADMISSION_YEAR,
-        prenom=form.get("prenom", ""),
-        bts_label=bts_label,
-        lien_espace=lien_espace,
-
-        numero_dossier=numero,
-        form_nom=form.get("nom", ""),
-        form_prenom=form.get("prenom", ""),
-        form_email=form.get("email", ""),
-        form_tel=form.get("tel", ""),
-        form_mode_label=mode_label_email,
-    )
-    send_dossier_mail(candidat, "Nous avons bien reçu votre candidature – Intégrale Academy", html, "accuse_reception")
-
-    # SMS accusé réception
-    tel = (form.get("tel", "") or "").replace(" ", "")
-    if tel.startswith("0"):
-        tel = "+33" + tel[1:]
-    bts_label = BTS_LABELS.get((form.get("bts") or "").strip().upper(), form.get("bts"))
-    msg = sms_text(
-        "accuse_reception",
-        prenom=form.get("prenom", ""),
-        bts_label=bts_label,
-        lien_espace=lien_espace
-    )
-    send_sms_brevo(tel, msg)
-    log_event(candidat, "SMS_ENVOYE", {"type": "accuse_reception", "tel": tel})
-
-    # Notification email to the admin inbox disabled on request.
+        destination = url_for("espace_candidat", slug=row["slug_public"])
+        send_application_receipts(row)
 
     if request.accept_mimetypes.best == "application/json":
-        return jsonify(ok=True, redirect=lien_espace)
-    return redirect(lien_espace)
+        return jsonify(ok=True, redirect=destination, already_received=row is None), 200, {"Cache-Control": "no-store"}
+    return redirect(destination)
 
 
+def send_application_receipts(row):
+    """A provider error after commit must not turn a successful deposit into a retry."""
+    link = candidate_dossier_url(row["slug_public"])
+    label = BTS_LABELS.get(row["bts"], row["bts"])
+    mode = ("💻 À distance 100% en ligne (visioconférence)" if row["mode"] == "distanciel"
+            else "🏫 En présentiel à Puget-sur-Argens (Var, 83)")
+    try:
+        html = mail_html(
+            "accuse_reception", rentree_annee=ADMISSION_YEAR, prenom=row["prenom"],
+            bts_label=label, lien_espace=link, numero_dossier=row["numero_dossier"],
+            form_nom=row["nom"], form_prenom=row["prenom"], form_email=row["email"],
+            form_tel=row["tel"], form_mode_label=mode,
+        )
+        send_dossier_mail(row, "Nous avons bien reçu votre candidature – Intégrale Academy", html, "accuse_reception")
+    except Exception:
+        app.logger.exception("Échec de l’accusé de réception BTS par e-mail")
+        log_event(row, "MESSAGE_ECHEC", {"type": "accuse_reception", "canal": "email"})
 
-
-
-
+    tel = "+33" + row["tel"][1:]
+    try:
+        msg = sms_text("accuse_reception", prenom=row["prenom"], bts_label=label, lien_espace=link)
+        sent = send_sms_brevo(tel, msg)
+    except Exception:
+        app.logger.exception("Échec de l’accusé de réception BTS par SMS")
+        sent = False
+    log_event(row, "SMS_ENVOYE" if sent else "MESSAGE_ECHEC",
+              {"type": "accuse_reception", "canal": "sms", "tel": tel})
 
 
 # ---------------- Admin ----------------
@@ -1659,8 +1570,11 @@ def _admin_filtered_rows(args, *, admission_only=False):
 
     conn = db()
     cur = conn.cursor()
-    cur.execute("SELECT * FROM candidats ORDER BY created_at DESC")
+    cur.execute("SELECT * FROM candidats WHERE bts_duplicate_of IS NULL ORDER BY created_at DESC")
     rows = [dict(r) for r in cur.fetchall()]
+    matching_originals = {r[0] for r in conn.execute(
+        'SELECT bts_duplicate_of FROM candidats WHERE bts_duplicate_of IS NOT NULL AND instr(lower(numero_dossier),?)>0',
+        (q,))} if q else set()
     if not admission_only:
         annotate_candidate_statuses(conn, rows)
     conn.close()
@@ -1672,7 +1586,7 @@ def _admin_filtered_rows(args, *, admission_only=False):
         ok = flt_year == "all" or str(candidate_year(row)) == flt_year
         if q:
             blob = " ".join([str(row.get(k, "")) for k in ("nom", "prenom", "email", "tel", "bts", "numero_dossier")] + [program_name(row.get("bts"))]).lower()
-            ok &= q in blob
+            ok &= q in blob or row["id"] in matching_originals
         if flt_bts:
             ok &= row.get("bts", "") == flt_bts
         if flt_statut and not flt_carte_manquante:
@@ -1737,7 +1651,10 @@ def admin_candidate_sheet(cid):
     with closing(db()) as conn:
         row = get_candidat(conn, cid)
         if row:
+            if row.get('bts_duplicate_of'):
+                return redirect(url_for('admin_candidate_sheet', cid=row['bts_duplicate_of']))
             school_context = sheet_context(conn, cid)
+            school_context['linked_deposits'], school_context['matching_deposits'] = duplicate_options(conn, row, UPLOAD_DIR)
             school_context['student_access'] = student_access_status(conn, cid)
             school_context['signed_copy'] = conn.execute(
                 'SELECT start,end,revision FROM student_card_copies WHERE candidate_id=?', (cid,)
@@ -1766,6 +1683,23 @@ def admin_candidate_sheet(cid):
         student_card_dates=student_card_dates(row),
         title=person_name(row.get('nom'), row.get('prenom')) + ' · Plateforme de gestion des BTS',
     )
+
+
+@app.post('/admin/candidat/<cid>/doublon')
+def admin_bts_duplicate(cid):
+    if not require_admin():
+        abort(403)
+    if not same_csrf_token(request.form.get('csrf_token'), session.get('_candidate_message_csrf')):
+        abort(400)
+    action = request.form.get('action')
+    with closing(db()) as conn, conn:
+        conn.execute('BEGIN IMMEDIATE')
+        original = get_candidat(conn, cid)
+        if not original or not group_duplicate(conn, original, request.form.get('other_id'), action, UPLOAD_DIR):
+            abort(409, description='Les dossiers ont changé. Rechargez la fiche pour vérifier les deux dépôts.')
+    flash('Dépôts regroupés. Les deux historiques et toutes les pièces sont conservés.'
+          if action == 'group' else 'Les deux dossiers sont de nouveau distincts.', 'success')
+    return redirect(url_for('admin_candidate_sheet', cid=cid), code=303)
 
 
 @app.get('/admin/candidat/<cid>/emails')
@@ -1850,9 +1784,8 @@ def admin_candidate_information(cid):
 
 @app.post('/admin/candidat/<cid>/parcours')
 def admin_candidate_mode(cid):
-    from candidate_messages import _equal
     if not require_admin(): abort(403)
-    if not _equal(request.headers.get('X-CSRF-Token'), session.get('_candidate_message_csrf')):
+    if not same_csrf_token(request.headers.get('X-CSRF-Token'), session.get('_candidate_message_csrf')):
         return jsonify(ok=False, error='La session a expiré. Rechargez la fiche.'), 400
     data = request.get_json(silent=True) or {}
     mode = data.get('mode')
@@ -2939,7 +2872,7 @@ def data_json():
     try:
         conn = db()
         cur = conn.cursor()
-        cur.execute("SELECT statut FROM candidats")
+        cur.execute("SELECT statut FROM candidats WHERE bts_duplicate_of IS NULL")
         rows = [r[0] for r in cur.fetchall()]
 
         # 🔍 Comptage : uniquement les statuts "candidature à traiter"
@@ -3087,6 +3020,12 @@ def espace_candidat(slug):
             row = conn.execute("SELECT * FROM candidats WHERE slug_public=?", (slug,)).fetchone()
         if not row:
             abort(404)
+        if dict(row).get('bts_duplicate_of'):
+            # Both original receipt links keep showing one current admission decision.
+            original = get_candidat(conn, row['bts_duplicate_of'])
+            if not original or any(original[key] != row[key] for key in ('nom','prenom','date_naissance','email')):
+                return redirect(url_for('candidate_login'))
+            row = original
         return render_candidate_portal(conn, dict(row), slug=slug)
 
 
@@ -3777,6 +3716,12 @@ def ensure_campaign_schema():
         columns = {r[1] for r in conn.execute("PRAGMA table_info(candidats)")}
         if "rentree_annee" not in columns:
             conn.execute("ALTER TABLE candidats ADD COLUMN rentree_annee INTEGER NOT NULL DEFAULT 2026")
+        if "bts_duplicate_of" not in columns:
+            conn.execute("ALTER TABLE candidats ADD COLUMN bts_duplicate_of TEXT")
+        conn.execute("CREATE INDEX IF NOT EXISTS bts_applicant ON candidats(rentree_annee,bts,date_naissance)")
+        conn.execute("CREATE INDEX IF NOT EXISTS bts_linked_deposits ON candidats(bts_duplicate_of) WHERE bts_duplicate_of IS NOT NULL")
+        conn.execute("""CREATE TRIGGER IF NOT EXISTS bts_original_removed AFTER DELETE ON candidats
+            BEGIN UPDATE candidats SET bts_duplicate_of=NULL WHERE bts_duplicate_of=OLD.id; END""")
         if "cherche_idf" not in columns:
             conn.execute("ALTER TABLE candidats ADD COLUMN cherche_idf TEXT")
         if "consent" not in columns:

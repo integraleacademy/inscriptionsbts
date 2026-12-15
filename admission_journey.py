@@ -88,7 +88,7 @@ def review_day(row, dates):
 
 
 def scheduled_commission(row, dates):
-    if row.get('statut') != 'preinscription' or not is_bts_program(row.get('bts')) or candidate_year(row) < ADMISSION_YEAR:
+    if row.get('bts_duplicate_of') or row.get('statut') != 'preinscription' or not is_bts_program(row.get('bts')) or candidate_year(row) < ADMISSION_YEAR:
         return None
     opened = review_day(row, dates)
     if not opened or any(dates.get(key) for key in ('validee', 'confirmee', 'reconfirmee', 'rentree')):
