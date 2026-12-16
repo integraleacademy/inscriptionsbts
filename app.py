@@ -161,6 +161,8 @@ def run_startup_integrity_checks():
         "templates/trainer_reports.html",
         "static/js/trainer-reports.js",
         "static/css/trainer-reports.css",
+        "grade_averages.py",
+        "report_appreciations.py",
         "report_cards.py",
         "report_cards_pdf.py",
         "templates/admin_reports.html",

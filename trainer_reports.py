@@ -183,5 +183,6 @@ def register_trainer_reports(app, *, connect, person, guard, check_csrf, csrf, s
         return secure(app.make_response(render_template('trainer_reports.html', scope=scope, args=args,
             title='Notes et appréciations · Intégrale Academy', trainer=who, csrf_token=csrf(),
             students=students, assessments=assessments, selected=selected, new=new, chosen=chosen,
+            subject_info=report['subjects'][0] if report['subjects'] else None,
             completed=completed, average=report['average'], default_day=min(max(today,start),end),
             number=reports.number, compact=reports.compact)))

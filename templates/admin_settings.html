@@ -13,7 +13,7 @@
 <div class="settings-app" data-csrf="{{ csrf_token }}">
   <header class="settings-heading"><p>VOTRE PLATEFORME BTS</p><h1>Les <em>paramètres.</em></h1><span>Gérez les connexions utilisées par votre équipe.</span></header>
   <details class="settings-card" id="openai" aria-labelledby="openai-title">
-    {{ card_summary('openai', 'spark', 'OpenAI', 'Référentiels BTS et rédaction des e-mails.', true) }}
+    {{ card_summary('openai', 'spark', 'OpenAI', 'Référentiels BTS, e-mails et appréciations des bulletins.', true) }}
     <div class="settings-content">
       <p id="openai-error" class="settings-message error" role="alert" hidden></p>
       <p id="openai-success" class="settings-message" role="status" hidden></p>
@@ -25,6 +25,13 @@
         <div class="settings-actions"><button id="openai-save" class="settings-button primary" type="submit">Enregistrer la clé</button><button id="openai-remove" class="settings-button danger" type="button" hidden>Retirer la clé</button></div>
       </form>
       <button id="openai-retry" class="settings-button" type="button" hidden>Réessayer</button>
+      {% if campus_csrf is defined %}
+      <div id="report-example" hidden>
+        <button type="button" class="settings-button" data-token="{{ campus_csrf() }}">Tester l’IA sur un bulletin fictif</button>
+        <p class="settings-help">L’essai utilise des notes et appréciations fictives en anglais et en culture générale. Aucun dossier étudiant n’est consulté ni modifié.</p>
+        <p class="settings-message" role="status" hidden></p>
+      </div>
+      {% endif %}
       <div class="settings-info"><p>L’utilisation de l’API est facturée sur votre compte OpenAI, séparément de l’abonnement ChatGPT.</p><a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer">Gérer mes clés sur OpenAI ↗</a></div>
     </div>
     <footer><span>La connexion est partagée par les administrateurs de la plateforme.</span><a href="/admin/matieres">Aller aux matières {{ icon('arrow') }}</a></footer>
@@ -37,6 +44,6 @@
     <div class="settings-content"><a class="settings-button" href="{{ url_for('admin_student_wallet') }}">Gérer le certificat Apple</a></div>
   </details>{% endif %}
 </div>
-<script src="{{ url_for('static', filename='js/admin-settings.js') }}?v=5" defer></script>
+<script src="{{ url_for('static', filename='js/admin-settings.js') }}?v=6" defer></script>
 {% endblock %}
 

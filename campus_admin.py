@@ -1,5 +1,6 @@
 """Enrollment directory, contextual student records and administration search."""
 import campus_rules
+import grade_averages
 from person_names import person_name
 from training_programs import program_name
 from contextlib import closing
@@ -74,15 +75,16 @@ def sheet_context(conn, cid):
         submissions = [dict(r) for r in conn.execute('SELECT r.id,r.status,r.submitted_at FROM absence_requests r JOIN student_attendance a ON a.id=r.attendance_id AND a.candidate_id=r.candidate_id WHERE r.candidate_id=? AND a.date>=? AND a.deleted=0 ORDER BY r.submitted_at DESC', (cid,campus_rules.TRACKING_START))]
     grades = [dict(r) for r in conn.execute('''SELECT h.id,h.title,h.evaluation_date,h.due_date,h.scale,h.coefficient,h.published,
         g.score,g.status,g.comment,
-        (SELECT group_concat(DISTINCT s.name) FROM teaching_homework_groups hg
-         JOIN planning_subject_catalog s ON s.id=hg.subject_id WHERE hg.homework_id=h.id) AS subject_name
+        hg.subject_id,s.name AS subject_name,p.bts
         FROM teaching_homework h LEFT JOIN teaching_grades g ON g.homework_id=h.id AND g.candidate_id=?
-        WHERE g.candidate_id IS NOT NULL OR EXISTS (SELECT 1 FROM teaching_homework_groups hg
-            JOIN student_promotions sp ON sp.promotion_id=hg.promotion_id WHERE hg.homework_id=h.id AND sp.candidate_id=?)
+        LEFT JOIN student_promotions sp ON sp.candidate_id=?
+        LEFT JOIN promotions p ON p.id=sp.promotion_id
+        LEFT JOIN teaching_homework_groups hg ON hg.homework_id=h.id AND hg.promotion_id=sp.promotion_id
+        LEFT JOIN planning_subject_catalog s ON s.id=hg.subject_id
+        WHERE g.candidate_id IS NOT NULL OR hg.subject_id IS NOT NULL
         ORDER BY h.evaluation_date DESC,h.created_at DESC''', (cid, cid))]
-    assessed = [g for g in grades if g['status']=='graded' and g['score'] is not None and g['scale']>0 and g['coefficient']>0]
-    weight = sum(g['coefficient'] for g in assessed)
-    average = round(sum(g['score']/g['scale']*20*g['coefficient'] for g in assessed)/weight,2) if weight else None
+    published = [g for g in grades if g['published'] and g['subject_id'] is not None]
+    average = grade_averages.cumulative(conn, published[0]['bts'], published) if published else None
     trip = None
     if conn.execute("SELECT 1 FROM sqlite_master WHERE name='voyage_londres_inscriptions'").fetchone():
         trip = conn.execute('SELECT * FROM voyage_londres_inscriptions WHERE candidat_id=?', (cid,)).fetchone()

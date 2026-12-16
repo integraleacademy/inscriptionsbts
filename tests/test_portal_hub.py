@@ -369,3 +369,19 @@ def test_employer_never_sees_zoom_details_or_early_statistics(env,monkeypatch):
     html = logged(env).get('/entreprise').text
     assert 'data-space="company"' in html and '1er janvier 2027' in html
     assert 'Temps d’absence' not in html and 'Justificatifs en attente' not in html
+
+
+def test_home_weights_subjects_once_using_the_course_diploma(hub):
+    with application.db() as conn:
+        conn.execute("""INSERT INTO planning_subject_diplomas VALUES('english','MOS','{"coefficient":4}')""")
+        conn.execute("""INSERT INTO planning_subject_diplomas VALUES('english','MCO','{"coefficient":3}')""")
+        conn.execute("""INSERT INTO planning_subject_catalog VALUES('security','Sécurité','secfixture','#123456',1)""")
+        conn.execute("""INSERT INTO planning_subject_diplomas VALUES('security','MOS','{"coefficient":8}')""")
+        conn.execute("""INSERT INTO teaching_homework(id,course_id,title,instructions,due_date,scale,coefficient,
+            published,created_at,updated_at,trainer_id,scope_migrated,evaluation_date)
+            VALUES('secu','','Sécurité','','2027-01-16',20,12,1,'now','now','t1',1,'2027-01-14')""")
+        conn.execute("""INSERT INTO teaching_homework_groups VALUES('secu','alice','security')""")
+        conn.execute("""INSERT INTO teaching_grades VALUES('secu','alice',9,'graded','','2027-01-14')""")
+    # English 15 x 4, security 9 x 8. The 12 on that single test stays within security.
+    page = BeautifulSoup(hub.get(HOME,follow_redirects=True).text,'html.parser')
+    assert [el.get_text(strip=True) for el in page.select('.ia-stats strong')][1]=='11 / 20'

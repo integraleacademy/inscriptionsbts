@@ -52,7 +52,12 @@
       tags.append(el('span', item.kind === 'evaluation' ? 'Évaluation' : 'Devoir', 'teach-tag'));
       if (teacher) tags.append(el('span', item.published ? 'Publié' : 'Brouillon', 'teach-tag ' + (item.published ? 'success' : 'warning')));
       heading.append(title, tags); article.append(heading);
-      article.append(el('p', (item.kind === 'evaluation' ? 'Évaluation du ' + date(item.evaluation_date) : 'À rendre le ' + date(item.due_date)) + ' · Sur ' + numeric(item.scale) + ' · Coefficient ' + numeric(item.coefficient)));
+      article.append(el('p', (item.kind === 'evaluation' ? 'Évaluation du ' + date(item.evaluation_date) : 'À rendre le ' + date(item.due_date)) + ' · Sur ' + numeric(item.scale) + ' · Coef. du devoir ' + numeric(item.coefficient)));
+      const group = item.groups.length === 1 ? item.groups[0] : null;
+      if (group) {
+        article.append(el('p', group.subject_coefficient == null ? 'Coef. matière provisoire 1' :
+          'Coef. matière ' + numeric(group.subject_coefficient) + ' · BTS ' + group.bts));
+      }
       if (item.instructions) article.append(el('div', item.instructions, 'teach-read-content'));
       if (teacher) {
         const actions = el('div', undefined, 'teach-inline'), edit = el('button', 'Modifier', 'teach-button'), notes = el('button', 'Saisir les notes', 'teach-button primary');

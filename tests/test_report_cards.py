@@ -68,10 +68,10 @@ def test_periods_and_class_statistics(reports):
     assert 'Relevé de notes et bulletins' in c.get('/admin/candidat/onsite').text
     assert c.get('/admin/recherche?q=bulletin').json['results'][0]['url'] == INDEX
     assert all(f'Semestre {i}' in index.text for i in range(1,5))
-    assert '13,00' in index.text and '11,50' in index.text and '10,00' in index.text
+    assert '15,33' in index.text and '12,67' in index.text and '10,00' in index.text
     page = c.get(INDEX+'?etudiant=onsite').text
     for word in ('Devoir initial','Oral de janvier','8 / 10','0 / 20','10,67','Absent',
-                 'Dispensé','Non noté','13,00','1 évaluation en brouillon'):
+                 'Dispensé','Non noté','15,33','1 évaluation en brouillon'):
         assert word in page
     for word in ('Non communiqué','Autre groupe','Avis BÊTA','Autre année','Semestre suivant','Confidentiel'):
         assert word not in page
@@ -94,7 +94,7 @@ def test_individual_pdfs_and_isolated_comments(reports):
     for token in ('Bulletin scolaire','Appréciation générale','Participation active','Bilan positif','10,67'):
         assert token in bulletin
     for doc in (sheet, bulletin):
-        assert 'Camille ALPHA' in doc and '13,00' in doc and '11,50' in doc
+        assert 'Camille ALPHA' in doc and '15,33' in doc and '12,67' in doc
         assert not any(word in doc for word in ('Avis BÊTA','Confidentiel','Non communiqué','Autre groupe','@example'))
     assert 'Bilan positif' not in c.get(INDEX+SHEET.replace('semestre=1','semestre=2')).text
     assert 'Bilan positif' not in c.get(INDEX+SHEET.replace('onsite','remote')).text
@@ -113,7 +113,7 @@ def test_zip_includes_only_students_with_results_and_handles_namesakes(reports):
         assert len(set(batch.namelist())) == 2
         docs = [PdfReader(BytesIO(batch.read(name))).pages[0].extract_text() for name in batch.namelist()]
     assert sum('Bilan positif' in p for p in docs) == 1
-    assert sum('13,00' in p for p in docs) == 1
+    assert sum('15,33' in p for p in docs) == 1
     with ZipFile(BytesIO(c.get(INDEX+'/promotion.zip?promotion=p1&semestre=2').data)) as batch:
         assert len(batch.namelist()) == 1
     assert c.get(INDEX+'/promotion.zip?promotion=p1&semestre=4').status_code == 400
@@ -187,9 +187,36 @@ def test_reports_follow_the_validated_intake_of_imported_second_years(reports):
     page = c.get(INDEX+'?promotion=p1').text
     assert 'aria-current="page">Semestre 3' in page
     assert 'Camille ALPHA' in page and 'Camille BÊTA' not in page
-    assert '13,00' in page
+    assert '15,33' in page
     url = INDEX+'/bulletin.pdf'+SHEET.replace('semestre=1','semestre=3')
     assert 'Camille ALPHA' in pdf_text(c.get(url))
     assert c.get(url.replace('onsite','remote')).status_code == 404
     with application.db() as conn:
         assert conn.execute("SELECT rentree_annee FROM promotions WHERE id='p1'").fetchone()[0] == 2026
+
+
+def test_exam_coefficients_apply_after_grading_and_only_to_the_right_bts(reports):
+    c, _, _ = reports
+    with application.db() as conn:
+        conn.execute("""UPDATE planning_subject_diplomas SET data='{"coefficient":4}' WHERE subject_id='s1' AND diploma_code='MCO'""")
+        conn.execute("""UPDATE planning_subject_diplomas SET data='{"coefficient":8}' WHERE subject_id='s2' AND diploma_code='MCO'""")
+        conn.execute("""INSERT OR REPLACE INTO planning_subject_diplomas VALUES('s1','MOS','{"coefficient":12}')""")
+    # s1 = (8/10 x 20 x 2 + 0)/3, s2 = 20. No intermediate rounding.
+    # (32/3 x 4 + 20 x 8)/12 = 16.888... and the other student has 10.
+    page = c.get(INDEX+SHEET).text
+    assert '16,89' in page and '13,44' in page and '10,67' in page
+    assert '16,89' in pdf_text(c.get(INDEX+'/bulletin.pdf'+SHEET))
+    assert '16,89' in pdf_text(c.get(INDEX+'/releve.pdf'+SHEET))
+    with application.db() as conn:
+        # Keep the first term only for comparison with the cumulative view.
+        conn.execute("UPDATE teaching_homework SET published=0 WHERE evaluation_date>'2027-01-31'")
+        from campus_admin import sheet_context
+        assert sheet_context(conn, 'onsite')['student_average'] == 16.89
+        # The number of homework entries for s2 does not change its weight.
+        add_assessment(conn, 'Devoir supplémentaire', '2027-01-16', subject='s2', score=20, coefficient=10)
+    assert '16,89' in c.get(INDEX+SHEET).text
+    with application.db() as conn:
+        conn.execute("""UPDATE planning_subject_diplomas SET data='{"coefficient":0}' WHERE subject_id='s2'""")
+    page = c.get(INDEX+SHEET).text
+    assert 'Le coefficient est à zéro pour Anglais' in page
+    assert '10,67' in page and '16,89' not in page

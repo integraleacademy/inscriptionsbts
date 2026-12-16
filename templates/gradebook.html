@@ -21,7 +21,7 @@
     <p class="gb-scope-note" id="gb-scope-note" hidden></p>
     <label>Titre<input id="gb-title" maxlength="160" required placeholder="Étude de cas, contrôle, oral, participation…"></label>
     <label>Consignes ou description<textarea id="gb-instructions" rows="4" maxlength="12000" placeholder="Consignes du travail à réaliser ou précisions sur l’évaluation."></textarea></label>
-    <div class="gb-form-grid"><label id="gb-due-label">À rendre le<input type="date" id="gb-due" min="1900-01-01" max="2200-12-31"></label><label>Note sur<input type="number" id="gb-scale" min="0.01" max="1000" step="0.01" value="20" required></label><label>Coefficient<input type="number" id="gb-coefficient" min="0.01" max="100" step="0.01" value="1" required></label></div>
+    <div class="gb-form-grid"><label id="gb-due-label">À rendre le<input type="date" id="gb-due" min="1900-01-01" max="2200-12-31"></label><label>Note sur<input type="number" id="gb-scale" min="0.01" max="1000" step="0.01" value="20" required></label><label>Coefficient du devoir<input type="number" id="gb-coefficient" min="0.01" max="100" step="0.01" value="1" required></label></div>
     <label class="teach-check"><input type="checkbox" id="gb-published"> Publier dans l’espace étudiant, avec les notes et appréciations individuelles</label>
     <div class="teach-form-footer"><span>La saisie reste possible avant, pendant et après les cours.</span><button class="teach-button primary" type="submit" id="gb-save">Enregistrer le devoir</button></div>
   </form>
@@ -35,5 +35,5 @@
   <section class="teach-card gb-list-section"><div class="teach-section-heading"><h2>{{ 'Vos devoirs et évaluations' if teacher else 'Devoirs et évaluations' }}</h2><span class="teach-tag" id="gb-count"></span></div><div id="gb-list"></div></section>
   <noscript><p class="teach-info">Activez JavaScript pour afficher les devoirs, filtrer les matières et saisir les notes.</p></noscript>
 </div>
-<script src="{{ url_for('static',filename='js/gradebook.js') }}?v=5" defer></script>
+<script src="{{ url_for('static',filename='js/gradebook.js') }}?v=6" defer></script>
 {% endblock %}

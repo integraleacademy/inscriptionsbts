@@ -4,6 +4,7 @@ Existing course homework keeps its ID and grades. Its class/subject scope is
 copied once, so deleting or moving a timetable lesson cannot delete a grade.
 """
 from contextlib import closing
+import json
 from datetime import date
 
 from flask import render_template, request
@@ -11,6 +12,7 @@ from flask import render_template, request
 from planning import PlanningError
 from planning_portal import _identity_scope
 import subject_catalog
+import grade_averages
 
 
 def ensure_gradebook_schema(conn):
@@ -95,10 +97,19 @@ def student_groups(conn, candidate_id):
 def groups_for(conn, homework_id, role, identity_id):
     scope = student_groups(conn, identity_id) if role == 'student' else _identity_scope(conn, role, identity_id)['promotions']
     allowed = {p['id'] for p in scope}
-    return [dict(row) for row in conn.execute('''SELECT g.promotion_id,g.subject_id,p.nom,p.bts,s.name
+    groups = []
+    for row in conn.execute('''SELECT g.promotion_id,g.subject_id,p.nom,p.bts,s.name,d.data
         FROM teaching_homework_groups g JOIN promotions p ON p.id=g.promotion_id
-        JOIN planning_subject_catalog s ON s.id=g.subject_id WHERE g.homework_id=? ORDER BY p.nom,s.name''',
-        (homework_id,)) if row['promotion_id'] in allowed]
+        JOIN planning_subject_catalog s ON s.id=g.subject_id
+        LEFT JOIN planning_subject_diplomas d ON d.subject_id=g.subject_id AND d.diploma_code=p.bts
+        WHERE g.homework_id=? ORDER BY p.nom,s.name''', (homework_id,)):
+        if row['promotion_id'] in allowed:
+            group = dict(row)
+            details = json.loads(group.pop('data') or '{}')
+            rule = grade_averages.subject_rule(details)
+            group['subject_coefficient'] = None if rule['provisional'] else float(rule['coefficient'])
+            groups.append(group)
+    return groups
 
 
 def access(conn, homework_id, role, identity_id):

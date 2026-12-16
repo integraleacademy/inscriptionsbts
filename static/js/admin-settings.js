@@ -62,7 +62,22 @@
   });
   let busy = false;
   const message = (id, text) => { $(id).textContent = text || ''; $(id).hidden = !text; };
+  const example = $('report-example');
+  example?.querySelector('button').addEventListener('click', async event => {
+    const button = event.currentTarget, result = example.querySelector('[role=status]');
+    button.disabled = true;
+    result.textContent = 'Rédaction de l’exemple en cours…';
+    result.hidden = false;
+    try {
+      const response = await fetch('/admin/bulletins/exemple', {method:'POST',
+        headers:{'X-CSRF-Token':button.dataset.token}, signal:AbortSignal.timeout(35000)});
+      const data = await response.json();
+      result.textContent = data.appreciation || data.error;
+    } catch { result.textContent = 'Impossible de faire le test. Rechargez la page et réessayez.'; }
+    finally { button.disabled = false; }
+  });
   function render(settings) {
+    if (example) example.hidden = !settings.configured;
     $('openai-status').textContent = settings.configured ? 'Connexion configurée' : 'À configurer';
     $('openai-status').classList.toggle('configured', settings.configured);
     $('openai-form').hidden = settings.managed_by_server;

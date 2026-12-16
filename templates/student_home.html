@@ -99,7 +99,7 @@
   <section class="ia-box"><div class="ia-row"><h2>Ma progression</h2><a class="ia-link" href="{{ prefix }}/espace/devoirs-notes">Devoirs et notes {{ icon('arrow') }}</a></div>
     <div class="ia-stats{% if not hub.tracking_open %} ia-pair-stats{% endif %}">
       {% if hub.tracking_open %}<a href="{{ prefix }}/espace/absences"><span>Assiduité</span><strong>{{ (('%g'|format(hub.progress.percent))|replace('.',',')) ~ ' %' if hub.progress.recorded else '—' }}</strong><small>Appels validés</small></a>{% endif %}
-      <a href="{{ prefix }}/espace/devoirs-notes"><span>Moyenne pondérée</span><strong>{{ (('%g'|format(hub.average))|replace('.',',')) ~ ' / 20' if hub.graded else '—' }}</strong><small>{{ hub.graded }} note{{ 's' if hub.graded!=1 }} publiée{{ 's' if hub.graded!=1 }}</small></a>
+      <a href="{{ prefix }}/espace/devoirs-notes"><span>Moyenne pondérée</span><strong>{{ (('%g'|format(hub.average))|replace('.',',')) ~ ' / 20' if hub.average is not none else '—' }}</strong><small>{{ hub.graded }} note{{ 's' if hub.graded!=1 }} publiée{{ 's' if hub.graded!=1 }}</small></a>
       {% if hub.tracking_open %}<div><span>Présence en cours</span><strong>{{ (hub.progress.minutes//60) ~ ' h ' ~ ('%02d'|format(hub.progress.minutes%60)) if hub.progress.recorded else '—' }}</strong><small>Hors absences et retards</small></div>{% endif %}
       <div><span>Parcours écoulé</span><strong>{{ hub.percent ~ ' %' if hub.percent!=none else '—' }}</strong>{% if hub.percent!=none %}<progress max="100" value="{{ hub.percent }}" aria-label="Temps de formation écoulé"></progress>{% else %}<small>Dates à confirmer</small>{% endif %}</div>
     </div>

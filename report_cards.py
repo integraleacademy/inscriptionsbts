@@ -6,13 +6,18 @@ from datetime import date, timedelta
 from decimal import Decimal, ROUND_HALF_UP
 from io import BytesIO
 import json
+import time
 from zipfile import ZipFile
 
-from flask import abort, flash, redirect, render_template, request, send_file, url_for
+from flask import abort, flash, jsonify, redirect, render_template, request, send_file, session, url_for
 from werkzeug.utils import secure_filename
 
 from person_names import person_name
+import grade_averages
+from planning import PlanningError
 import planning_years
+import report_appreciations
+import subject_references
 import teaching
 from training_programs import program_name
 
@@ -32,6 +37,7 @@ def ensure_schema(conn):
         promotion_id TEXT NOT NULL, year_start TEXT NOT NULL, semester INTEGER NOT NULL,
         candidate_id TEXT NOT NULL, overall TEXT NOT NULL, subjects TEXT NOT NULL, version INTEGER NOT NULL,
         PRIMARY KEY(promotion_id, year_start, semester, candidate_id))''')
+    report_appreciations.schema(conn)
     conn.commit()
 
 
@@ -90,16 +96,6 @@ def compact(value):
     return number(value).rstrip('0').rstrip(',')
 
 
-def weighted(grades):
-    points = weight = Decimal(0)
-    for grade in grades:
-        if grade['counted']:
-            coef = Decimal(str(grade['coefficient']))
-            points += Decimal(str(grade['score'])) * 20 * coef / Decimal(str(grade['scale']))
-            weight += coef
-    return points / weight if weight else None
-
-
 def mean(values):
     values = [value for value in values if value is not None]
     return sum(values) / len(values) if values else None
@@ -151,7 +147,9 @@ def build_report(conn, promotion, term, today, *, subject_id=None):
         AND (? IS NULL OR hg.subject_id=?)''', (pid, term.start, term.end, subject_id, subject_id))}
     comments = {r['candidate_id']: r for r in conn.execute('''SELECT * FROM report_card_comments
         WHERE promotion_id=? AND year_start=? AND semester=?''', (pid, term.year_start, term.number))}
-    subjects = [dict(id=sid, name=subject_names[sid], trainers=', '.join(sorted(teachers[sid])))
+    rules = grade_averages.rules(conn, promotion['bts'])
+    subjects = [dict(id=sid, name=subject_names[sid], **grade_averages.subject_rule(rules.get(sid, {})),
+                     trainers=', '.join(sorted(teachers[sid])))
                 for sid in sorted(subject_names, key=lambda s: subject_names[s].casefold())]
     students = []
     for person in roster:
@@ -162,22 +160,25 @@ def build_report(conn, promotion, term, today, *, subject_id=None):
         for hid, hw in assignments.items():
             entry = results.get((cid, hid), {})
             status, score = entry.get('status', 'pending'), entry.get('score')
-            counted = (status == 'graded' and score is not None and 0 <= score <= hw['scale']
-                       and hw['scale'] > 0 and hw['coefficient'] > 0)
-            label = (compact(score) + ' / ' + compact(hw['scale']) if counted else
-                     {'absent': 'Absent', 'exempt': 'Dispensé'}.get(status, 'Non noté'))
-            grade = dict(hw, status=status, score=score, label=label, counted=counted,
-                         comment=entry.get('comment', ''), coef_label=compact(hw['coefficient']))
+            grade = dict(hw, status=status, score=score, comment=entry.get('comment', ''),
+                         coef_label=compact(hw['coefficient']))
+            grade['counted'] = grade_averages.counted(grade)
+            grade['label'] = (compact(score) + ' / ' + compact(hw['scale']) if grade['counted'] else
+                              {'absent': 'Absent', 'exempt': 'Dispensé'}.get(status, 'Non noté'))
             grades.append(grade)
             by_subject[hw['subject_id']].append(grade)
         rows = []
         for subject in subjects:
             sid = subject['id']
             items = by_subject[sid]
-            rows.append(dict(subject=subject, grades=items, average=weighted(items),
+            for grade in items:
+                grade['subject_coef_label'] = subject['display_coef']
+            rows.append(dict(subject=subject, grades=items, average=grade_averages.subject_average(items),
                              count=sum(g['counted'] for g in items), comment=notes.get(sid, '')))
         students.append(dict(id=cid, name=person_name(person['nom'], person['prenom']),
-                             grades=grades, subjects=rows, average=weighted(grades),
+                             grades=grades, subjects=rows,
+                             average=(rows[0]['average'] if subject_id is not None and rows
+                                      else grade_averages.overall(rows)),
                              count=sum(g['counted'] for g in grades),
                              eligible=any(g['counted'] or g['status'] in ('absent','exempt') for g in grades),
                              overall=feedback['overall'] if feedback and subject_id is None else '',
@@ -186,6 +187,8 @@ def build_report(conn, promotion, term, today, *, subject_id=None):
         subject['average'] = mean(s['subjects'][index]['average'] for s in students)
     return dict(promotion=promotion, program=program_name(promotion['bts']), term=term, today=today,
                 subjects=subjects, students=students, draft_count=drafts, assignment_count=len(assignments),
+                provisional=[s['name'] for s in subjects if s['provisional']],
+                excluded=[s['name'] for s in subjects if not s['coefficient']],
                 average=mean(s['average'] for s in students), eligible=sum(s['eligible'] for s in students))
 
 
@@ -210,11 +213,12 @@ def _save_comments(conn, pid, term, student):
     if subject_ids != {key[8:] for key in request.form if key.startswith('matiere_')}:
         abort(409, 'Les matières ont changé. Rechargez le relevé avant de modifier les appréciations.')
     subjects = {sid: field('matiere_' + sid, 500) for sid in subject_ids}
+    overall = '' if request.form.get('automatique') == '1' else field('generale', 1200)
     conn.execute('''INSERT INTO report_card_comments
         (promotion_id,year_start,semester,candidate_id,overall,subjects,version) VALUES(?,?,?,?,?,?,1)
         ON CONFLICT(promotion_id,year_start,semester,candidate_id) DO UPDATE SET
         overall=excluded.overall,subjects=excluded.subjects,version=version+1''',
-        (pid, term.year_start, term.number, student['id'], field('generale', 1200), json.dumps(subjects)))
+        (pid, term.year_start, term.number, student['id'], overall, json.dumps(subjects)))
 
 
 def _save_cutoff(conn, pid, term):
@@ -255,6 +259,26 @@ def _download(report, student, document):
     return send_file(data, mimetype=mimetype, as_attachment=True, download_name=filename)
 
 
+def _generate(app, conn, report, student):
+    def refresh():
+        row = conn.execute('SELECT * FROM promotions WHERE active=1 AND id=?',
+                           (report['promotion']['id'],)).fetchone()
+        if row and report['term'] in semesters(conn, dict(row)):
+            current = build_report(conn, dict(row), report['term'], report['today'])
+            fresh = next((s for s in current['students'] if s['id'] == student['id']), None)
+            if fresh:
+                report_appreciations.attach(conn, current, [fresh])
+                return fresh
+
+    try:
+        text = report_appreciations.prepare(app, conn, report, student, request.form.get('empreinte'), refresh)
+    except PlanningError as error:
+        return jsonify(error=str(error)), error.status
+    if text is None:
+        return jsonify(pending=True), 202
+    return jsonify(appreciation=text)
+
+
 def register_reports(app, db_connect, guard):
     @app.after_request
     def private_school_reports(response):
@@ -264,6 +288,20 @@ def register_reports(app, db_connect, guard):
             response.headers['X-Content-Type-Options'] = 'nosniff'
             response.vary.add('Cookie')
         return response
+
+    @app.post('/admin/bulletins/exemple')
+    def admin_report_example():
+        guard(True)
+        now = time.time()
+        if now - session.get('_report_example', 0) < 30:
+            return jsonify(error='Attendez quelques secondes avant de refaire un essai.'), 429
+        try:
+            with closing(db_connect()) as conn:
+                key = subject_references.api_key(app, conn)
+            session['_report_example'] = now
+            return jsonify(appreciation=report_appreciations.example(key))
+        except PlanningError as error:
+            return jsonify(error=str(error)), error.status
 
     @app.route('/admin/bulletins', methods=['GET', 'POST'])
     @app.get('/admin/bulletins/<any("releve.pdf","bulletin.pdf","promotion.zip"):document>',
@@ -300,9 +338,15 @@ def register_reports(app, db_connect, guard):
                 term = next((t for t in terms if today <= t.end), terms[-1] if terms else None)
             report = build_report(conn, promotion, term, today) if term else None
             student = _selected(report['students'], 'id', cid) if cid and report else None
+            configured = False
+            if report and document != 'releve.pdf':
+                report_appreciations.attach(conn, report, [student] if student else report['students'])
+                configured = subject_references.key_configured(conn)
             if write:
                 if request.form.get('debut') != term.start or request.form.get('fin') != term.end:
                     abort(409, 'Les dates du semestre ont changé. Rechargez la page.')
+                if request.form.get('action') == 'synthese' and student:
+                    return _generate(app, conn, report, student)
                 if request.form.get('action') == 'dates':
                     _save_cutoff(conn, pid, term)
                     message = 'Dates des deux semestres enregistrées pour la promotion.'
@@ -315,8 +359,25 @@ def register_reports(app, db_connect, guard):
                 flash(message, 'success')
                 return redirect(url_for('admin_reports', promotion=pid, semestre=term.number, etudiant=cid), code=303)
         # Release the SQLite snapshot before rendering or compressing any document.
+        requested = document or request.args.get('preparer')
+        jobs, download = [], None
+        if report and requested != 'releve.pdf':
+            if student:
+                targets = [student]
+            else:
+                targets = [s for s in report['students'] if s['eligible']]
+            jobs = [s for s in targets if s['fingerprint'] and not s['overall']]
+            if (student and requested == 'bulletin.pdf') or (not student and requested == 'promotion.zip'):
+                download = url_for('admin_grade_export', document=requested, promotion=promotion['id'],
+                                   semestre=term.number, etudiant=cid)
         if document:
+            # GET never starts a paid provider request. Prepare missing summaries with
+            # protected POSTs, also for a direct export link or a changed report.
+            if download and jobs and configured and request.args.get('sans_ia') != '1':
+                return redirect(url_for('admin_reports', promotion=pid, semestre=term.number,
+                                        etudiant=cid, preparer=document), code=303)
             return _download(report, student, document)
         return render_template('admin_reports.html', title='Notes et bulletins · Intégrale Academy',
                                promotions=promotions, promotion=promotion, terms=terms, term=term,
-                               report=report, student=student, grade_number=number, today=today)
+                               report=report, student=student, grade_number=number, today=today,
+                               configured=configured, jobs=jobs, download=download)

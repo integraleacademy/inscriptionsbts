@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% from 'ui_icons.html' import icon %}
-{% block page_styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/admin-reports.css') }}?v=1">{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/admin-reports.css') }}?v=2">{% endblock %}
 {% macro export_link(file, label, cid=None, primary=False) %}
   <a class="rc-btn{% if primary %} rc-primary{% endif %}" data-export
      href="{{ url_for('admin_grade_export', document=file, promotion=promotion.id, semestre=term.number, etudiant=cid) }}">{{ icon('download') }}{{ label }}</a>
@@ -33,6 +33,28 @@
     </div>
     {% endif %}
   </header>
+
+  {% if term and (download or jobs) %}
+  <div id="rc-ai" data-download="{{ download or '' }}" data-csrf="{{ campus_csrf() }}"
+       data-start="{{ term.start }}" data-end="{{ term.end }}" data-ready="{{ 1 if configured else 0 }}">
+    {% if configured and (download or student) %}
+      {% for person in jobs %}
+        <span hidden data-person="{{ person.id }}" data-input="{{ person.fingerprint }}" data-url="{{ url_for('admin_reports', promotion=promotion.id, semestre=term.number, etudiant=person.id) }}"></span>
+      {% endfor %}
+    {% endif %}
+    <div class="rc-info rc-line" id="rc-progress" role="status" {% if configured and not download %}hidden{% endif %}>
+      {% if not configured %}
+        <span>L’IA n’est pas connectée. Les bulletins restent disponibles avec les appréciations déjà enregistrées.</span>
+        <a class="rc-link" href="/admin/parametres#openai">Configurer OpenAI</a>
+      {% else %}
+        <span id="rc-message">Préparation des appréciations…</span>
+        <button type="button" class="rc-btn" id="rc-retry" hidden>Réessayer</button>
+        {% if download %}<a class="rc-link" id="rc-skip" href="{{ download }}&amp;sans_ia=1" hidden>Télécharger sans les appréciations manquantes</a>{% endif %}
+      {% endif %}
+    </div>
+    {% if download %}<noscript>Activez JavaScript pour la rédaction automatique ou <a href="{{ download }}&amp;sans_ia=1">téléchargez les bulletins sans les appréciations manquantes</a>.</noscript>{% endif %}
+  </div>
+  {% endif %}
 
   {% if promotion %}
   <div class="rc-panel rc-filters">
@@ -87,7 +109,7 @@
   <section class="rc-summary" aria-label="Résultats du semestre">
     {% if student %}
     <div><p>Moyenne générale</p><strong>{{ average(student.average) }}</strong></div>
-    <div><p>Notes prises en compte</p><strong>{{ student.count }}</strong></div>
+    <div><p>Notes publiées</p><strong>{{ student.count }}</strong></div>
     {% else %}
     <div><p>Étudiants</p><strong>{{ report.students|length }}</strong></div>
     <div><p>Bulletins avec résultats</p><strong>{{ report.eligible }}<small> sur {{ report.students|length }}</small></strong></div>
@@ -95,6 +117,12 @@
     <div><p>Évaluations publiées</p><strong>{{ report.assignment_count }}</strong></div>
     <div><p>Moyenne de la classe</p><strong>{{ average(report.average) }}</strong></div>
   </section>
+  {% if report.provisional %}
+    <p class="rc-warning">* Coefficient provisoire de 1 pour {{ report.provisional|join(', ') }}. Complétez le coefficient d’examen dans <a href="/admin/matieres">Matières</a>.</p>
+  {% endif %}
+  {% if report.excluded %}
+    <p class="rc-warning">Le coefficient est à zéro pour {{ report.excluded|join(', ') }}. Les notes restent visibles et ne comptent pas dans la moyenne générale. <a href="/admin/matieres">Vérifier dans Matières</a></p>
+  {% endif %}
   {% if report.draft_count %}
     <p class="rc-warning">{{ report.draft_count }} évaluation{{ 's' if report.draft_count > 1 }} en brouillon. Seuls les résultats publiés par les formateurs figurent dans les relevés et bulletins.</p>
   {% endif %}
@@ -121,7 +149,7 @@
               <th scope="row"><a href="{{ detail }}">{{ s.name }}</a></th>
               <td data-label="Notes">{{ s.count }}</td>
               <td data-label="Moyenne"><b>{{ average(s.average) }}</b></td>
-              <td data-label="Appréciation"><span class="rc-pill {{ 'rc-done' if s.overall }}">{{ 'Renseignée' if s.overall else 'Non renseignée' }}</span></td>
+              <td data-label="Appréciation"><span data-summary-for="{{ s.id }}" class="rc-pill {{ 'rc-done' if s.overall }}">{{ 'Personnalisée' if s.manual else 'Rédigée par l’IA' if s.overall else 'Automatique à l’ouverture' if s.fingerprint and configured else 'À rédiger' if s.fingerprint else 'En attente de résultats' }}</span></td>
               <td><div class="rc-actions">
                 <a class="rc-link" href="{{ detail }}" aria-label="Voir le relevé de {{ s.name }}">Voir le relevé {{ icon('arrow') }}</a>
                 {{ export_link('bulletin.pdf', 'Bulletin PDF' if s.eligible else 'Aperçu PDF', s.id) }}
@@ -148,13 +176,13 @@
       {% for row in student.subjects %}
         <details class="rc-panel rc-subject" {% if row.grades or row.comment %}open{% endif %}>
           <summary>
-            <span>{{ row.subject.name }}<small>{{ row.subject.trainers or 'Aucun formateur renseigné' }}</small></span>
+            <span>{{ row.subject.name }}<small>Coef. matière {{ row.subject.display_coef }} · {{ row.subject.trainers or 'Aucun formateur renseigné' }}</small></span>
             <span>{{ average(row.average) }}<small>Classe · {{ grade_number(row.subject.average) }}</small></span>
             {{ icon('chevron-down') }}
           </summary>
           {% for g in row.grades %}
           <div class="rc-grade">
-            <div><b>{{ g.title }}</b><p>{{ g.day|dmy }}{% if g.trainer %} · {{ g.trainer }}{% endif %} · Coef. {{ g.coef_label }}</p></div>
+            <div><b>{{ g.title }}</b><p>{{ g.day|dmy }}{% if g.trainer %} · {{ g.trainer }}{% endif %} · Coef. du devoir {{ g.coef_label }}</p></div>
             <b>{{ g.label }}</b>
             {% if g.comment %}<p class="rc-comment">{{ g.comment }}</p>{% endif %}
           </div>
@@ -169,8 +197,10 @@
           <h2><label for="rc-overall">Appréciation générale du bulletin</label></h2>
           <button class="rc-btn rc-primary" type="submit">Enregistrer les appréciations</button>
         </div>
-        <textarea id="rc-overall" name="generale" rows="3" maxlength="1200" placeholder="Bilan du semestre, progrès et conseils pour la suite…">{{ student.overall }}</textarea>
-        <p>Les appréciations que vous saisissez ici figurent sur le bulletin PDF. Les commentaires des formateurs restent sur le relevé détaillé.</p>
+        <label class="rc-mode"><input id="rc-auto" type="checkbox" name="automatique" value="1" {% if not student.manual %}checked{% endif %}> Rédaction automatique par l’IA</label>
+        <p id="rc-mode-help">L’IA tient compte de toutes les notes publiées, des commentaires sur les devoirs et des appréciations par matière du semestre. Décochez la case pour personnaliser le texte.</p>
+        <textarea id="rc-overall" name="generale" rows="4" maxlength="1200" aria-describedby="rc-mode-help rc-state" placeholder="Bilan du semestre, points forts et conseils pour la suite…">{{ student.overall }}</textarea>
+        <p id="rc-state" role="status">{% if student.manual %}Votre texte est conservé même si les notes changent.{% elif student.overall %}L’appréciation est enregistrée. Elle sera actualisée si les résultats ou les appréciations changent.{% elif not student.fingerprint %}L’appréciation sera rédigée dès qu’une note ou une appréciation sera disponible.{% elif configured %}L’IA rédige l’appréciation…{% else %}La connexion à OpenAI est nécessaire pour la rédaction automatique.{% endif %}</p>
       </section>
       <div class="rc-save" hidden><span role="status">Modifications en attente</span>
         <button class="rc-btn" type="reset">Annuler</button>
@@ -178,8 +208,8 @@
       </div>
     </form>
   {% endif %}
-    <p class="rc-method">Chaque note publiée est ramenée sur 20 et pondérée par son coefficient. Les absences, les dispenses et les travaux non notés ne comptent pas dans la moyenne. La moyenne de classe tient compte des étudiants ayant au moins une note.</p>
+    <p class="rc-method">Les notes publiées sont ramenées sur 20. Chaque devoir compte selon son coefficient dans la moyenne de sa matière. La moyenne générale est ensuite calculée avec les coefficients d’examen des matières notées. Les absences, les dispenses et les travaux non notés ne comptent pas. La moyenne de la classe est la moyenne des résultats individuels.</p>
   {% endif %}
 </div>
-<script src="{{ url_for('static', filename='js/admin-reports.js') }}?v=1" defer></script>
+<script src="{{ url_for('static', filename='js/admin-reports.js') }}?v=2" defer></script>
 {% endblock %}

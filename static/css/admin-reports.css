@@ -67,9 +67,14 @@
 .rc-table .rc-btn { font-size:12px; padding:7px 10px; min-height:34px; }
 .rc-table .rc-link { font-size:12px; }
 .rc-table small { font-size:11px; }
-.rc-pill { font-size:12px; color:var(--rc-text); background:#f2f4f8; padding:5px 9px; border-radius:7px; white-space:nowrap; }
+.rc-pill { font-size:12px; color:var(--rc-text); background:#f2f4f8; padding:5px 9px; border-radius:7px; white-space:normal; display:inline-block; }
 .rc-pill.rc-done { color:#12604d; background:#e1f6ed; }
 .rc-general textarea { margin:14px 0 5px; }
+.rc .rc-mode { display:flex; flex-direction:row; justify-content:flex-start; text-align:left; align-items:center; gap:9px; margin:15px 0 5px; color:var(--crm-navy); font-weight:700; cursor:pointer; }
+.rc .rc-mode input { appearance:auto; width:17px; height:17px; padding:0; accent-color:var(--rc-blue); }
+.rc-general textarea[readonly] { background:#f7faff; color:var(--crm-navy); }
+.rc #rc-progress { padding:12px 18px; border-radius:12px; }
+.rc #rc-state { min-height:20px; }
 .rc-subject-head { margin:25px 0 14px; }
 .rc-subject { margin:10px 0; padding:0 22px; }
 .rc-subject summary { cursor:pointer; display:grid; grid-template-columns:minmax(0,1fr) auto 18px; gap:18px; align-items:center; padding:16px 0; color:var(--crm-navy); font-size:16px; font-weight:800; overflow-wrap:anywhere; }

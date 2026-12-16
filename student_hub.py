@@ -1,5 +1,6 @@
 """Private home view. Each query follows the same grants as the linked page."""
 import campus_rules
+import grade_averages
 from contextlib import closing
 from datetime import date, datetime, time, timedelta, timezone
 from hashlib import sha256
@@ -109,11 +110,11 @@ def _assignments(conn, groups, cid):
         return []
     ids = [g['id'] for g in groups]
     return conn.execute(f'''SELECT h.id,h.kind,h.title,CASE WHEN h.kind='evaluation' AND h.evaluation_date<>'' THEN h.evaluation_date ELSE h.due_date END AS due_date,h.scale,h.coefficient,
-        h.updated_at,h.version,a.score,a.status,a.updated_at AS graded_at
+        h.updated_at,h.version,a.score,a.status,a.updated_at AS graded_at,g.subject_id
         FROM teaching_homework h LEFT JOIN teaching_grades a ON a.homework_id=h.id AND a.candidate_id=?
-        WHERE h.published=1 AND EXISTS (SELECT 1 FROM teaching_homework_groups g
-          JOIN planning_subject_catalog s ON s.id=g.subject_id
-          WHERE g.homework_id=h.id AND g.promotion_id IN ({','.join('?'*len(ids))}))
+        JOIN teaching_homework_groups g ON g.homework_id=h.id
+        JOIN planning_subject_catalog s ON s.id=g.subject_id
+        WHERE h.published=1 AND g.promotion_id IN ({','.join('?'*len(ids))})
         ORDER BY h.due_date,h.id''', [cid,*ids]).fetchall()
 
 
@@ -184,13 +185,12 @@ def overview(conn, row, events, now=None, *, sync=False, details=False):
         tasks.append(dict(title=action, detail=detail, href=href, icon='clock'))
         notice('attendance',(e['id'],e['state'],e['version']),stamp(e['updated_at']) or e['date'],action,detail,href)
 
-    points = weights = graded = 0
+    graded = 0
     from gradebook import student_groups
-    for hw in _assignments(conn,student_groups(conn, cid),cid):
+    assignments = _assignments(conn,student_groups(conn, cid),cid)
+    for hw in assignments:
         href = GRADES+'#travail-'+quote(hw['id'],safe='')
-        if hw['status']=='graded' and hw['score'] is not None and hw['scale']>0 and hw['coefficient']>0:
-            points += 20*hw['score']/hw['scale']*hw['coefficient']
-            weights += hw['coefficient']
+        if grade_averages.counted(hw):
             graded += 1
             notice('grade',(hw['id'],hw['graded_at'],hw['score']),stamp(hw['graded_at']),'Note publiée',hw['title'],href)
         elif hw['due_date']>=today and hw['status'] not in ('exempt','absent'):
@@ -247,7 +247,7 @@ def overview(conn, row, events, now=None, *, sync=False, details=False):
     calendar = student_calendar(conn,cid) if available and group else None
     room = promotion_room(group,today) if row.get('mode')=='distanciel' else None
     result.update(zoom=room,progress=_progress(lessons,[e for e in events if e['candidate_id']==cid],now),
-                  average=round(points/weights,2) if weights else None, graded=graded,
+                  average=grade_averages.cumulative(conn, row['bts'], assignments), graded=graded,
                   percent=_range(group,now.date()), group=group, exams=exams[:3],
                   documents=available, card=card_reference(cid) if has_card else '', wallet=wallet,
                   calendar=calendar, messages=messages, contract=_contract(conn,row,today), offers=OFFERS, calendly=CALENDLY)

@@ -9,7 +9,6 @@ from reportlab.lib.colors import HexColor
 from reportlab.lib.enums import TA_CENTER, TA_RIGHT
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
-from reportlab.lib.utils import ImageReader
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import (BaseDocTemplate, Frame, KeepTogether, LongTable,
@@ -28,14 +27,64 @@ REG, BOLD = 'ReportRegular', 'ReportBold'
 
 @lru_cache(maxsize=1)
 def _resources():
-    from PIL import Image
     assets = Path(__file__).parent / 'assets'
     for font, style in ((REG, 'Regular'), (BOLD, 'Bold')):
         path = assets / 'certificates' / 'fonts' / f'LiberationSans-{style}.ttf'
         pdfmetrics.registerFont(TTFont(font, str(path)))
-    with Image.open(assets / 'student_cards' / 'integrale_academy_official.png') as logo:
-        logo.thumbnail((220, 220))
-        return ImageReader(logo.copy())
+
+
+def _academy_mark(canvas):
+    # Vector contours of the Academy bird from the official site's launch-bird.ts.
+    canvas.saveState()
+    canvas.translate(MARGIN, HEIGHT-21)
+    canvas.scale(.48, -.48)
+    canvas.setFillColor('#FFCC66')
+    bird = canvas.beginPath()
+    bird.moveTo(24.5, 94.9)
+    bird.curveTo(24.6, 94.9, 26.1, 94.2, 27.9, 93.5)
+    bird.curveTo(41.9, 87.9, 54.6, 78.5, 62.2, 67.9)
+    bird.curveTo(65.4, 63.4, 69.3, 55.5, 70.7, 50.5)
+    bird.curveTo(71.3, 48.5, 71.8, 46.5, 71.8, 46.1)
+    bird.curveTo(71.8, 45.5, 71, 45.3, 67.1, 44.7)
+    bird.curveTo(48.6, 41.9, 31.6, 34.1, 20.4, 23.4)
+    bird.curveTo(14.1, 17.5, 8.8, 9.9, 6.2, 3.4)
+    bird.lineTo(5.4, 1.1)
+    bird.lineTo(7.9, 3.4)
+    bird.curveTo(14.2, 9, 19.2, 13.2, 23.4, 16.1)
+    bird.curveTo(44.5, 31.1, 66.1, 38.3, 84.9, 36.6)
+    bird.curveTo(87.8, 36.3, 90.2, 36.2, 90.3, 36.3)
+    bird.curveTo(90.6, 36.5, 89, 42.9, 87.7, 46.9)
+    bird.curveTo(82.8, 61.8, 73.6, 74.2, 61.5, 82.3)
+    bird.curveTo(51.3, 89.2, 41.2, 92.7, 26, 94.9)
+    bird.curveTo(25.1, 95, 24.4, 95, 24.5, 94.9)
+    bird.close()
+    bird.moveTo(31.4, 82.5)
+    bird.curveTo(37.3, 76.2, 42.2, 68.3, 44.8, 61)
+    bird.curveTo(45.5, 59.1, 46, 57.5, 45.9, 57.5)
+    bird.curveTo(45.9, 57.5, 43.9, 56.7, 41.5, 55.7)
+    bird.curveTo(23, 48.5, 8.8, 36.1, 2.9, 21.8)
+    bird.curveTo(1.8, 19.1, 0.2, 14.2, 0.6, 14.6)
+    bird.curveTo(0.7, 14.7, 1.9, 16.3, 3.3, 18.3)
+    bird.curveTo(16, 35.4, 36.6, 47.4, 58.2, 50.3)
+    bird.lineTo(62.2, 50.8)
+    bird.lineTo(61.4, 52.8)
+    bird.curveTo(57.6, 62.5, 50, 72.4, 41.5, 78.8)
+    bird.curveTo(38.5, 81, 29.5, 86, 28.5, 86)
+    bird.curveTo(28.3, 86, 29.6, 84.4, 31.4, 82.5)
+    bird.close()
+    bird.moveTo(75.3, 30.7)
+    bird.curveTo(72.3, 30.2, 64.2, 28.3, 63.5, 27.8)
+    bird.curveTo(62.7, 27.3, 65.3, 24.3, 68.6, 21.8)
+    bird.curveTo(73.9, 17.7, 79.4, 16, 86.1, 16.3)
+    bird.curveTo(90.9, 16.6, 94.3, 17.5, 97.4, 19.6)
+    bird.lineTo(99.6, 21)
+    bird.lineTo(98.4, 21.2)
+    bird.curveTo(95.5, 21.8, 93.4, 24, 92.5, 27.6)
+    bird.curveTo(92, 29.3, 91.7, 29.7, 90.5, 30.2)
+    bird.curveTo(88.7, 31, 79.1, 31.3, 75.3, 30.7)
+    bird.close()
+    canvas.drawPath(bird, fill=1, stroke=0)
+    canvas.restoreState()
 
 
 def _date(value):
@@ -64,12 +113,7 @@ def _stationery(canvas, doc, report, student, title):
     canvas.rect(0, HEIGHT-88, WIDTH, 88, fill=1, stroke=0)
     canvas.setFillColor('#F4C564')
     canvas.rect(0, HEIGHT-91, WIDTH, 3, fill=1, stroke=0)
-    mask = canvas.beginPath()
-    mask.circle(MARGIN+24, HEIGHT-44, 23)
-    canvas.saveState()
-    canvas.clipPath(mask, stroke=0)
-    canvas.drawImage(_resources(), MARGIN-3, HEIGHT-71, 54, 54, mask='auto')
-    canvas.restoreState()
+    _academy_mark(canvas)
     right = WIDTH - MARGIN
     canvas.setFont(BOLD, 9.5)
     canvas.drawString(MARGIN+62, HEIGHT-33, 'INTÉGRALE ACADEMY')
@@ -120,16 +164,17 @@ def _summary(report, student):
 
 def _results(student, detail):
     if detail:
-        widths = [66, BODY-66-46-64-177, 46, 64, 177]
-        titles = ['Date', 'Matière et évaluation', 'Coef.', 'Résultat', 'Commentaire du formateur']
+        widths = [64, BODY-64-52-64-174, 52, 64, 174]
+        titles = ['Date', 'Matière et évaluation', 'Coef. du devoir', 'Résultat', 'Commentaire du formateur']
     else:
-        widths = [160, 43, 58, 54, BODY-315]
-        titles = ['Matière et formateur', 'Notes', 'Élève', 'Classe', 'Appréciation du semestre']
-    rows = [[_p(t, 8.6, WHITE, True, TA_CENTER if 0 < i < 4 and not (i == 1 and detail) else 0)
+        widths = [154, 38, 42, 48, 48, BODY-330]
+        titles = ['Matière et formateur', 'Notes', 'Coef.', 'Élève', 'Classe', 'Appréciation du semestre']
+    rows = [[_p(t, 8.6, WHITE, True, TA_CENTER if int(detail) < i < len(titles)-1 else 0)
              for i, t in enumerate(titles)]]
     if detail:
         for grade in student['grades']:
-            label = [_p(grade['subject'], 9.3, NAVY, True), _p(grade['title'], 9)]
+            label = [_p(grade['subject'], 9.3, NAVY, True),
+                     _p('Coef. matière ' + grade['subject_coef_label'], 8.1, MUTED), _p(grade['title'], 9)]
             if grade['trainer']:
                 label.append(_p(grade['trainer'], 8.1, MUTED))
             rows.append([_p(_date(grade['day']), 8.6), label, _p(grade['coef_label'], 9, INK, False, TA_CENTER),
@@ -141,6 +186,7 @@ def _results(student, detail):
             if subject['trainers']:
                 label.append(_p(subject['trainers'], 8.2, MUTED))
             rows.append([label, _p(row['count'], 9, MUTED, False, TA_CENTER),
+                         _p(subject['display_coef'], 9, INK, True, TA_CENTER),
                          _p(number(row['average']), 10, BLUE, True, TA_CENTER),
                          _p(number(subject['average']), 9.5, MUTED, False, TA_CENTER),
                          _p(row['comment'] or '—', 9.2)])
@@ -184,11 +230,16 @@ def render_pdf(report, student, *, detail=False):
     story = [_summary(report, student), Spacer(1, 18),
              _p('Détail des évaluations' if detail else 'Résultats par matière', 12, NAVY, True),
              Spacer(1, 8), _results(student, detail)]
-    total = (f"{count} note{'s' if count > 1 else ''} dans la moyenne générale. " if count
+    total = (f"{count} note{'s' if count > 1 else ''} sur le semestre. " if count
              else "Aucune note chiffrée pour ce semestre. ")
-    end = [Spacer(1, 10), _p(total +
-           "Les notes publiées sont ramenées sur 20 et pondérées par leurs coefficients. "
-           "Les absences, les dispenses et les travaux non notés ne comptent pas dans la moyenne.", 8.5, MUTED)]
+    method = ("Les notes publiées sont ramenées sur 20 et pondérées par les coefficients des devoirs. "
+              "La moyenne générale pondère les moyennes des matières par leurs coefficients d’examen. "
+              "Les matières sans note, les absences et les dispenses sont exclues du calcul.")
+    if report['excluded']:
+        method += " Une matière de coefficient zéro ne compte pas dans la moyenne générale."
+    if report['provisional']:
+        method += " * Coefficient provisoire de 1 en attendant le coefficient de la matière."
+    end = [Spacer(1, 10), _p(total + method, 8.5, MUTED)]
     if not detail:
         end.extend([Spacer(1, 15), _conclusion(student)])
     story.append(KeepTogether(end))

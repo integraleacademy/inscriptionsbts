@@ -29,6 +29,7 @@
       <div class="trp-facts">
         <span>{{ icon('calendar') }} Du {{ term.start|dmy }} au {{ term.end|dmy }}</span>
         <span>{{ students|length }} étudiant{{ 's' if students|length != 1 }}</span>
+        {% if subject_info %}<span>Coef. matière <b>{{ subject_info.coef_label }}</b>{{ ' (provisoire)' if subject_info.provisional else '' }}</span>{% endif %}
         <span>Moyenne de la classe · {{ scope.subject.name }} <b>{{ number(average) }}{{ ' / 20' if average is not none }}</b></span>
       </div>
     </section>
@@ -57,10 +58,10 @@
               <label>Titre de l’évaluation<input name="title" maxlength="160" placeholder="Ex. Étude de cas" required></label>
               <label>Date de l’évaluation<input name="date" type="date" min="{{ scope.start }}" max="{{ scope.end }}" value="{{ default_day }}" required></label>
               <label>Note sur<input type="number" name="scale" min="0.01" step="0.01" max="1000" value="20" required></label>
-              <label>Coefficient<input type="number" name="coefficient" min="0.01" step="0.01" max="100" value="1" required></label>
+              <label>Coefficient du devoir<input type="number" name="coefficient" min="0.01" step="0.01" max="100" value="1" required></label>
             </div>
           {% elif selected %}
-            <p class="trp-note"><b>{{ selected.title }}</b> · Sur {{ compact(selected.scale) }} · Coefficient {{ compact(selected.coefficient) }} ·
+            <p class="trp-note"><b>{{ selected.title }}</b> · Sur {{ compact(selected.scale) }} · Coef. du devoir {{ compact(selected.coefficient) }} ·
               {{ 'Les modifications des notes seront visibles par les étudiants dès l’enregistrement.' if selected.published else 'Les notes restent en brouillon jusqu’à leur publication.' }}</p>
           {% endif %}
           <section class="trp-card trp-sheet">
