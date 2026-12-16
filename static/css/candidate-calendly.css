@@ -1,0 +1,38 @@
+/* Admissions et fiche individuelle */
+.rdv-summary, .rdv-event { --rdv-ink:#48576c; --rdv-tint:#eff2f6; }
+:is(.rdv-summary,.rdv-event):is([data-state="upcoming"],[data-state="current"]) { --rdv-ink:#076344; --rdv-tint:#d9f6e8; }
+:is(.rdv-summary,.rdv-event):is([data-state="past"],[data-state="answered"]) { --rdv-ink:#214ea0; --rdv-tint:#e7f0ff; }
+:is(.rdv-summary,.rdv-event):is([data-state="canceled"],[data-state="no_answer"]) { --rdv-ink:#9f2944; --rdv-tint:#fce5eb; }
+:is(.rdv-summary,.rdv-event):is([data-state="rescheduled"],[data-state="verify"],[data-state="unavailable"]) { --rdv-ink:#895000; --rdv-tint:#fff0d0; }
+body .directory-table .rdv-cell { padding-inline:12px; }
+body .directory-table th:nth-child(2) { padding-inline:12px; }
+body .rdv-cell a.rdv-summary, body .sheet-person button.rdv-summary {
+  display:inline-flex; align-items:center; gap:5px 10px; padding:0; text-align:left; font:inherit;
+  text-decoration:none; margin:0; border:0; background:none; box-shadow:none; width:auto; cursor:pointer;
+}
+body .rdv-cell a.rdv-summary { flex-direction:column; align-items:flex-start; min-width:125px; }
+body .sheet-person button.rdv-summary { margin:10px 0 6px; flex-wrap:wrap; border-radius:6px; }
+.rdv-badge { display:inline-flex; align-items:center; gap:5px; padding:5px 9px; font-size:11px; font-weight:750; line-height:1.4; white-space:nowrap; color:var(--rdv-ink); background:var(--rdv-tint); border-radius:8px; }
+.rdv-badge svg.ui-icon { width:14px; height:14px; color:inherit; }
+.rdv-summary:is(:hover,:focus-visible) .rdv-badge { box-shadow:inset 0 0 0 1px var(--rdv-ink); }
+.rdv-date, .rdv-time { color:#314762; font-size:11px; font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.rdv-date:empty, .rdv-link:empty { display:none; }
+#panel-calendly { scroll-margin-top:94px; }
+.rdv-link { color:#2458be; font-size:11px; font-weight:700; text-decoration:underline; text-underline-offset:3px; }
+body .rdv-notice { margin:0 0 12px; padding:10px 12px; background:#fff5e0; color:#804908; border-radius:9px; font-size:12px; line-height:1.55; }
+.rdv-card .sheet-section-heading { gap:12px; flex-wrap:wrap; }
+body .rdv-group h3 { display:flex; align-items:center; gap:9px; color:#293e5b; font-size:14px; margin:22px 0 10px; }
+.rdv-count { padding:2px 7px; color:#385d95; background:#eef4fc; border-radius:20px; font-size:11px; }
+.rdv-event { display:flex; flex-wrap:wrap; align-items:center; gap:12px 18px; border-top:1px solid #e6ecf4; padding:16px 0; }
+.rdv-event:is([data-state="upcoming"],[data-state="current"]) { border:1px solid #cceadf; border-left:4px solid #17976f; background:#f6fcf9; padding:15px; border-radius:10px; margin-bottom:8px; }
+.rdv-event .rdv-time { font-size:13px; }
+.rdv-info { flex:1 1 190px; min-width:0; display:grid; gap:4px; font-size:12px; line-height:1.5; color:#51647b; overflow-wrap:anywhere; }
+.rdv-info strong { color:#213c60; font-size:13px; }
+.rdv-info small { color:#586c85; font-size:11px; }
+.rdv-group .rdv-empty, #rdv-events > .rdv-empty { padding:14px; font-size:13px; color:#4e647d; background:#f5f8fc; border-radius:9px; margin:0; }
+@media (max-width:740px) {
+  body .directory-table :is(td,th):nth-child(-n+2) { padding-inline:8px; }
+  body .directory-table .candidate-link { min-width:146px; gap:7px; }
+  .rdv-event .rdv-info { flex-basis:100%; order:1; }
+  .rdv-event { justify-content:space-between; }
+}

@@ -23,6 +23,11 @@
           <span class="sheet-age">{% if candidate_age is not none %}{{ candidate_age }} {{ 'an' if candidate_age <= 1 else 'ans' }}{% else %}Âge indisponible{% endif %}</span>
         </div>
         <div class="sheet-contact-line"><a href="mailto:{{ row.email }}">{{ icon('mail') }} {{ row.email or 'E-mail non renseigné' }}</a><a href="tel:{{ row.tel }}">{{ icon('phone') }} {{ row.tel or 'Téléphone non renseigné' }}</a></div>
+        <button type="button" class="rdv-summary" data-rdv="{{ row.id }}" data-tab-target="calendly">
+          <span class="rdv-badge">{{ icon('calendar') }}<span data-rdv-label>Recherche Calendly…</span></span>
+          <span class="rdv-date" data-rdv-date></span>
+          <span class="rdv-link" data-rdv-link>Voir les RDV</span>
+        </button>
         <div class="sheet-contact-line"><span>Origine de la candidature · <strong>{{ row.discovery_source or 'Non renseignée' }}</strong></span></div>
       </div>
     </div>
@@ -30,7 +35,7 @@
     <div class="sheet-header-actions"><button type="button" class="btn" data-tab-target="documents" data-focus-documents>{{ icon('file') }} Ajouter un document</button><button type="button" class="btn primary" data-compose="email">{{ icon('mail') }} E-mail</button><button type="button" class="btn" data-compose="sms">{{ icon('chat') }} SMS</button><a class="btn" href="{{ url_for('admin_print',cid=row.id) }}" target="_blank" rel="noopener">{{ icon('file') }} Fiche PDF</a><a class="btn" href="{{ url_for('admin_candidate_portal', cid=row.id) }}" data-candidate-portal target="_blank" rel="noopener">{{ icon('file') }} Espace candidat</a><a class="btn" href="{{ url_for('admin_espace_candidat',cid=row.id) }}" target="_blank" rel="noopener">{{ icon('person') }} Espace étudiant</a><details class="sheet-actions-menu"><summary class="btn">Toutes les actions <span aria-hidden="true">···</span></summary><div><button type="button" data-tab-target="documents">Pièces et certificats</button><button type="button" data-management="reconfirm">Demander une reconfirmation</button><hr><button type="button" class="danger-text" data-management="delete">Supprimer le dossier</button></div></details></div>
     <div class="sheet-overview"><div>{{ icon('book') }}<p><span>PARCOURS</span><b>{{ program_name(row.bts) }} · {{ 'Présentiel' if row.mode == 'presentiel' else 'Distanciel' }}</b></p><button type="button" class="mode-edit-link" data-change-mode>Modifier</button></div><div>{{ icon('file') }}<p><span>N° DE DOSSIER</span><b>{{ row.numero_dossier or '—' }}</b></p></div><div>{{ icon('clock') }}<p><span>CANDIDATURE REÇUE</span><b>{{ row.created_at|dmy }}</b></p></div></div>
   </header>
-  <nav class="sheet-tabs" role="tablist" aria-label="Rubriques du dossier">{% for key,label,symbol in [('informations','Informations','person'),('projet','Projet & parcours','briefcase'),('contrat-apprentissage','Contrat d’apprentissage','file'),('assiduite','Assiduité','clock'),('pedagogie','Pédagogie','book'),('cyclades','CYCLADES','file'),('londres','Londres','globe'),('documents','Documents','file'),('communication','Communication','chat'),('emails','E-mails envoyés','mail'),('historique','Historique','clock')] if (key != 'londres' or (row.mode == 'presentiel' and row.bts in bts_codes)) and (key != 'cyclades' or row.bts in bts_codes) %}<button type="button" role="tab" id="tab-{{ key }}" aria-controls="panel-{{ key }}" aria-selected="{{ 'true' if loop.first else 'false' }}" data-tab-target="{{ key }}" class="{{ 'active' if loop.first else '' }}">{{ icon(symbol) }} {{ label }}{% if key == 'documents' and row.nouveau_doc %}<i class="new-doc-dot" title="Nouveau document"></i>{% endif %}</button>{% endfor %}</nav>
+  <nav class="sheet-tabs" role="tablist" aria-label="Rubriques du dossier">{% for key,label,symbol in [('informations','Informations','person'),('calendly','RDV Calendly','calendar'),('projet','Projet & parcours','briefcase'),('contrat-apprentissage','Contrat d’apprentissage','file'),('assiduite','Assiduité','clock'),('pedagogie','Pédagogie','book'),('cyclades','CYCLADES','file'),('londres','Londres','globe'),('documents','Documents','file'),('communication','Communication','chat'),('emails','E-mails envoyés','mail'),('historique','Historique','clock')] if (key != 'londres' or (row.mode == 'presentiel' and row.bts in bts_codes)) and (key != 'cyclades' or row.bts in bts_codes) %}<button type="button" role="tab" id="tab-{{ key }}" aria-controls="panel-{{ key }}" aria-selected="{{ 'true' if loop.first else 'false' }}" data-tab-target="{{ key }}" class="{{ 'active' if loop.first else '' }}">{{ icon(symbol) }} {{ label }}{% if key == 'documents' and row.nouveau_doc %}<i class="new-doc-dot" title="Nouveau document"></i>{% endif %}</button>{% endfor %}</nav>
   <div class="sheet-layout"><div class="sheet-main-column">
     <section id="panel-informations" role="tabpanel" aria-labelledby="tab-informations" class="sheet-panel">
       {% for other in matching_deposits + linked_deposits %}
@@ -83,6 +88,16 @@
       </fieldset><p data-save-status role="status" hidden></p></form>
       <div class="sheet-information-extras">    <section class="sheet-card note-card"><div class="sheet-card-icon">{{ icon('chat') }}</div><h2>Note de suivi</h2><label class="sheet-field"><span class="sr-only">Commentaire du dossier</span><textarea id="candidate-comment" rows="3" placeholder="Informations utiles pour le suivi…">{{ row.commentaires or '' }}</textarea></label><p class="status-helper">Cette note est également visible dans l’espace étudiant.</p><button type="button" class="btn primary" id="save-candidate-comment">Enregistrer la note</button></section>
     <section class="sheet-card sheet-key-dates"><h2>Dates clés</h2><dl>{% for label,key in [('Candidature reçue','created_at'),('Candidature validée','date_validee'),('Inscription confirmée','date_confirmee'),('Reconfirmation','date_reconfirmee'),('Dernière relance','last_relance')] %}<dt>{{ label }}</dt><dd>{{ row.get(key)|dmy or '—' }}</dd>{% endfor %}</dl></section></div>
+    </section>
+    <section id="panel-calendly" role="tabpanel" aria-labelledby="tab-calendly" class="sheet-panel" hidden>
+      <section class="sheet-card rdv-card">
+        <div class="sheet-section-heading">
+          <div><h2>Rendez-vous Calendly · {{ person_name(row.nom,row.prenom) }}</h2><p id="rdv-checked">Horaires de Paris</p></div>
+          <button type="button" class="btn" id="rdv-refresh">Actualiser</button>
+        </div>
+        <p class="rdv-notice" id="rdv-coverage" role="status" hidden></p>
+        <div id="rdv-events" aria-live="polite">Recherche des rendez-vous…</div>
+      </section>
     </section>
     <section id="panel-projet" role="tabpanel" aria-labelledby="tab-projet" class="sheet-panel" hidden>
       {% include '_candidate_project_fields.html' %}
