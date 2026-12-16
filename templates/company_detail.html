@@ -8,7 +8,10 @@
   <header class="ca-profile-header">
     <span class="ca-avatar large" aria-hidden="true">{{ company.initials }}</span>
     <div class="ca-profile-identity"><p class="ca-eyebrow">ENTREPRISE PARTENAIRE</p><h1>{{ company.name }}</h1><div class="ca-identity-meta">{% if company.city %}<span>{{ icon('pin') }} {{ company.city }}</span>{% endif %}{% if company.siret %}<span>SIRET {{ company.siret }}</span>{% endif %}<span>{{ current_students|length }} alternant{{ 's' if current_students|length != 1 else '' }} rattaché{{ 's' if current_students|length != 1 else '' }}</span></div></div>
-    <div class="ca-profile-state">{{ access_badge(company) }}<span>Espace entreprise</span></div>
+    <div class="ca-profile-state">
+      {{ access_badge(company) }}
+      <a class="ca-button primary" href="{{ url_for('company_dashboard', preview_company_id=company.id) }}" target="_blank" rel="noopener" title="Consulter dans un nouvel onglet">{{ icon('screen') }} Voir l’espace entreprise</a>
+    </div>
   </header>
   <nav class="ca-tabs" aria-label="Rubriques de la fiche entreprise" role="tablist">
     {% for key,label,symbol in [('overview','Vue d’ensemble','grid'),('information','Coordonnées','briefcase'),('contacts','Interlocuteurs','person'),('registry','Données officielles','file'),('students','Alternants','person'),('access','Accès','shield')] %}

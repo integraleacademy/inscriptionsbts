@@ -327,3 +327,64 @@ def test_attendance_invalid_events_do_not_persist(env,change):
 def test_default_secret_disables_employer_auth(env):
     env[0].secret_key='change-me'
     assert env[0].test_client().get('/entreprise/connexion').status_code==503
+
+
+def test_admin_can_view_uninvited_company_without_changing_its_access(env):
+    from bs4 import BeautifulSoup
+    client = admin(env)
+    with env[1]() as conn:
+        conn.execute("UPDATE companies SET password_hash=NULL, invited_at=NULL WHERE id='e1'")
+        before = tuple(conn.execute("SELECT * FROM companies WHERE id='e1'").fetchone())
+    detail = BeautifulSoup(client.get('/admin/entreprises/e1?tab=overview').data, 'html.parser')
+    link = detail.select_one('.ca-profile-header a[href]')
+    assert 'Voir l’espace entreprise' in link.get_text() and link['target'] == '_blank'
+    path = link['href']
+    assert path == '/entreprise/consultation/e1'
+    for query in ('', '?tab=planning&student=s1&date=2026-10-19', '?tab=attendance&month=2026-10'):
+        response = client.get(path + query)
+        assert response.status_code == 200 and 'LECTURE SEULE' in response.text
+        assert 'Entreprise 1' in response.text and 'NOM1' in response.text
+        assert 'NOM2' not in response.text and 'secret-' not in response.text
+        doc = BeautifulSoup(response.data, 'html.parser')
+        assert not doc.select('form[method="post" i], .workspace-sidebar')
+        assert doc.select_one('a[href="/admin/entreprises/e1?tab=overview"]')
+        assert doc.select_one('.academy-header-brand')['href'] == path
+        links = [a['href'] for a in doc.select('a[href^="/entreprise"]')]
+        assert all(href.startswith(path) for href in links)
+        assert len(doc.select('.co-tabs a')) == 3
+        assert all(client.get(url).status_code == 200 for url in set(links))
+    assert client.get('/entreprise').location == '/entreprise/connexion'
+    with client.session_transaction() as state:
+        assert '_company_auth' not in state
+    with env[1]() as conn:
+        assert tuple(conn.execute("SELECT * FROM companies WHERE id='e1'").fetchone()) == before
+        assert conn.execute("SELECT COUNT(*) FROM company_tokens").fetchone()[0] == 0
+    assert not env[2]
+
+
+@pytest.mark.parametrize('suffix', ['', '/planning.pdf', '/absences.csv'])
+def test_company_preview_is_read_only_scoped_and_rechecks_admin(env, suffix):
+    path = '/entreprise/consultation/e1' + suffix
+    assert env[0].test_client().get(path).status_code == 403
+    client = logged(env, 'e2')
+    assert client.get(path).status_code == 403
+    with client.session_transaction() as state:
+        state['admin_ok'] = True
+    assert client.post(path).status_code == 405
+    assert client.get('/entreprise/consultation/missing' + suffix).status_code == 404
+    assert client.get(path + '?student=s2').status_code == 404
+    response = client.get(path + '?student=s1&month=2026-10&date=2026-10-19')
+    assert response.status_code == 200
+    assert 'no-store' in response.headers['Cache-Control']
+    assert response.headers['Referrer-Policy'] == 'no-referrer'
+    if suffix == '/planning.pdf':
+        assert response.data.startswith(b'%PDF')
+    else:
+        assert 'NOM1' in response.text and 'NOM2' not in response.text
+    assert 'Entreprise 2' in client.get('/entreprise').text
+    with env[1]() as conn:
+        conn.execute("DELETE FROM company_students WHERE candidate_id='s1'")
+    assert client.get(path + '?student=s1').status_code == 404
+    with client.session_transaction() as state:
+        state.pop('admin_ok')
+    assert client.get(path).status_code == 403

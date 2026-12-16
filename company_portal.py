@@ -660,10 +660,19 @@ def register_company_portal(app, db_connect, send_mail, require_admin, upload_di
             session.pop(key, None)
         return redirect(url_for('company_login'), code=303)
 
+    # Keep each admin view scoped to its URL, including downloads. Never sign in as the employer.
+    @app.get('/entreprise/consultation/<preview_company_id>')
+    @app.get('/entreprise/consultation/<preview_company_id>/planning.pdf', endpoint='company_planning_pdf')
+    @app.get('/entreprise/consultation/<preview_company_id>/absences.csv', endpoint='company_attendance_csv')
     @app.get('/entreprise')
     @app.get('/entreprise/planning.pdf', endpoint='company_planning_pdf')
     @app.get('/entreprise/absences.csv', endpoint='company_attendance_csv')
-    def company_dashboard():
+    def company_dashboard(preview_company_id=None):
+        preview = preview_company_id is not None
+        if preview:
+            admin_guard()
+        pdf = request.endpoint == 'company_planning_pdf'
+        export_csv = request.endpoint == 'company_attendance_csv'
         if set(request.args) - {'tab','student','date','month'} or any(len(v)!=1 for _,v in request.args.lists()):
             abort(400, 'Vérifiez les filtres sélectionnés.')
         tab = request.args.get('tab', 'students')
@@ -677,30 +686,35 @@ def register_company_portal(app, db_connect, send_mail, require_admin, upload_di
             abort(400, str(exc))
         with closing(db_connect()) as conn:
             ensure_company_schema(conn)
-            company = identity(conn)
-            if not company:
-                return redirect(url_for('company_login'))
+            if preview:
+                company = conn.execute('SELECT id,name FROM companies WHERE id=?', (preview_company_id,)).fetchone()
+                if not company:
+                    abort(404)
+            else:
+                company = identity(conn)
+                if not company:
+                    return redirect(url_for('company_login'))
             students = linked_students(conn, company['id'])
             selected = request.args.get('student', '')
             if selected and selected not in {s['id'] for s in students}:
                 abort(404)
             selected_student = next((s for s in students if s['id']==selected), None)
-            if not selected_student and students and (tab=='planning' or request.path.endswith('.pdf')):
+            if not selected_student and students and (tab=='planning' or pdf):
                 selected_student = students[0]
                 selected = selected_student['id']
             rows = attendance_rows(conn, start, end, [selected_student] if selected_student else students)
-            if tab=='students' and not request.path.endswith(('.csv','.pdf')):
+            if tab=='students' and not (export_csv or pdf):
                 from portal_roles import employer_overview
                 if selected_student:
                     rows = attendance_rows(conn,start,end,students)
                 employer_overview(conn,students,rows,today())
-            week = scoped_week(conn, selected_student, selected_day) if selected_student and (tab=='planning' or request.path.endswith('.pdf')) else None
-        if request.path.endswith('.pdf'):
+            week = scoped_week(conn, selected_student, selected_day) if selected_student and (tab=='planning' or pdf) else None
+        if pdf:
             if not week:
                 abort(404)
             from planning_pdf import build_portal_planning_pdf
             return send_file(BytesIO(build_portal_planning_pdf(week)), mimetype='application/pdf', as_attachment=True, download_name='planning-alternant-'+week['week_start']+'.pdf')
-        if request.path.endswith('.csv'):
+        if export_csv:
             buffer = StringIO()
             writer = csv.writer(buffer, delimiter=';')
             writer.writerow(['Nom','Prénom','BTS','Date','Début','Fin','Type','Durée (minutes)','Justificatif'])
@@ -713,6 +727,9 @@ def register_company_portal(app, db_connect, send_mail, require_admin, upload_di
         summary = dict(absences=sum(r['kind']=='absence' for r in rows), absent_minutes=sum(r['minutes'] for r in rows if r['kind']=='absence'),
                        late_minutes=sum(r['minutes'] for r in rows if r['kind']=='late'), pending=sum(r['justification']=='pending' for r in rows))
         return page('company_dashboard.html', title='Mes alternants · Espace entreprise', company=company, students=students, selected=selected,
+                    company_preview=preview, company_home=url_for('company_dashboard', **request.view_args),
+                    planning_pdf_url=url_for('company_planning_pdf', **request.view_args),
+                    attendance_csv_url=url_for('company_attendance_csv', **request.view_args),
                     selected_student=selected_student, active_tab=tab, week=week, rows=rows, summary=summary, month=month, day_label=today().strftime("%d/%m/%Y"),
                     previous=(selected_day-timedelta(days=7)).isoformat(), following=(selected_day+timedelta(days=7)).isoformat())
 

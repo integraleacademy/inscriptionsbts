@@ -4,13 +4,13 @@
       <form class="ia-month" method="get"><input type="hidden" name="tab" value="students"><input type="month" name="month" min="1900-01" max="2200-12" value="{{ month }}" aria-label="Mois du relevé" required><button class="ia-btn">Afficher</button></form>
     </div>
     <div class="ia-stats">
-      <a href="/entreprise?tab=attendance&amp;month={{ month }}"><span>Absences</span><strong>{{ summary.absences }}</strong></a>
-      <a href="/entreprise?tab=attendance&amp;month={{ month }}"><span>Temps d’absence</span><strong>{{ summary.absent_minutes//60 }} h {{ '%02d'|format(summary.absent_minutes%60) }}</strong></a>
-      <a href="/entreprise?tab=attendance&amp;month={{ month }}"><span>Retards</span><strong>{{ summary.late_minutes }} min</strong></a>
-      <a href="/entreprise?tab=attendance&amp;month={{ month }}"><span>Justificatifs en attente</span><strong>{{ summary.pending }}</strong></a>
+      <a href="{{ company_home }}?tab=attendance&amp;month={{ month }}"><span>Absences</span><strong>{{ summary.absences }}</strong></a>
+      <a href="{{ company_home }}?tab=attendance&amp;month={{ month }}"><span>Temps d’absence</span><strong>{{ summary.absent_minutes//60 }} h {{ '%02d'|format(summary.absent_minutes%60) }}</strong></a>
+      <a href="{{ company_home }}?tab=attendance&amp;month={{ month }}"><span>Retards</span><strong>{{ summary.late_minutes }} min</strong></a>
+      <a href="{{ company_home }}?tab=attendance&amp;month={{ month }}"><span>Justificatifs en attente</span><strong>{{ summary.pending }}</strong></a>
     </div>
     <div class="ia-row"><small>Seuls les événements saisis par l’école pendant le rattachement sont comptabilisés.</small>
-      <a class="ia-link" href="/entreprise/absences.csv?month={{ month }}">{{ icon('download') }} Exporter le relevé CSV</a></div>
+      <a class="ia-link" href="{{ attendance_csv_url }}?month={{ month }}">{{ icon('download') }} Exporter le relevé CSV</a></div>
   </div>
   <div class="ia-row"><h2>Mes alternants <span class="ia-number" data-company-total aria-live="polite">{{ students|length }}</span></h2>
   <label class="ia-search">{{ icon('search') }}<input type="search" data-company-search placeholder="Nom, BTS, tuteur…" autocomplete="off" aria-label="Rechercher un alternant"></label></div>
@@ -24,9 +24,9 @@
       {% if s.counts.absent or s.counts.late %}<p>{{ s.counts.absent//60 }} h {{ '%02d'|format(s.counts.absent%60) }} d’absence · {{ s.counts.late }} min de retard{% if s.counts.pending %} · {{ s.counts.pending }} en attente{% endif %}</p>
       {% else %}<p>Aucun événement enregistré pour ce mois.</p>{% endif %}
       <div class="ia-actions">
-        <a class="ia-btn ia-primary" href="/entreprise?tab=planning&amp;student={{ s.id }}">{{ icon('calendar') }} Voir le planning</a>
-        <a class="ia-btn" href="/entreprise?tab=attendance&amp;student={{ s.id }}&amp;month={{ month }}">Absences et retards</a>
-        <a class="ia-link" href="/entreprise/planning.pdf?student={{ s.id }}">{{ icon('download') }} Semaine en PDF</a>
+        <a class="ia-btn ia-primary" href="{{ company_home }}?tab=planning&amp;student={{ s.id }}">{{ icon('calendar') }} Voir le planning</a>
+        <a class="ia-btn" href="{{ company_home }}?tab=attendance&amp;student={{ s.id }}&amp;month={{ month }}">Absences et retards</a>
+        <a class="ia-link" href="{{ planning_pdf_url }}?student={{ s.id }}">{{ icon('download') }} Semaine en PDF</a>
       </div>
     </article>
     {% endfor %}
