@@ -53,13 +53,21 @@ def source(student):
             grades.append(entry)
         comment = redact(row['comment'])
         if grades or comment:
-            subjects.append(dict(matiere=info['name'], moyenne_sur_20=_score(row['average']),
-                                 coefficient_matiere=float(info['coefficient']),
-                                 appreciation=comment, evaluations=grades))
+            entry = dict(matiere=info['name'], moyenne_sur_20=_score(row['average']))
+            if info.get('shared_unit'):
+                entry['epreuve_commune'] = info['shared_unit']
+            else:
+                entry['coefficient_matiere'] = float(info['coefficient'])
+            entry.update(appreciation=comment, evaluations=grades)
+            subjects.append(entry)
     if not subjects:
         return ''
-    return json.dumps(dict(moyenne_generale_sur_20=_score(student['average']), matieres=subjects),
-                      ensure_ascii=False, allow_nan=False, separators=(',', ':'))
+    data = dict(moyenne_generale_sur_20=_score(student['average']), matieres=subjects)
+    if student.get('units'):
+        data['epreuves_communes'] = {
+            unit: dict(moyenne_sur_20=_score(row['average']), coefficient=float(row['coefficient']))
+            for unit, row in student['units'].items()}
+    return json.dumps(data, ensure_ascii=False, allow_nan=False, separators=(',', ':'))
 
 
 def attach(conn, report, students):

@@ -123,6 +123,10 @@
   {% if report.excluded %}
     <p class="rc-warning">Le coefficient est à zéro pour {{ report.excluded|join(', ') }}. Les notes restent visibles et ne comptent pas dans la moyenne générale. <a href="/admin/matieres">Vérifier dans Matières</a></p>
   {% endif %}
+  {% if report.shared_u4 %}
+    <p class="rc-info"><strong>U4 · Relation commerciale interculturelle{% if student %} · {{ average(student.units.U4.average) }}{% endif %}</strong><br>
+      Les moyennes en français et en anglais ont le même poids. Le coefficient 7 s’applique une seule fois à l’épreuve. Si une seule moyenne est disponible, elle compte pour toute l’épreuve.</p>
+  {% endif %}
   {% if report.draft_count %}
     <p class="rc-warning">{{ report.draft_count }} évaluation{{ 's' if report.draft_count > 1 }} en brouillon. Seuls les résultats publiés par les formateurs figurent dans les relevés et bulletins.</p>
   {% endif %}
@@ -176,7 +180,7 @@
       {% for row in student.subjects %}
         <details class="rc-panel rc-subject" {% if row.grades or row.comment %}open{% endif %}>
           <summary>
-            <span>{{ row.subject.name }}<small>Coef. matière {{ row.subject.display_coef }} · {{ row.subject.trainers or 'Aucun formateur renseigné' }}</small></span>
+            <span>{{ row.subject.name }}<small>{{ 'Épreuve commune ' ~ row.subject.shared_unit if row.subject.shared_unit else 'Coef. matière ' ~ row.subject.display_coef }} · {{ row.subject.trainers or 'Aucun formateur renseigné' }}</small></span>
             <span>{{ average(row.average) }}<small>Classe · {{ grade_number(row.subject.average) }}</small></span>
             {{ icon('chevron-down') }}
           </summary>

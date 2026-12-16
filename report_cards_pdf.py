@@ -174,7 +174,7 @@ def _results(student, detail):
     if detail:
         for grade in student['grades']:
             label = [_p(grade['subject'], 9.3, NAVY, True),
-                     _p('Coef. matière ' + grade['subject_coef_label'], 8.1, MUTED), _p(grade['title'], 9)]
+                     _p(grade['subject_weight'], 8.1, MUTED), _p(grade['title'], 9)]
             if grade['trainer']:
                 label.append(_p(grade['trainer'], 8.1, MUTED))
             rows.append([_p(_date(grade['day']), 8.6), label, _p(grade['coef_label'], 9, INK, False, TA_CENTER),
@@ -186,7 +186,7 @@ def _results(student, detail):
             if subject['trainers']:
                 label.append(_p(subject['trainers'], 8.2, MUTED))
             rows.append([label, _p(row['count'], 9, MUTED, False, TA_CENTER),
-                         _p(subject['display_coef'], 9, INK, True, TA_CENTER),
+                         _p(subject['shared_unit'] or subject['display_coef'], 9, INK, True, TA_CENTER),
                          _p(number(row['average']), 10, BLUE, True, TA_CENTER),
                          _p(number(subject['average']), 9.5, MUTED, False, TA_CENTER),
                          _p(row['comment'] or '—', 9.2)])
@@ -239,7 +239,14 @@ def render_pdf(report, student, *, detail=False):
         method += " Une matière de coefficient zéro ne compte pas dans la moyenne générale."
     if report['provisional']:
         method += " * Coefficient provisoire de 1 en attendant le coefficient de la matière."
-    end = [Spacer(1, 10), _p(total + method, 8.5, MUTED)]
+    end = [Spacer(1, 10)]
+    if report['shared_u4']:
+        unit = student['units']['U4']
+        mark = number(unit['average']) + (' / 20' if unit['average'] is not None else '')
+        end.extend([_p('U4 · Relation commerciale interculturelle · ' + mark + ' · Coefficient 7', 9.5, NAVY, True),
+                    _p('Les moyennes en français et en anglais ont le même poids. '
+                       'Si une seule est disponible, elle compte pour toute l’épreuve.', 8.5, MUTED), Spacer(1, 6)])
+    end.append(_p(total + method, 8.5, MUTED))
     if not detail:
         end.extend([Spacer(1, 15), _conclusion(student)])
     story.append(KeepTogether(end))

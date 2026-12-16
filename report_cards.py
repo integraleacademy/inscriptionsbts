@@ -148,7 +148,7 @@ def build_report(conn, promotion, term, today, *, subject_id=None):
     comments = {r['candidate_id']: r for r in conn.execute('''SELECT * FROM report_card_comments
         WHERE promotion_id=? AND year_start=? AND semester=?''', (pid, term.year_start, term.number))}
     rules = grade_averages.rules(conn, promotion['bts'])
-    subjects = [dict(id=sid, name=subject_names[sid], **grade_averages.subject_rule(rules.get(sid, {})),
+    subjects = [dict(id=sid, name=subject_names[sid], **(rules.get(sid) or grade_averages.subject_rule({})),
                      trainers=', '.join(sorted(teachers[sid])))
                 for sid in sorted(subject_names, key=lambda s: subject_names[s].casefold())]
     students = []
@@ -172,13 +172,16 @@ def build_report(conn, promotion, term, today, *, subject_id=None):
             sid = subject['id']
             items = by_subject[sid]
             for grade in items:
-                grade['subject_coef_label'] = subject['display_coef']
+                grade['subject_weight'] = ('Épreuve commune ' + subject['shared_unit'] if subject['shared_unit']
+                                           else 'Coef. matière ' + subject['display_coef'])
             rows.append(dict(subject=subject, grades=items, average=grade_averages.subject_average(items),
                              count=sum(g['counted'] for g in items), comment=notes.get(sid, '')))
+        average, units = grade_averages.exam_results(rows)
+        if subject_id is not None and rows:
+            # A trainer sees only the individual subject, not a partial common exam.
+            average, units = rows[0]['average'], {}
         students.append(dict(id=cid, name=person_name(person['nom'], person['prenom']),
-                             grades=grades, subjects=rows,
-                             average=(rows[0]['average'] if subject_id is not None and rows
-                                      else grade_averages.overall(rows)),
+                             grades=grades, subjects=rows, average=average, units=units,
                              count=sum(g['counted'] for g in grades),
                              eligible=any(g['counted'] or g['status'] in ('absent','exempt') for g in grades),
                              overall=feedback['overall'] if feedback and subject_id is None else '',
@@ -187,6 +190,7 @@ def build_report(conn, promotion, term, today, *, subject_id=None):
         subject['average'] = mean(s['subjects'][index]['average'] for s in students)
     return dict(promotion=promotion, program=program_name(promotion['bts']), term=term, today=today,
                 subjects=subjects, students=students, draft_count=drafts, assignment_count=len(assignments),
+                shared_u4=subject_id is None and any(s['shared_unit'] == 'U4' for s in subjects),
                 provisional=[s['name'] for s in subjects if s['provisional']],
                 excluded=[s['name'] for s in subjects if not s['coefficient']],
                 average=mean(s['average'] for s in students), eligible=sum(s['eligible'] for s in students))

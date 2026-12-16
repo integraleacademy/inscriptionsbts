@@ -1,6 +1,7 @@
 """Private semester reports. Only synthetic student records are used."""
 from datetime import datetime
 from io import BytesIO
+import json
 from zipfile import ZipFile
 
 import pytest
@@ -220,3 +221,70 @@ def test_exam_coefficients_apply_after_grading_and_only_to_the_right_bts(reports
     page = c.get(INDEX+SHEET).text
     assert 'Le coefficient est à zéro pour Anglais' in page
     assert '10,67' in page and '16,89' not in page
+
+
+def ci_report(conn):
+    conn.execute("UPDATE candidats SET bts='CI' WHERE id IN ('onsite','remote')")
+    conn.execute("UPDATE promotions SET bts='CI',nom='BTS CI 2026–2028' WHERE id='p1'")
+    conn.execute("UPDATE teaching_homework SET published=0 WHERE evaluation_date>'2027-01-31'")
+    conn.execute("UPDATE teaching_grades SET score=7.5 WHERE homework_id='Devoir initial' AND candidate_id='onsite'")
+    for sid, name, unit, coef in (
+            ('s1', 'Relation commerciale interculturelle', 'U4', 7),
+            ('s2', 'Relation commerciale interculturelle en anglais', '', 7),
+            ('s3', 'Culture générale et expression', 'U1', 3)):
+        conn.execute("""INSERT INTO planning_subject_catalog(id,name,name_key,color) VALUES(?,?,?,'#123456')
+            ON CONFLICT(id) DO UPDATE SET name=excluded.name,name_key=excluded.name_key""", (sid, name, name.lower()))
+        conn.execute("INSERT OR REPLACE INTO planning_subject_diplomas VALUES(?,'CI',?)",
+                     (sid, json.dumps(dict(exam_unit=unit, coefficient=coef))))
+    add_assessment(conn, 'Oral de vente', '2027-01-24', subject='s2', score=12, coefficient=3)
+    add_assessment(conn, 'Culture générale', '2027-01-10', subject='s3', score=16)
+    conn.execute("INSERT INTO teaching_grades VALUES('Culture générale','remote',16,'graded','','now')")
+
+
+def test_ci_u4_averages_both_parts_once_in_reports_portal_and_ai(reports):
+    from campus_admin import sheet_context
+    c, headers, _ = reports
+    with application.db() as conn:
+        ci_report(conn)
+    data = dict(APPRAISAL, matiere_s3='', matiere_s1='Analyse précise.', matiere_s2='Bonne expression orale.')
+    assert c.post(INDEX+SHEET, headers=headers, data=data).status_code == 303
+    # French (15x2+0)/3=10. English (20+12x3)/4=14. U4=(10+14)/2=12.
+    # Overall (12x7+16x3)/10=13.2. Second student has just one U4 mark and gets 11.8.
+    page = c.get(INDEX+SHEET).text
+    assert '13,20' in page and '12,50' in page and '12,00' in page
+    assert 'Le coefficient 7 s’applique une seule fois' in page
+    assert page.count('Épreuve commune U4') == 2
+    for doc in ('bulletin.pdf', 'releve.pdf'):
+        text = pdf_text(c.get(INDEX+'/'+doc+SHEET))
+        assert '13,20' in text and '12,00 / 20' in text and text.count('Coefficient 7') == 1
+        if doc == 'bulletin.pdf':
+            assert 'Analyse précise.' in text and 'Bonne expression orale.' in text
+    with application.db() as conn:
+        assert sheet_context(conn, 'onsite')['student_average'] == 13.2
+        assert sheet_context(conn, 'remote')['student_average'] == 11.8
+        promo = dict(conn.execute("SELECT * FROM promotions WHERE id='p1'").fetchone())
+        term = report_cards.semesters(conn, promo)[0]
+        def result(sid=None):
+            report = report_cards.build_report(conn, promo, term, '2026-12-16', subject_id=sid)
+            return next(s for s in report['students'] if s['id']=='onsite')
+        source = json.loads(report_cards.report_appreciations.source(result()))
+        assert source['epreuves_communes'] == {'U4': {'moyenne_sur_20': 12, 'coefficient': 7}}
+        parts = [s for s in source['matieres'] if s.get('epreuve_commune') == 'U4']
+        assert [s['moyenne_sur_20'] for s in parts] == [10, 14]
+        assert [s['appreciation'] for s in parts] == ['Analyse précise.', 'Bonne expression orale.']
+        assert all('coefficient_matiere' not in s for s in parts)
+        assert result('s2')['average'] == 14 and not result('s2')['units']
+        conn.execute("UPDATE teaching_homework SET published=0 WHERE id IN ('Devoir initial','Oral de janvier')")
+        assert report_cards.number(result()['average']) == '14,60'
+        conn.execute("UPDATE teaching_homework SET published=0 WHERE id IN ('Evaluation collective','Oral de vente')")
+        assert result()['average'] == 16 and result()['units']['U4']['average'] is None
+
+
+def test_ci_shared_coefficient_is_scoped_to_the_exam():
+    from grade_averages import subject_rule
+    english = 'Relation commerciale interculturelle en anglais'
+    assert subject_rule(dict(coefficient=7, exam_unit='U4'), 'CI', english)['shared_unit'] == 'U4'
+    assert not subject_rule(dict(coefficient=7, exam_unit='U4'), 'MOS', english)['shared_unit']
+    assert not subject_rule(dict(coefficient=7), 'CI', 'Autre matière')['shared_unit']
+    assert not subject_rule(dict(coefficient=7, exam_unit='U5'), 'CI', english)['shared_unit']
+    assert not subject_rule(dict(coefficient=0), 'CI', english)['shared_unit']

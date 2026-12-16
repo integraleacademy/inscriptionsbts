@@ -29,7 +29,7 @@
       <div class="trp-facts">
         <span>{{ icon('calendar') }} Du {{ term.start|dmy }} au {{ term.end|dmy }}</span>
         <span>{{ students|length }} étudiant{{ 's' if students|length != 1 }}</span>
-        {% if subject_info %}<span>Coef. matière <b>{{ subject_info.coef_label }}</b>{{ ' (provisoire)' if subject_info.provisional else '' }}</span>{% endif %}
+        {% if subject_info %}<span>{{ 'Épreuve commune ' ~ subject_info.shared_unit ~ ' · Coef.' if subject_info.shared_unit else 'Coef. matière' }} <b>{{ subject_info.coef_label }}</b>{{ ' (provisoire)' if subject_info.provisional else '' }}</span>{% endif %}
         <span>Moyenne de la classe · {{ scope.subject.name }} <b>{{ number(average) }}{{ ' / 20' if average is not none }}</b></span>
       </div>
     </section>

@@ -106,8 +106,10 @@ def groups_for(conn, homework_id, role, identity_id):
         if row['promotion_id'] in allowed:
             group = dict(row)
             details = json.loads(group.pop('data') or '{}')
-            rule = grade_averages.subject_rule(details)
+            rule = grade_averages.subject_rule(details, row['bts'], row['name'])
             group['subject_coefficient'] = None if rule['provisional'] else float(rule['coefficient'])
+            if rule['shared_unit']:
+                group['shared_unit'] = rule['shared_unit']
             groups.append(group)
     return groups
 
