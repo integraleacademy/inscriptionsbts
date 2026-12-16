@@ -21,8 +21,8 @@ BATCH_SIZE = 200
 
 
 def _identity(row, secret):
-    # Même normalisation que dans Assistance. Aucune coordonnée en clair
-    # ni aucun identifiant de dossier dans la requête interservices.
+    # Même normalisation que dans Assistance. Le premier appel ne transmet
+    # que des empreintes, sans identifiant de dossier.
     def digest(kind, value):
         if not value:
             return ''
@@ -46,12 +46,11 @@ def _identity(row, secret):
     }
 
 
-def lookup(rows):
-    secret = os.environ.get('BTS_CALENDLY_READ_KEY', '').strip().encode()
-    if len(secret) < 32:
-        raise ValueError('Connexion indisponible')
-    body = json.dumps({'ts': int(time.time()), 'people': [_identity(row, secret) for row in rows]},
-                      separators=(',', ':')).encode()
+def _request(secret, people, addresses=None):
+    query = {'ts': int(time.time()), 'people': people}
+    if addresses:
+        query['addresses'] = addresses
+    body = json.dumps(query, separators=(',', ':'), ensure_ascii=False).encode()
     headers = {'Content-Type': 'application/json',
                'X-BTS-Signature': hmac.digest(secret, SIGNING_CONTEXT + body, 'sha256').hex()}
     response = requests.post(CRM_URL, data=body, headers=headers, allow_redirects=False, timeout=(3, 7))
@@ -60,9 +59,29 @@ def lookup(rows):
     payload = response.json()
     if (not isinstance(payload, dict) or payload.get('ok') is not True
             or payload.get('coverage') not in ('ready', 'partial', 'offline')
-            or not isinstance(payload.get('results'), list) or len(payload['results']) != len(rows)):
+            or not isinstance(payload.get('results'), list) or len(payload['results']) != len(people)):
         raise ValueError('Lecture incomplète')
     return payload
+
+
+def lookup(rows):
+    secret = os.environ.get('BTS_CALENDLY_READ_KEY', '').strip().encode()
+    if len(secret) < 32:
+        raise ValueError('Connexion indisponible')
+    people = [_identity(row, secret) for row in rows]
+    response = _request(secret, people)
+    # Le filtre Calendly par invité exige son e-mail. Pour les seuls dossiers
+    # non couverts, demander une vérification par la même liaison HTTPS signée.
+    if response['coverage'] == 'partial' and response.get('missing'):
+        addresses = {people[pos]['email']: str(rows[pos]['email'] or '').strip().casefold()
+                     for pos in response['missing'] if type(pos) is int and 0 <= pos < len(rows)}
+        if addresses:
+            try:
+                return _request(secret, people, addresses)
+            except (requests.RequestException, ValueError):
+                for record in response['results']:
+                    record['incomplete'] = True
+    return response
 
 
 def _date(value):
@@ -113,9 +132,17 @@ def present(result, coverage, now, detail):
     if upcoming or history:
         summary = (upcoming or history)[0][1]
     else:
-        state = 'verify' if verify else ('unavailable' if coverage == 'offline' else 'none')
+        if result.get('checking'):
+            state = 'checking'
+        elif verify:
+            state = 'verify'
+        elif coverage == 'offline' or result.get('incomplete'):
+            state = 'unavailable'
+        else:
+            state = 'none'
         summary = {'state': state, 'date': ''}
     data = dict(state=summary['state'], date=summary['date'], verify=verify,
+                checking=bool(result.get('checking')), incomplete=bool(result.get('incomplete')),
                 count=len(upcoming) + len(history))
     if detail:
         data.update(upcoming=[item for _, item in upcoming], history=[item for _, item in history])

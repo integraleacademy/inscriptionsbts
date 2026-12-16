@@ -93,7 +93,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 {% if request.endpoint == 'admin_candidate_sheet' or request.path.startswith('/admin/contrats-apprentissage') %}<link rel="stylesheet" href="{{ url_for('static',filename='css/apprenticeship.css') }}?v=2">{% endif %}
   {% if request.endpoint in ['admin', 'admin_candidate_sheet'] %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/candidate-calendly.css') }}?v=1">
-    <script defer src="{{ url_for('static', filename='js/candidate-calendly.js') }}?v=1"
+    <script defer src="{{ url_for('static', filename='js/candidate-calendly.js') }}?v=2"
             data-rdv-url="{{ url_for('admin_candidate_calendly') }}"></script>
   {% endif %}
 </head>

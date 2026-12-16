@@ -106,3 +106,27 @@ def test_api_is_private_and_never_uses_browser_coordinates(client, monkeypatch):
     assert post(data).status_code == 503
     monkeypatch.delenv('BTS_CALENDLY_READ_KEY')
     assert post(data).status_code == 503
+
+
+def test_supplement_sends_only_missing_email_over_signed_connection(monkeypatch):
+    monkeypatch.setenv('BTS_CALENDLY_READ_KEY', 'z' * 40)
+    calls = []
+    def crm(url, *, data, headers, **options):
+        assert url.startswith('https://assistance-alw9.onrender.com/') and not options['allow_redirects']
+        assert headers['X-BTS-Signature'] == hmac.digest(b'z' * 40, cal.SIGNING_CONTEXT + data, 'sha256').hex()
+        calls.append(json.loads(data))
+        if len(calls) == 1:
+            assert b'@' not in data
+        else:
+            assert list(calls[-1]['addresses'].values()) == ['other@example.test']
+            assert b'Camille' not in data and b'0678787878' not in data
+        return SimpleNamespace(status_code=200, json=lambda: dict(
+            ok=True, results=[{'events': []}, {'events': [], 'checking': True}],
+            missing=[1] if len(calls) == 1 else [], coverage='partial'))
+    monkeypatch.setattr(cal.requests, 'post', crm)
+    rows = [dict(nom='TEST', prenom='Camille', tel='0678787878', email=e)
+            for e in ('test@example.test', 'OTHER@example.test')]
+    result = cal.lookup(rows)
+    assert len(calls) == 2
+    assert cal.present(result['results'][1], 'partial', NOW, True)['state'] == 'checking'
+    assert cal.present(dict(events=[], incomplete=True), 'partial', NOW, False)['state'] == 'unavailable'

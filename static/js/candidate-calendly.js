@@ -10,7 +10,7 @@
     upcoming: 'RDV à venir', current: 'RDV en cours', past: 'RDV passé',
     answered: 'A répondu', no_answer: 'Sans réponse',
     canceled: 'RDV annulé', rescheduled: 'RDV reporté', none: 'Aucun RDV trouvé',
-    verify: 'À vérifier', unavailable: 'Indisponible'
+    verify: 'À vérifier', unavailable: 'Indisponible', checking: 'Vérification…'
   };
   const make = (tag, cls, label) => {
     const node = document.createElement(tag);
@@ -68,6 +68,10 @@
       return;
     }
     document.getElementById('rdv-checked').textContent = 'Heure de Paris · CRM consulté le ' + checked;
+    if (record.state === 'checking') {
+      panel.replaceChildren(make('p', 'rdv-empty', 'Recherche des anciens rendez-vous dans Calendly…'));
+      return;
+    }
     if (record.state === 'verify' || record.state === 'unavailable') {
       panel.replaceChildren(make('p', 'rdv-empty', record.state === 'verify'
         ? 'Vérifiez le nom, l’e-mail et le téléphone du candidat avant de conclure à l’absence de RDV.'
@@ -81,8 +85,10 @@
     if (record.verify) panel.append(make('p', 'rdv-notice', 'Un rapprochement reste à vérifier. Seuls les RDV identifiés sont affichés.'));
   }
 
-  let pending;
-  async function load() {
+  let pending, retry;
+  async function load(attempt = 0) {
+    clearTimeout(retry);
+    let checking = false;
     pending?.abort();
     pending = new AbortController();
     const {signal} = pending;
@@ -102,7 +108,12 @@
         const data = await response.json();
         if (!data.ok || !data.rows) throw Error();
         result = data;
-        if (data.coverage === 'partial') warnings.add('L’historique Calendly du CRM peut être incomplet.');
+        const records = Object.values(data.rows);
+        const waiting = records.some(record => record.checking);
+        checking ||= waiting;
+        if (data.coverage === 'partial' && (!waiting || records.some(record => record.incomplete))) {
+          warnings.add('Certains historiques restent incomplets. Les RDV connus restent visibles.');
+        }
         if (data.coverage === 'offline') warnings.add('Synchronisation Calendly indisponible. Seuls les RDV déjà connus du CRM sont affichés.');
       } catch {
         if (signal.aborted) return;
@@ -115,6 +126,12 @@
         if (panel) detail(record, result?.checked_at);
       }
     }
+    if (checking) {
+      warnings.add('Vérification des anciens rendez-vous dans Calendly…');
+      if (attempt < 8) retry = setTimeout(() => {
+        if (!document.hidden) load(attempt + 1);
+      }, Math.min(2000 + attempt * 1000, 8000));
+    }
     notice.textContent = [...warnings].join(' ');
     notice.hidden = !warnings.size;
     if (refresh) refresh.disabled = false;
@@ -122,14 +139,17 @@
 
   if (rows) {
     // L’actualisation de la liste remplace les lignes, sans recharger la page.
-    new MutationObserver(load).observe(rows, {childList: true});
+    new MutationObserver(() => load()).observe(rows, {childList: true});
   }
   if (panel) {
-    refresh.addEventListener('click', load);
+    refresh.addEventListener('click', () => load());
     setInterval(() => { if (!document.hidden && !refresh.disabled) load(); }, 60000);
     const reveal = () => document.getElementById('panel-calendly').scrollIntoView({block: 'start'});
     document.querySelector('[data-rdv]')?.addEventListener('click', () => requestAnimationFrame(reveal));
     if (location.hash === '#calendly') document.addEventListener('DOMContentLoaded', reveal, {once: true});
   }
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && document.querySelector('[data-rdv][data-state="checking"]')) load();
+  });
   load();
 })();
