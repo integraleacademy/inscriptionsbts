@@ -1,0 +1,93 @@
+.trp{color:var(--ink,#192f4b);font:14px/1.5 "DM Sans",Arial,sans-serif;--line:#dce4ec;--muted:#52667c}
+.trp *{box-sizing:border-box;min-width:0}
+.trp [hidden]{display:none!important}
+.trp :is(h1,h2,p,fieldset){margin:0;padding:0;border:0}
+.trp .ui-icon{height:18px;width:18px;flex-shrink:0}
+.trp h1{font-size:clamp(26px,3vw,34px);line-height:1.15;letter-spacing:-.03em}
+.trp h2{font-size:19px;letter-spacing:-.02em}
+.trp .trp-top,.trp .trp-toolbar,.trp .trp-save,.trp .trp-filters,.trp .trp-bar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.trp .trp-top{margin:0 0 22px}
+.trp .trp-top p{color:var(--muted);margin:7px 0 0}
+.trp .trp-back,.trp .trp-button{display:inline-flex;align-items:center;justify-content:center;gap:8px;font-size:14px;font-weight:700;color:var(--ink);text-decoration:none}
+.trp .trp-back:hover{text-decoration:underline}
+.trp .trp-button{cursor:pointer;min-height:44px;background:white;border-radius:10px;border:1px solid #cdd9e4;box-shadow:none;padding:10px 17px;width:auto;line-height:1.4;margin:0}
+.trp .trp-button:hover{background:#e8f0fa}
+.trp .trp-primary{background:var(--ink);color:white;border-color:var(--ink)}
+.trp .trp-primary:hover{background:#2b4a73}
+.trp .trp-button:disabled{background:#edf1f6;color:#647488;border-color:var(--line);cursor:default}
+.trp .trp-card,.trp .trp-save{background:white;border:1px solid var(--line);border-radius:16px;box-shadow:0 3px 9px #0f2d4703;padding:22px}
+.trp .trp-pick,.trp .trp-create{display:grid;grid-template-columns:1fr .85fr 1.3fr;gap:16px}
+.trp .trp-create{grid-template-columns:2fr 1.2fr .65fr .7fr;margin-bottom:18px}
+.trp .trp-facts{display:flex;align-items:center;gap:6px 24px;flex-wrap:wrap;grid-column:1/-1;color:var(--muted);font-size:13px}
+.trp .trp-facts span{display:inline-flex;align-items:center;flex-wrap:wrap;gap:4px 8px;overflow-wrap:anywhere}
+.trp .trp-facts b{color:var(--ink);white-space:nowrap}
+.trp label{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:700;line-height:1.5;margin:0}
+.trp :is(select,input:not([type=checkbox]),textarea){font:inherit;font-size:14px;font-weight:450;background:#fff;color:var(--ink);border:1px solid #cdd9e4;border-radius:9px;min-height:43px;line-height:1.4;padding:9px 11px;box-shadow:none;width:100%;margin:0}
+.trp select{appearance:auto;cursor:pointer;text-overflow:ellipsis}
+.trp textarea{display:block;resize:vertical;min-height:68px}
+.trp input[type=checkbox]{width:17px;height:17px;accent-color:var(--ink);margin:0}
+.trp label.trp-inline{flex-direction:row;align-items:center;gap:9px;cursor:pointer}
+.trp .trp-inline input{flex-shrink:0}
+.trp .trp-bar{margin:20px 0 14px;align-items:end;justify-content:start}
+.trp .trp-bar label{flex:1}
+.trp .trp-note{font-size:13px;color:var(--muted);margin:0 0 18px;overflow-wrap:anywhere}
+.trp .trp-note a{color:var(--ink)}
+.trp .trp-sheet{padding:0;overflow:hidden}
+.trp .trp-toolbar{padding:19px 22px}
+.trp .trp-toolbar span{color:#176551;font-size:13px;font-weight:600}
+.trp label.trp-search{position:relative;display:block}
+.trp label.trp-search input{padding-left:36px;width:230px}
+.trp .trp-search .ui-icon{position:absolute;top:13px;left:11px;color:var(--muted)}
+.trp .trp-grid{display:grid;grid-template-columns:1.15fr 1.3fr .7fr 2.45fr;gap:18px;padding:14px 22px;align-items:center}
+.trp form:not([data-mode=summary]) .trp-grid{grid-template-columns:1.1fr minmax(205px,1.3fr) .68fr 2.25fr}
+.trp .trp-column-names{font-size:12px;font-weight:700;background:#eaf0f6;padding-block:12px;color:#304965}
+.trp .trp-row{border-top:1px solid #e8edf2}
+.trp .trp-row:focus-within{background:#f5f9fe;box-shadow:inset 3px 0 #3467a7}
+.trp .trp-name{overflow-wrap:anywhere}
+.trp .trp-marks,.trp .trp-inputs{display:flex;align-items:center;gap:5px}
+.trp .trp-marks{flex-wrap:wrap}
+.trp .trp-marks span{display:inline-flex;padding:4px 8px;border-radius:6px;background:#edf3fa;color:#26496c;font-size:12px;font-weight:650}
+.trp .trp-marks small,.trp .trp-save small{color:var(--muted);font-size:12px}
+.trp .trp-mark summary{color:#435b79;font-size:12px;margin:6px 0 4px;cursor:pointer}
+.trp .trp-inputs [data-score]{width:43%}
+.trp .trp-inputs [data-status]{flex:1}
+.trp .trp-inputs :disabled{background:#eef1f4}
+.trp .trp-average{font-weight:750;font-size:16px;font-variant-numeric:tabular-nums}
+.trp .trp-average small,.trp .trp-appraisal span{display:none}
+.trp .trp-save{position:sticky;bottom:8px;z-index:5;padding:14px 20px;margin-top:12px;box-shadow:0 5px 25px #152d4d14}
+.trp .trp-save>div{flex:1;min-width:200px}
+.trp .trp-save small{display:block;margin:3px 0}
+.trp #trp-message{font-size:13px;font-weight:650;color:#815309}
+.trp #trp-message.trp-error{color:#ab203a}
+.trp #trp-empty{text-align:center;padding:32px;color:var(--muted)}
+@media(max-width:900px){
+  .trp .trp-pick,.trp .trp-create{grid-template-columns:1fr 1fr}
+  .trp .trp-pick label:last-of-type{grid-column:1/-1}
+  .trp .trp-grid.trp-column-names{display:none}
+  .trp form .trp-row.trp-grid,.trp form:not([data-mode=summary]) .trp-row.trp-grid{grid-template-columns:1fr auto;gap:10px 12px}
+  .trp .trp-mark,.trp .trp-marks,.trp .trp-appraisal{grid-column:1/-1}
+  .trp .trp-average{grid-column:2;grid-row:1;font-size:14px}
+  .trp .trp-average small,.trp .trp-appraisal span{display:inline;font-size:12px;color:var(--muted)}
+}
+@media(max-width:640px){
+  .trp .trp-top{gap:7px;margin-bottom:14px}
+  .trp .trp-pick,.trp .trp-create,.trp .trp-toolbar,.trp .trp-row{padding:14px}
+  .trp .trp-pick,.trp .trp-create{gap:10px}
+  .trp .trp-pick label,.trp .trp-create label:nth-child(-n+2){grid-column:1/-1}
+  .trp .trp-bar label,.trp .trp-filters,.trp label.trp-search{flex:1 0 100%;width:100%}
+  .trp label.trp-search input{width:100%}
+  .trp .trp-bar{gap:9px}
+  .trp .trp-bar .trp-button{flex:1;padding-inline:8px}
+  .trp .trp-save{bottom:0;padding:12px;gap:7px}
+  .trp .trp-save .trp-button{width:100%}
+  .trp .trp-save label{font-size:12px}
+  .trp .trp-save small{font-size:11px}
+  .trp :is(select,input:not([type=checkbox]),textarea){font-size:16px}
+}
+.trp .trp-row :is(input,textarea,select){scroll-margin-block:94px 135px}
+@media(max-width:760px){
+  .trp .trp-save{bottom:calc(71px + env(safe-area-inset-bottom))}
+  .trp .trp-save:has(button:disabled){position:static}
+  .trp .trp-row :is(input,textarea,select){scroll-margin-block:35px calc(232px + env(safe-area-inset-bottom))}
+}
+@media(max-height:500px){.trp .trp-save{position:static}}

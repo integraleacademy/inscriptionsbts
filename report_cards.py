@@ -105,7 +105,7 @@ def mean(values):
     return sum(values) / len(values) if values else None
 
 
-def build_report(conn, promotion, term, today):
+def build_report(conn, promotion, term, today, *, subject_id=None):
     pid = promotion['id']
     roster = teaching.roster(conn, {'groups': [{'promotion_id': pid}]}, grading=True)
     subject_names, teachers = {}, defaultdict(set)
@@ -113,8 +113,8 @@ def build_report(conn, promotion, term, today):
             JOIN planning_subject_periods y ON y.subject_id=p.id
             JOIN planning_subject_catalog_links l ON l.planning_subject_id=p.id
             JOIN planning_subject_catalog s ON s.id=l.subject_id
-            LEFT JOIN trainers t ON t.id=p.trainer_id WHERE p.promotion_id=? AND y.period_id=?''',
-            (pid, term.period_id)):
+            LEFT JOIN trainers t ON t.id=p.trainer_id WHERE p.promotion_id=? AND y.period_id=?
+            AND (? IS NULL OR s.id=?)''', (pid, term.period_id, subject_id, subject_id)):
         subject_names[row['id']] = row['name']
         if row['nom']:
             teachers[row['id']].add(person_name(row['nom'], row['prenom']))
@@ -129,7 +129,8 @@ def build_report(conn, promotion, term, today):
         LEFT JOIN planning_subject_catalog s ON s.id=hg.subject_id
         LEFT JOIN trainers t ON t.id=h.trainer_id
         WHERE hg.promotion_id=? AND COALESCE(NULLIF(h.evaluation_date,''),h.due_date) BETWEEN ? AND ?
-        ORDER BY day,h.title,h.id''', (pid, term.start, term.end)):
+        AND (? IS NULL OR hg.subject_id=?)
+        ORDER BY day,h.title,h.id''', (pid, term.start, term.end, subject_id, subject_id)):
         if not row['published']:
             drafts += 1
             continue
@@ -146,7 +147,8 @@ def build_report(conn, promotion, term, today):
         JOIN teaching_homework_groups hg ON hg.homework_id=h.id
         JOIN student_promotions sp ON sp.candidate_id=g.candidate_id AND sp.promotion_id=hg.promotion_id
         WHERE hg.promotion_id=? AND h.published=1
-        AND COALESCE(NULLIF(h.evaluation_date,''),h.due_date) BETWEEN ? AND ?''', (pid, term.start, term.end))}
+        AND COALESCE(NULLIF(h.evaluation_date,''),h.due_date) BETWEEN ? AND ?
+        AND (? IS NULL OR hg.subject_id=?)''', (pid, term.start, term.end, subject_id, subject_id))}
     comments = {r['candidate_id']: r for r in conn.execute('''SELECT * FROM report_card_comments
         WHERE promotion_id=? AND year_start=? AND semester=?''', (pid, term.year_start, term.number))}
     subjects = [dict(id=sid, name=subject_names[sid], trainers=', '.join(sorted(teachers[sid])))
@@ -178,7 +180,7 @@ def build_report(conn, promotion, term, today):
                              grades=grades, subjects=rows, average=weighted(grades),
                              count=sum(g['counted'] for g in grades),
                              eligible=any(g['counted'] or g['status'] in ('absent','exempt') for g in grades),
-                             overall=feedback['overall'] if feedback else '',
+                             overall=feedback['overall'] if feedback and subject_id is None else '',
                              version=feedback['version'] if feedback else 0))
     for index, subject in enumerate(subjects):
         subject['average'] = mean(s['subjects'][index]['average'] for s in students)

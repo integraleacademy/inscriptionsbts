@@ -49,7 +49,7 @@ def migrate_homework_scope(conn, homework_id):
 def teaching_rights(conn, trainer_id):
     """Match the actual annual allocations, never the whole diploma catalogue."""
     return [dict(row) for row in conn.execute("""
-        SELECT DISTINCT l.subject_id AS id, cat.name, a.promotion_id, y.start_date, y.end_date
+        SELECT DISTINCT l.subject_id AS id, cat.name, a.promotion_id, y.id AS period_id, y.start_date, y.end_date
         FROM planning_subjects a
         JOIN trainers t ON t.id=a.trainer_id AND t.active=1
         JOIN promotions p ON p.id=a.promotion_id AND p.active=1
@@ -80,8 +80,21 @@ def check_subjects(conn, trainer_id, groups, day, *, course=False):
             raise PlanningError('Vous ne pouvez noter que vos matières pour cette promotion à la date choisie.', status=403)
 
 
+def student_groups(conn, candidate_id):
+    """Match the intake used for grading, including imported second-year classes."""
+    from planning_portal import STUDENT_STATUSES
+    from promotions import placement_year
+    rows = conn.execute("""SELECT p.*,COALESCE(c.rentree_annee,2026) AS intake FROM candidats c
+        JOIN student_promotions sp ON sp.candidate_id=c.id
+        JOIN promotions p ON p.id=sp.promotion_id
+        WHERE c.id=? AND p.active=1 AND upper(trim(c.bts))=p.bts
+          AND lower(trim(c.statut)) IN (?,?,?)""", (candidate_id, *STUDENT_STATUSES))
+    return [dict(row) for row in rows if row['intake'] == placement_year(row)]
+
+
 def groups_for(conn, homework_id, role, identity_id):
-    allowed = {p['id'] for p in _identity_scope(conn, role, identity_id)['promotions']}
+    scope = student_groups(conn, identity_id) if role == 'student' else _identity_scope(conn, role, identity_id)['promotions']
+    allowed = {p['id'] for p in scope}
     return [dict(row) for row in conn.execute('''SELECT g.promotion_id,g.subject_id,p.nom,p.bts,s.name
         FROM teaching_homework_groups g JOIN promotions p ON p.id=g.promotion_id
         JOIN planning_subject_catalog s ON s.id=g.subject_id WHERE g.homework_id=? ORDER BY p.nom,s.name''',
@@ -159,6 +172,10 @@ def save(conn, trainer_id, data):
 
 
 def register_gradebook(app, *, connect, person, guard, check_csrf, csrf, secure, result, payload):
+    from trainer_reports import register_trainer_reports
+    register_trainer_reports(app, connect=connect, person=person, guard=guard, check_csrf=check_csrf,
+                             csrf=csrf, secure=secure, result=result, payload=payload)
+
     @app.get('/formateur/devoirs-notes')
     @app.get('/espace/devoirs-notes')
     @guard
@@ -167,7 +184,7 @@ def register_gradebook(app, *, connect, person, guard, check_csrf, csrf, secure,
         role = 'trainer' if request.path.startswith('/formateur') else 'student'
         who, identity_id = person(role)
         with closing(connect()) as conn:
-            scope = _identity_scope(conn, role, identity_id)
+            scope = _identity_scope(conn, role, identity_id) if role == 'trainer' else dict(promotions=student_groups(conn, identity_id))
             subjects = teaching_rights(conn,identity_id) if role=='trainer' else []
             if role=='trainer':
                 eligible = {entry['promotion_id'] for entry in subjects}

@@ -1,0 +1,130 @@
+{% extends 'base.html' %}
+{% from 'ui_icons.html' import icon %}
+{% block page_styles %}<link rel="stylesheet" href="{{ url_for('static',filename='css/trainer-reports.css') }}?v=1">{% endblock %}
+{% block content %}
+<div class="trp">
+  <header class="trp-top">
+    <div><h1>Notes et appréciations</h1>
+      <p>Saisissez les notes de votre classe et rédigez une appréciation par étudiant pour le bulletin du semestre.</p>
+    </div>
+    <a class="trp-back" href="/formateur/devoirs-notes">{{ icon('arrow-left') }} Devoirs et notes</a>
+  </header>
+  {% if not scope %}
+    <div class="trp-card">Aucune matière ne vous est attribuée. Contactez l’école pour vérifier vos affectations.</div>
+  {% else %}
+    {% set term = scope.term %}
+    {% set pid = scope.promotion.id %}
+    {% set sid = scope.subject.id %}
+    {% set home = url_for('trainer_reports', **args) %}
+    <section class="trp-card trp-pick" aria-label="Choisir la classe et la matière">
+      <label>Promotion<select data-jump>
+        {% for p in scope.promotions %}<option value="{{ url_for('trainer_reports',promotion=p.id) }}" {% if p.id==pid %}selected{% endif %}>{{ p.nom }}</option>{% endfor %}
+      </select></label>
+      <label>Semestre<select data-jump>
+        {% for t in scope.terms %}<option value="{{ url_for('trainer_reports',promotion=pid,semestre=t.number,matiere=sid if t.period_id in scope.same_subject else None) }}" {% if t==term %}selected{% endif %}>Semestre {{ t.number }} · {{ t.year_label }}</option>{% endfor %}
+      </select></label>
+      <label>Matière<select data-jump>
+        {% for s in scope.subjects %}<option value="{{ url_for('trainer_reports',promotion=pid,semestre=term.number,matiere=s.id) }}" {% if s.id==sid %}selected{% endif %}>{{ s.name }}</option>{% endfor %}
+      </select></label>
+      <div class="trp-facts">
+        <span>{{ icon('calendar') }} Du {{ term.start|dmy }} au {{ term.end|dmy }}</span>
+        <span>{{ students|length }} étudiant{{ 's' if students|length != 1 }}</span>
+        <span>Moyenne de la classe · {{ scope.subject.name }} <b>{{ number(average) }}{{ ' / 20' if average is not none }}</b></span>
+      </div>
+    </section>
+    {% if not students %}
+      <p class="trp-card">Aucun étudiant confirmé n’est inscrit dans cette promotion.</p>
+    {% else %}
+      <div class="trp-bar">
+        <label>Évaluation<select data-jump>
+          <option value="{{ home }}" {% if not chosen %}selected{% endif %}>Bilan du semestre</option>
+          {% if new %}<option selected value="{{ url_for('trainer_reports',evaluation='nouvelle', **args) }}">Nouvelle évaluation</option>{% endif %}
+          {% for a in assessments %}<option value="{{ url_for('trainer_reports',evaluation=a.id, **args) }}" {% if chosen==a.id %}selected{% endif %}>{{ a.evaluation_date|dmy }} · {{ a.title }} · {{ 'Publiée' if a.published else 'Brouillon' }}</option>{% endfor %}
+        </select></label>
+        {% if chosen %}<a class="trp-button" href="{{ home }}">Retour au bilan</a>{% endif %}
+        {% if not new %}<a class="trp-button trp-primary" href="{{ url_for('trainer_reports',evaluation='nouvelle', **args) }}">{{ icon('edit') }} Ajouter des notes</a>{% endif %}
+      </div>
+      {% if not chosen %}
+        <p class="trp-note">Seules les notes publiées entrent dans la moyenne. Pour noter un devoir commun à plusieurs promotions, ouvrez <a href="/formateur/devoirs-notes">Devoirs et notes</a>.</p>
+      {% endif %}
+      <form id="trp-form" method="post" action="{{ url_for('trainer_reports',evaluation=chosen, **args) if chosen else home }}"
+            data-csrf="{{ csrf_token }}" data-start="{{ term.start }}" data-end="{{ term.end }}"
+            data-mode="{{ 'new' if new else 'edit' if selected else 'summary' }}"
+            data-version="{{ selected.version if selected else 0 }}" data-published="{{ 1 if selected and selected.published else 0 }}">
+        <fieldset {% if trainer_admin_preview %}disabled{% endif %}>
+          {% if new %}
+            <div class="trp-card trp-create">
+              <label>Titre de l’évaluation<input name="title" maxlength="160" placeholder="Ex. Étude de cas" required></label>
+              <label>Date de l’évaluation<input name="date" type="date" min="{{ scope.start }}" max="{{ scope.end }}" value="{{ default_day }}" required></label>
+              <label>Note sur<input type="number" name="scale" min="0.01" step="0.01" max="1000" value="20" required></label>
+              <label>Coefficient<input type="number" name="coefficient" min="0.01" step="0.01" max="100" value="1" required></label>
+            </div>
+          {% elif selected %}
+            <p class="trp-note"><b>{{ selected.title }}</b> · Sur {{ compact(selected.scale) }} · Coefficient {{ compact(selected.coefficient) }} ·
+              {{ 'Les modifications des notes seront visibles par les étudiants dès l’enregistrement.' if selected.published else 'Les notes restent en brouillon jusqu’à leur publication.' }}</p>
+          {% endif %}
+          <section class="trp-card trp-sheet">
+            <div class="trp-toolbar">
+              <div><h2>{{ 'Saisie des notes' if chosen else 'Appréciations du bulletin' }}</h2>
+                <span id="trp-count">{{ completed }} / {{ students|length }} appréciations renseignées</span></div>
+              <div class="trp-filters">
+                <label class="trp-inline"><input type="checkbox" id="trp-missing"> Sans appréciation</label>
+                <label class="trp-search">{{ icon('search') }}<input type="search" aria-label="Rechercher un étudiant" id="trp-search" placeholder="Rechercher un étudiant"></label>
+              </div>
+            </div>
+            <div class="trp-grid trp-column-names" aria-hidden="true">
+              <span>Étudiant</span>
+              {% if chosen %}<span>Note et statut</span>{% else %}<span>Notes publiées</span>{% endif %}
+              <span>Moyenne / 20</span><span>Appréciation du semestre</span>
+            </div>
+            {% for student in students %}
+              {% set mark = student.mark %}
+              <div class="trp-grid trp-row" data-candidate="{{ student.id }}">
+                <strong class="trp-name">{{ student.name }}</strong>
+                {% if chosen %}
+                  <div class="trp-mark">
+                    <div class="trp-inputs">
+                      <input type="number" step="0.01" min="0" max="{{ selected.scale if selected else 20 }}" aria-label="Note de {{ student.name }}"
+                             value="{{ mark.score if mark and mark.score is not none else '' }}" placeholder="—" data-score>
+                      <select aria-label="Statut de {{ student.name }}" data-status>
+                        {% for value, label in [('pending','Non noté'),('graded','Noté'),('absent','Absent'),('exempt','Dispensé')] %}
+                          <option value="{{ value }}" {% if mark.status==value %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                      </select>
+                    </div>
+                    <details {% if mark.comment %}open{% endif %}><summary>Commentaire sur la note</summary>
+                      <textarea rows="2" data-feedback maxlength="2000" aria-label="Commentaire sur la note de {{ student.name }}" placeholder="Sur le relevé détaillé">{{ mark.comment or '' }}</textarea>
+                    </details>
+                  </div>
+                {% else %}
+                  <div class="trp-marks">
+                    {% for g in student.marks %}<span title="{{ g.title }} · {{ g.day|dmy }} · Coef. {{ g.coef_label }}">{{ g.label }}</span>{% else %}<small>Aucune note publiée</small>{% endfor %}
+                  </div>
+                {% endif %}
+                <div class="trp-average"><small>Moyenne </small>{{ number(student.average) }}</div>
+                <div class="trp-appraisal"><label><span>Appréciation du semestre</span>
+                  <textarea rows="2" maxlength="500" aria-label="Appréciation du semestre de {{ student.name }}" data-appraisal placeholder="Points forts et conseils pour progresser">{{ student.comment }}</textarea>
+                </label></div>
+              </div>
+            {% endfor %}
+            <p id="trp-empty" hidden>Aucun étudiant ne correspond à cette recherche.</p>
+          </section>
+          <div class="trp-save">
+            <div>
+              {% if chosen and not (selected and selected.published) %}
+                <label class="trp-inline"><input type="checkbox" name="publish"> Publier les notes dans l’espace étudiant et sur les bulletins</label>
+                <small>Les appréciations du semestre sont transmises à la direction dès l’enregistrement.</small>
+              {% elif chosen %}<small>Les moyennes sont recalculées après l’enregistrement des notes.</small>
+              {% else %}<small>Vous pouvez compléter les appréciations en plusieurs fois.</small>{% endif %}
+              <div id="trp-message" role="status" aria-live="polite"></div>
+            </div>
+            <button type="submit" class="trp-button trp-primary" disabled>{{ 'Enregistrer le brouillon' if chosen and not (selected and selected.published) else 'Enregistrer les modifications' if chosen else 'Enregistrer les appréciations' }}</button>
+          </div>
+        </fieldset>
+      </form>
+    {% endif %}
+    <noscript>Activez JavaScript pour sélectionner vos classes et enregistrer les résultats.</noscript>
+  {% endif %}
+</div>
+<script src="{{ url_for('static',filename='js/trainer-reports.js') }}?v=1" defer></script>
+{% endblock %}

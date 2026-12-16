@@ -185,7 +185,8 @@ def overview(conn, row, events, now=None, *, sync=False, details=False):
         notice('attendance',(e['id'],e['state'],e['version']),stamp(e['updated_at']) or e['date'],action,detail,href)
 
     points = weights = graded = 0
-    for hw in _assignments(conn,groups,cid):
+    from gradebook import student_groups
+    for hw in _assignments(conn,student_groups(conn, cid),cid):
         href = GRADES+'#travail-'+quote(hw['id'],safe='')
         if hw['status']=='graded' and hw['score'] is not None and hw['scale']>0 and hw['coefficient']>0:
             points += 20*hw['score']/hw['scale']*hw['coefficient']
