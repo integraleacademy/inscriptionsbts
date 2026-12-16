@@ -2,7 +2,20 @@
 
 Le projet partagé se trouve dans `ios/IntegraleAcademy.xcodeproj`. Le schéma est `IntegraleAcademy`, l’identifiant est `com.integraleacademy.campus` et la version minimale est iOS ou iPadOS 16.
 
-## Envoyer une version à TestFlight
+## Envoyer la version à Apple
+
+Sur un Mac équipé de Xcode 26 ou ultérieur, utiliser le compte de l’école dans **Xcode → Settings → Accounts**. Le paquet `envoi-app-store-mac` contient le projet Xcode, la commande d’envoi et les captures des deux simulateurs.
+
+Ouvrir `Envoyer-App-Store.command` dans le dossier décompressé et confirmer l’envoi. La commande compile pour appareils, signe avec l’équipe du projet et demande à Xcode de transmettre l’archive à App Store Connect. Elle ne contient aucune clé et ne lance pas l’examen par Apple.
+
+## Soumettre sur l’App Store
+
+1. Une fois la version traitée, ouvrir **App Store Connect → Apps → Intégrale Academy → Distribution**, puis choisir le build reçu.
+2. Joindre les captures de l’accueil, du planning et de la carte pour iPhone et iPad. Vérifier la fiche française, le classement d’âge, la confidentialité et les coordonnées de l’école. Renseigner les accès de test uniquement dans le formulaire privé prévu pour Apple.
+3. Vérifier la disponibilité en France et les paramètres de sortie. Ajouter la version à l’examen et envoyer la soumission à Apple.
+4. Une fois la fiche publique et téléchargeable, renseigner l’identifiant numérique dans `CAMPUS_APP_STORE_ID` sur Render. Vérifier le bouton du portail étudiant depuis un navigateur extérieur à l’application.
+
+## Envoi manuel avec Xcode et test facultatif
 
 1. Dans Xcode 26 ou ultérieur, ouvrir le projet et sélectionner l’équipe Apple Developer d’Intégrale Academy dans **Signing & Capabilities**.
 2. Choisir le schéma **IntegraleAcademy** et la destination **Any iOS Device**. Pour un nouvel envoi d’une même version, augmenter le numéro **Build**.
@@ -11,7 +24,7 @@ Le projet partagé se trouve dans `ios/IntegraleAcademy.xcodeproj`. Le schéma e
 
 L’automatisation du dépôt compile aussi le simulateur et une archive destinée aux appareils. L’archive téléchargeable dans GitHub Actions doit être signée par l’équipe Apple lors de la distribution. Les certificats et clés de signature restent en dehors du dépôt.
 
-Quand le lien externe TestFlight fonctionne, renseigner son code dans la variable Render `CAMPUS_TESTFLIGHT_CODE`. Une fois l’app effectivement publiée, renseigner son identifiant numérique dans `CAMPUS_APP_STORE_ID`. Le portail donne alors priorité au lien de l’App Store sur les trois pages de connexion, via `/application`.
+Un groupe interne TestFlight peut tester le build avant envoi en examen. La distribution aux étudiants se fait via l’App Store.
 
 ## Fiche française
 

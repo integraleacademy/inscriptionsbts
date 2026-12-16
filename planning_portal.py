@@ -62,11 +62,12 @@ def student_planning_promotions(conn, identity_id):
     return [dict(row) for row in rows]
 
 
-def _identity_scope(conn, role, identity_id):
+def _identity_scope(conn, role, identity_id, *, initialize=True):
     """Read current grants; no caller-supplied promotion can widen the scope."""
     if role not in ('student', 'trainer'):
         raise ValueError('Espace inconnu.')
-    ensure_planning_schema(conn)
+    if initialize:
+        ensure_planning_schema(conn)
     if role == 'student':
         promotions = student_planning_promotions(conn, identity_id)
         message = ''
@@ -194,11 +195,11 @@ def _days(conn, promotions, courses, start, end):
     return days
 
 
-def get_portal_week(conn, role, identity_id, day=None):
+def get_portal_week(conn, role, identity_id, day=None, *, initialize=True):
     selected = _requested_day(day)
     start = selected - timedelta(days=selected.weekday())
     end = start + timedelta(days=6)
-    scope = _identity_scope(conn, role, identity_id)
+    scope = _identity_scope(conn, role, identity_id, initialize=initialize)
     courses = _courses(conn, role, identity_id, scope['promotions'], start, end)
     days = _days(conn, scope['promotions'], courses, start, end)
     base = '/formateur/planning' if role == 'trainer' else '/espace/planning'
@@ -214,10 +215,10 @@ def get_portal_week(conn, role, identity_id, day=None):
                 promotion_label=' · '.join(item['name'] for item in promotions))
 
 
-def get_portal_today(conn, role, identity_id):
+def get_portal_today(conn, role, identity_id, *, initialize=True):
     now = _now_paris()
     today = now.date()
-    scope = _identity_scope(conn, role, identity_id)
+    scope = _identity_scope(conn, role, identity_id, initialize=initialize)
     end = today
     if role == 'student':
         # Students retain their next classes; the trainer home covers today only.

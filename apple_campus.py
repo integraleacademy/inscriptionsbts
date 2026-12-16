@@ -7,6 +7,7 @@ import re
 from flask import abort, g, jsonify, make_response, render_template, request, session
 
 from candidate_access import get_authenticated_student
+from planning import _has_table
 from planning_portal import get_portal_today, get_portal_week
 from trainer_access import get_authenticated_trainer
 from training_programs import program_name
@@ -24,6 +25,14 @@ def reply(data, status=200):
 def published_store_id():
     store_id = os.getenv('CAMPUS_APP_STORE_ID', '')
     return store_id if re.fullmatch(r'[0-9]{6,14}', store_id) else None
+
+
+def mobile_snapshot(conn):
+    # Login opens the portal first, which initializes the calendar. Do not run
+    # school-year migrations or compete with the attendance worker during refresh.
+    conn.execute('PRAGMA query_only=ON')
+    conn.execute('BEGIN')
+    return _has_table(conn, 'planning_course_groups')
 
 
 def register_apple_campus(app, db_connect):
@@ -57,18 +66,19 @@ def register_apple_campus(app, db_connect):
             return reply({'error': 'Connecte-toi à ton espace étudiant.'}, 401)
 
         from admission_journey import admission_journey
-        from planning import _has_table
         from student_hub import overview
         from student_workspace import student_events
 
         cid = person['candidate_id']
         with closing(db_connect()) as conn:
+            if not mobile_snapshot(conn):
+                return reply({'error': 'Planning temporairement indisponible.'}, 503)
             record = conn.execute("""SELECT id,prenom,bts,statut,rentree_annee,created_at,
                                      date_confirmee,date_reconfirmee,commentaires
                                      FROM candidats WHERE id=?""", (cid,)).fetchone()
             if not record or not admission_journey(conn, dict(record))['enrolled']:
                 return reply({'error': 'Retrouve le suivi de ta candidature dans ton espace.'}, 403)
-            schedule = get_portal_today(conn, 'student', cid)
+            schedule = get_portal_today(conn, 'student', cid, initialize=False)
             events = student_events(conn, person) if _has_table(conn, 'absence_request_events') else []
             info = overview(conn, dict(record), [e for e in events if e['candidate_id'] == cid])
         upcoming = [c for c in schedule['courses'] if c['live_state'] in ('ongoing', 'upcoming')]
@@ -103,8 +113,10 @@ def register_apple_campus(app, db_connect):
         if not member:
             return reply({'error': 'Connectez-vous à votre espace.'}, 401)
         with closing(db_connect()) as conn:
+            if not mobile_snapshot(conn):
+                return reply({'error': 'Planning temporairement indisponible.'}, 503)
             try:
-                week = get_portal_week(conn, role, member, request.args.get('date'))
+                week = get_portal_week(conn, role, member, request.args.get('date'), initialize=False)
             except ValueError:
                 return reply({'error': 'Date invalide.'}, 400)
         secret = app.secret_key

@@ -94,6 +94,17 @@ def test_ios_home_uses_the_portal_identity_and_published_work(hub, monkeypatch):
     assert hub.get(IOS).json['nextLesson'] is None
 
 
+def test_ios_can_refresh_while_a_course_edit_is_uncommitted(hub):
+    with application.db() as writer:
+        writer.execute("UPDATE planning_courses SET title='En cours de modification' WHERE id='now'")
+        try:
+            assert hub.get(IOS).json['nextLesson']['title'] == 'Anglais'
+            week = hub.get('/application/ios/student/semaine')
+            assert week.status_code == 200 and 'En cours de modification' not in week.text
+        finally:
+            writer.rollback()
+
+
 def test_ios_rejects_overrides_previews_and_invalid_sessions(hub):
     anon = application.app.test_client()
     auth(anon)
