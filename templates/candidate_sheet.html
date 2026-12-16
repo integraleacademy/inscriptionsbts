@@ -26,7 +26,7 @@
         <button type="button" class="rdv-summary" data-rdv="{{ row.id }}" data-tab-target="calendly">
           <span class="rdv-badge">{{ icon('calendar') }}<span data-rdv-label>Recherche Calendly…</span></span>
           <span class="rdv-date" data-rdv-date></span>
-          <span class="rdv-link" data-rdv-link>Voir les RDV</span>
+          <span class="rdv-link" data-rdv-link>RDV avec Aurélie</span>
         </button>
         <div class="sheet-contact-line"><span>Origine de la candidature · <strong>{{ row.discovery_source or 'Non renseignée' }}</strong></span></div>
       </div>
@@ -92,7 +92,7 @@
     <section id="panel-calendly" role="tabpanel" aria-labelledby="tab-calendly" class="sheet-panel" hidden>
       <section class="sheet-card rdv-card">
         <div class="sheet-section-heading">
-          <div><h2>Rendez-vous Calendly · {{ person_name(row.nom,row.prenom) }}</h2><p id="rdv-checked">Horaires de Paris</p></div>
+          <div><h2>Rendez-vous Calendly avec Aurélie · {{ person_name(row.nom,row.prenom) }}</h2><p id="rdv-checked">Horaires de Paris</p></div>
           <button type="button" class="btn" id="rdv-refresh">Actualiser</button>
         </div>
         <p class="rdv-notice" id="rdv-coverage" role="status" hidden></p>

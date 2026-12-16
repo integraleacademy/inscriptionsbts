@@ -57,7 +57,9 @@ def _request(secret, people, addresses=None):
     if response.status_code != 200:
         raise ValueError('Lecture indisponible')
     payload = response.json()
+    # Refuse an older, team-wide response even during a service rollback.
     if (not isinstance(payload, dict) or payload.get('ok') is not True
+            or payload.get('host_scope') != 'aurelie'
             or payload.get('coverage') not in ('ready', 'partial', 'offline')
             or not isinstance(payload.get('results'), list) or len(payload['results']) != len(people)):
         raise ValueError('Lecture incomplète')

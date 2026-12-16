@@ -31,8 +31,8 @@
     const counter = node.querySelector('[data-rdv-count]');
     if (counter) counter.textContent = total > 1 ? 'Voir les ' + count(total) : '';
     const link = node.querySelector('[data-rdv-link]');
-    if (link) link.textContent = total ? 'Voir ' + (total === 1 ? 'le RDV' : 'les ' + count(total)) : 'Voir le détail';
-    const title = ['Calendly', node.dataset.person, label, date, total > 1 && count(total), 'Consulter l’historique'].filter(Boolean).join(' · ');
+    if (link) link.textContent = total > 1 ? 'Voir les ' + count(total) + ' avec Aurélie' : 'RDV avec Aurélie';
+    const title = ['Calendly avec Aurélie', node.dataset.person, label, date, total > 1 && count(total), 'Consulter l’historique'].filter(Boolean).join(' · ');
     node.setAttribute('aria-label', title);
     node.title = title;
   }

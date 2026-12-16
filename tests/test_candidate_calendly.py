@@ -66,8 +66,9 @@ def test_api_is_private_and_never_uses_browser_coordinates(client, monkeypatch):
     auth(client)
     assert client.post(address, json=data).status_code == 403
     directory = client.get('/admin')
-    assert 'RDV Calendly' in directory.text and '#calendly' in directory.text
-    assert 'id="panel-calendly"' in client.get('/admin/candidat/one').text
+    assert 'RDV Calendly · Aurélie' in directory.text and '#calendly' in directory.text
+    sheet = client.get('/admin/candidat/one').text
+    assert 'id="panel-calendly"' in sheet and 'Rendez-vous Calendly avec Aurélie' in sheet
     with client.session_transaction() as state:
         headers = {'X-CSRF-Token': state['_candidate_message_csrf']}
     def post(body):
@@ -88,7 +89,8 @@ def test_api_is_private_and_never_uses_browser_coordinates(client, monkeypatch):
         email = hmac.digest(key.encode(), b'email\0one@example.test', 'sha256').hex()
         outputs = [{'events': [event('2025-11-13T10:00Z', response='answered')] if p['email'] == email else []}
                    for p in people]
-        return SimpleNamespace(status_code=200, json=lambda: dict(ok=True, results=outputs, coverage='ready'))
+        return SimpleNamespace(status_code=200, json=lambda: dict(
+            ok=True, host_scope='aurelie', results=outputs, coverage='ready'))
 
     monkeypatch.setattr(cal.requests, 'post', crm)
     directory = post(data)
@@ -108,6 +110,17 @@ def test_api_is_private_and_never_uses_browser_coordinates(client, monkeypatch):
     assert post(data).status_code == 503
 
 
+@pytest.mark.parametrize('scope', [None, 'organization', 'other'])
+def test_refuse_team_calendar_or_old_crm_response(monkeypatch, scope):
+    payload = dict(ok=True, results=[{'events': [event('2026-12-31T12:00Z')]}], coverage='ready')
+    if scope:
+        payload['host_scope'] = scope
+    monkeypatch.setattr(cal.requests, 'post', lambda *args, **kwargs: SimpleNamespace(
+        status_code=200, json=lambda: payload))
+    with pytest.raises(ValueError):
+        cal._request(b'x' * 40, [{}])
+
+
 def test_supplement_sends_only_missing_email_over_signed_connection(monkeypatch):
     monkeypatch.setenv('BTS_CALENDLY_READ_KEY', 'z' * 40)
     calls = []
@@ -121,7 +134,7 @@ def test_supplement_sends_only_missing_email_over_signed_connection(monkeypatch)
             assert list(calls[-1]['addresses'].values()) == ['other@example.test']
             assert b'Camille' not in data and b'0678787878' not in data
         return SimpleNamespace(status_code=200, json=lambda: dict(
-            ok=True, results=[{'events': []}, {'events': [], 'checking': True}],
+            ok=True, host_scope='aurelie', results=[{'events': []}, {'events': [], 'checking': True}],
             missing=[1] if len(calls) == 1 else [], coverage='partial'))
     monkeypatch.setattr(cal.requests, 'post', crm)
     rows = [dict(nom='TEST', prenom='Camille', tel='0678787878', email=e)
