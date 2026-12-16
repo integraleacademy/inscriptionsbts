@@ -11,9 +11,17 @@ Ouvrir `Envoyer-App-Store.command` dans le dossier décompressé et confirmer l�
 ## Soumettre sur l’App Store
 
 1. Une fois la version traitée, ouvrir **App Store Connect → Apps → Intégrale Academy → Distribution**, puis choisir le build reçu.
-2. Joindre les captures de l’accueil, du planning et de la carte pour iPhone et iPad. Vérifier la fiche française, le classement d’âge, la confidentialité et les coordonnées de l’école. Renseigner les accès de test uniquement dans le formulaire privé prévu pour Apple.
+2. Vérifier les captures de l’accueil, du planning et du choix des espaces pour iPhone et iPad. Vérifier la fiche française, le classement d’âge, la confidentialité et les coordonnées de l’école. Renseigner les accès de test uniquement dans le formulaire privé prévu pour Apple.
 3. Vérifier la disponibilité en France et les paramètres de sortie. Ajouter la version à l’examen et envoyer la soumission à Apple.
-4. Une fois la fiche publique et téléchargeable, renseigner l’identifiant numérique dans `CAMPUS_APP_STORE_ID` sur Render. Vérifier le bouton du portail étudiant depuis un navigateur extérieur à l’application.
+4. Avec `CAMPUS_STORE_LOOKUP_FR=1` sur Render, le portail vérifie la disponibilité dans le catalogue français d’Apple lors des visites, au maximum une fois par heure par processus en fonctionnement normal. Il ne transmet aucune donnée des visiteurs. Seule la fiche 6843347477 correspondant à `com.integraleacademy.campus` active les liens. Vérifier ensuite le bouton du portail étudiant depuis un navigateur extérieur à l’application. La variable historique `CAMPUS_APP_STORE_ID` est une dérogation manuelle et doit rester absente pour utiliser la détection.
+
+## Accès de démonstration
+
+Le lien « Compte de démonstration » se trouve sous chaque formulaire de connexion dans l’app. Le mot de passe aléatoire du profil de démonstration se saisit uniquement dans les champs privés d’App Review. Seule son empreinte SHA-256 est configurée dans `CAMPUS_VISIT_HASH` sur le serveur. Changer cette empreinte révoque les sessions de démonstration. La supprimer désactive la visite. La carte porte la mention « Spécimen » et ne produit aucun pass Wallet. Les documents scannés dans cette visite restent sur l’appareil.
+
+## Chiffrement
+
+La version 1.0 utilise les services système Apple pour HTTPS, la protection des fichiers et l’empreinte locale du planning (CryptoKit). Elle n’embarque aucune autre bibliothèque de chiffrement. Réexaminer la valeur de `ITSAppUsesNonExemptEncryption` en cas de changement des dépendances ou des usages.
 
 ## Envoi manuel avec Xcode et test facultatif
 

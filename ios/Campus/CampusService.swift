@@ -119,9 +119,14 @@ enum CampusService {
     static func url(_ path: String) -> URL { origin.appendingPathComponent(String(path.drop(while: { $0 == "/" }))) }
 
     @MainActor static func data(at url: URL, type: String) async throws -> Data {
+        let resource = try await download(at: url, type: type)
+        return resource.data
+    }
+
+    @MainActor static func download(at url: URL, type: String) async throws -> (data: Data, specimen: Bool) {
         guard trusted(url) else { throw CampusIssue.invalid }
         #if CAMPUS_STORE_PREVIEWS && targetEnvironment(simulator)
-        if preview != nil { return try previewFile(for: url) }
+        if preview != nil { return (try previewFile(for: url), true) }
         #endif
         let cookies = await WKWebsiteDataStore.default().httpCookieStore.allCookies()
         let matching = cookies.filter { cookie in
@@ -138,7 +143,7 @@ enum CampusService {
         guard let response = result as? HTTPURLResponse else { throw CampusIssue.invalid }
         if response.statusCode == 401 || (300..<400).contains(response.statusCode) { throw CampusIssue.signIn }
         guard response.statusCode == 200, response.mimeType == type else { throw CampusIssue.unavailable }
-        return bytes
+        return (bytes, response.value(forHTTPHeaderField: "X-Campus-Specimen") == "1")
     }
 
     @MainActor static func week(_ role: CampusRole, date: String? = nil) async throws -> CampusWeek {

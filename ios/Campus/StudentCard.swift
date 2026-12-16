@@ -98,6 +98,7 @@ struct StudentCardView: View {
     let openSpace: () -> Void
     @State private var side = CardSide.recto
     @State private var picture: UIImage?
+    @State private var specimen = false
     @State private var message: String?
     @State private var retry = 0
     @State private var wallet: WalletSheet?
@@ -120,7 +121,10 @@ struct StudentCardView: View {
             if let picture {
                 ZoomCard(image: picture).id(side).accessibilityLabel("Carte d’étudiant des métiers, \(side.name)")
                 Button { fullScreen = true } label: { Label("Plein écran", systemImage: "arrow.up.left.and.arrow.down.right") }
-                if PKAddPassesViewController.canAddPasses() {
+                if specimen {
+                    Label("Carte de démonstration · Ajout à Cartes indisponible", systemImage: "info.circle")
+                        .font(.footnote).foregroundStyle(.secondary).padding(.horizontal)
+                } else if PKAddPassesViewController.canAddPasses() {
                     Button { addToWallet() } label: { Label("Ajouter les deux faces à Cartes", systemImage: "wallet.pass") }.disabled(adding)
                 }
                 Text("Écartez deux doigts pour agrandir les informations.").font(.footnote).foregroundStyle(.secondary)
@@ -137,9 +141,12 @@ struct StudentCardView: View {
             let requested = side
             picture = nil; message = nil
             do {
-                let bytes = try await CampusService.data(at: requested.url("png"), type: "image/png")
-                guard let image = UIImage(data: bytes) else { throw CampusIssue.invalid }
-                if !Task.isCancelled && side == requested { picture = image }
+                let card = try await CampusService.download(at: requested.url("png"), type: "image/png")
+                guard let image = UIImage(data: card.data) else { throw CampusIssue.invalid }
+                if !Task.isCancelled && side == requested {
+                    specimen = card.specimen
+                    picture = image
+                }
             } catch { if !Task.isCancelled { message = error.localizedDescription } }
         }
         .sheet(item: $wallet) { WalletView(sheet: $0) }

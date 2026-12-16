@@ -83,6 +83,7 @@ def test_student_workflow_and_scanner(portal):
     assert '02/01/2027' in home['tasks'][0]['detail']
     for face in ['recto', 'verso']:
         res = client.get(visit.CARD+face+'.png')
+        assert res.headers['X-Campus-Specimen'] == '1'
         assert res.mimetype == 'image/png' and res.data.startswith(b'\x89PNG')
         assert client.get(visit.CARD+face+'.pkpass').status_code == 404
     assert client.post('/espace/absences/justifier').status_code == 403
