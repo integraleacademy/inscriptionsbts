@@ -1,14 +1,15 @@
 {% set prefix = g.student_preview_prefix or '' %}
-{% set here = 'home' if request.endpoint in ['espace_candidat','student_dashboard'] else 'documents' if portal_path.startswith('/espace/documents') else 'planning' if portal_path.startswith('/espace/planning') else 'courses' if portal_path.startswith(('/espace/pedagogie','/espace/cours/')) else 'grades' if portal_path.startswith('/espace/devoirs-notes') else 'absences' if portal_path.startswith('/espace/absences') else 'company' if portal_path == '/espace/entreprise' else 'account' %}
+{% set here = 'home' if request.endpoint in ['espace_candidat','student_dashboard'] else 'documents' if portal_path.startswith('/espace/documents') else 'planning' if portal_path.startswith('/espace/planning') else 'courses' if portal_path.startswith(('/espace/pedagogie','/espace/cours/')) else 'results' if portal_path.startswith('/espace/resultats') else 'grades' if portal_path.startswith('/espace/devoirs-notes') else 'absences' if portal_path.startswith('/espace/absences') else 'company' if portal_path == '/espace/entreprise' else 'account' %}
 {% macro tab(path,label,symbol,key) %}
-<a href="{{ prefix }}/espace/{{ path }}" class="student-portal-tab ia-tab-{{ key }}{% if here==key %} is-active{% endif %}" {% if here==key %}aria-current="page"{% endif %}>{{ icon(symbol) }}<span>{{ label }}</span>{% if key=="documents" %}<span class="ia-mobile-label">Docs</span>{% endif %}</a>
+<a href="{{ prefix }}/espace/{{ path }}" class="student-portal-tab ia-tab-{{ key }}{% if here==key %} is-active{% endif %}" {% if here==key %}aria-current="page"{% endif %}>{{ icon(symbol) }}<span>{{ label }}</span>{% if key in ["documents","results"] %}<span class="ia-mobile-label">{{ "Docs" if key=="documents" else "Résultats" }}</span>{% endif %}</a>
 {% endmacro %}
 <nav class="student-portal-nav" aria-label="Navigation de l’espace étudiant">
   {{ tab('mon-dossier','Accueil','home','home') }}
   {{ tab('documents','Documents','file','documents') }}
   {{ tab('planning','Planning','calendar','planning') }}
   {{ tab('pedagogie','Cours','book','courses') }}
-  <details class="ia-more{% if here not in ['home','documents','planning','courses'] %} is-active{% endif %}" data-dropdown>
+  {{ tab('resultats','Mes résultats','chart','results') }}
+  <details class="ia-more{% if here not in ['home','documents','planning','courses','results'] %} is-active{% endif %}" data-dropdown>
     <summary>{{ icon('more') }}<span>Plus</span></summary>
     <div class="ia-pop">
       {{ tab('devoirs-notes','Devoirs et notes','chart','grades') }}

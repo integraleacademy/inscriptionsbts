@@ -21,7 +21,7 @@
 {% set welcome_role = 'student' if has_student_navigation and request.endpoint in ['espace_candidat','student_dashboard'] else 'trainer' if request.endpoint=='trainer_dashboard' else 'company' if request.endpoint=='company_dashboard' and active_tab=='students' else '' %}
 {% macro academy_logo() %}
   <span class="academy-sigle" aria-hidden="true">
-    {% if is_admin or is_trainer_space %}
+    {% if is_admin or is_trainer_space or has_student_navigation or request.endpoint == "company_dashboard" %}
       <img src="{{ url_for('static', filename='academy-bird.svg') }}" width="100" height="96" alt="">
     {% else %}
       <img src="{{ url_for('static', filename='academy-official-logo.png') }}" width="5906" height="1772" alt="">
@@ -94,7 +94,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
     <link rel="stylesheet" href="{{ url_for('static', filename='css/bts-contact.css') }}?v=2">
   {% endif %}
   {% block page_styles %}{% endblock %}
-  {% if is_trainer_portal %}<link rel="stylesheet" href="{{ url_for('static', filename='css/trainer-portal.css') }}?v=1">{% endif %}
+  {% if is_trainer_portal %}<link rel="stylesheet" href="{{ url_for('static', filename='css/trainer-portal.css') }}?v=2">{% endif %}
   {% if has_student_navigation %}<link rel="stylesheet" href="{{ url_for('static', filename='css/student-workspace.css') }}?v=6">{% endif %}
   {% if has_student_navigation %}<link rel="stylesheet" href="{{ url_for('static', filename='css/student-documents.css') }}?v=6">{% endif %}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/academy-header.css') }}?v=1">
@@ -110,7 +110,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
             data-rdv-url="{{ url_for('admin_candidate_calendly') }}"></script>
   {% endif %}
   {% if has_student_navigation or is_trainer_portal or request.endpoint == 'company_dashboard' %}
-  <link rel="stylesheet" href="{{ url_for('static',filename='css/academy-portals.css') }}?v=3">
+  <link rel="stylesheet" href="{{ url_for('static',filename='css/academy-portals.css') }}?v=4">
   <script defer src="{{ url_for('static',filename='js/academy-portals.js') }}?v=3"></script>
   {% endif %}
   {% if welcome_role %}
@@ -198,7 +198,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
   {% elif is_promotions_admin %}
     <script src="{{ url_for('static', filename='js/promotions.js') }}?v=3" defer></script>
   {% elif is_trainer_space or is_trainer_admin %}
-    <script src="{{ url_for('static', filename='js/trainer-space.js') }}?v=7" defer></script>
+    <script src="{{ url_for('static', filename='js/trainer-space.js') }}?v=8" defer></script>
   {% elif request.endpoint in ['admin', 'admin_candidate_sheet'] %}
     <script src="{{ url_for('static', filename='js/bts-management.js') }}?v=14" defer></script>
   {% elif request.endpoint == 'admin_candidate_create' %}

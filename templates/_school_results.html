@@ -1,0 +1,65 @@
+{% from 'ui_icons.html' import icon %}
+{% macro date_fr(day) %}{{ '/'.join(day.split('-')[::-1]) }}{% endmacro %}
+<section class="sr-results">
+  <header class="sr-head">
+    <div><h{{ 2 if employer else 1 }}>{{ 'Notes et bulletins' if employer else 'Mes résultats' }}</h{{ 2 if employer else 1 }}>
+    {% if results %}<p>{{ results.person.name }} · {{ results.report.promotion.nom }}</p>{% endif %}</div>
+    {% if not employer %}<a class="sr-link" href="{{ g.student_preview_prefix or '' }}/espace/devoirs-notes">Devoirs et notes {{ icon('arrow') }}</a>{% endif %}
+  </header>
+  {% if not results %}
+    <div class="sr-box">Les résultats apparaîtront ici dès que la promotion et le semestre seront renseignés.</div>
+  {% else %}
+    {% set current = results.term %}
+    {% set person = results.person %}
+    {% set approved = results.approved %}
+    {% set num = results.number %}
+    {% set base = results_url ~ ('&' if employer else '?') ~ 'semestre=' %}
+    <nav class="sr-terms" aria-label="Résultats par semestre">
+      {% for data in results.trend %}
+      <a href="{{ base ~ data.term.number }}" {% if current==data.term %}aria-current="page"{% endif %}>Semestre {{ data.term.number }}<small>{{ data.term.year_label }}</small></a>
+      {% endfor %}
+    </nav>
+    <div class="sr-overview">
+      <section class="sr-score">
+        <h3>Moyenne générale · Semestre {{ current.number }}</h3>
+        <strong>{{ num(person.average) }}{% if person.average is not none %}<small> / 20</small>{% endif %}</strong>
+        <p>{{ person.count }} note{{ 's' if person.count!=1 }} · du {{ date_fr(results.report.term.start) }} au {{ date_fr(results.report.term.end) }}</p>
+        {% if results.clipped %}<p>Seules les évaluations de la période de rattachement sont prises en compte.</p>{% endif %}
+      </section>
+      <section class="sr-box sr-chart">
+        <h3>Évolution de la moyenne</h3>
+        {% for data in results.trend %}
+        <div><span>S{{ data.term.number }}</span><span class="sr-track"><i style="width:{{ (data.average or 0)|float * 5 }}%"></i></span><b>{{ num(data.average) }}</b></div>
+        {% endfor %}
+      </section>
+    </div>
+    <section class="sr-box sr-docs">
+      <div><h3>{{ 'Bulletin du semestre ' ~ current.number if approved else 'Bulletin en attente de publication' }}</h3>
+      {% if approved %}<p>Validé par la direction le {{ date_fr(approved.date) }} · Moyenne du bulletin {{ num(approved.student.average) }}{{ ' / 20' if approved.student.average is not none }}</p>
+      {% elif employer %}<p>Les appréciations seront visibles après validation du bulletin si toutes ses évaluations relèvent de la période de rattachement.</p>
+      {% else %}<p>Les appréciations du semestre seront disponibles dès que la direction aura publié ton bulletin.</p>{% endif %}</div>
+      <div class="sr-actions">
+        {% if results.has_detail %}<a class="sr-button" href="{{ base ~ current.number }}&amp;document=releve.pdf">{{ icon('download') }} Relevé de notes PDF</a>{% endif %}
+        {% if approved %}<a class="sr-button sr-main" href="{{ base ~ current.number }}&amp;document=bulletin.pdf">{{ icon('download') }} Bulletin PDF</a>{% endif %}
+      </div>
+      {% if approved and approved.student.overall %}<div class="sr-general"><h3>Appréciation générale</h3><p>{{ approved.student.overall }}</p></div>{% endif %}
+    </section>
+    <h3 class="sr-section">Résultats par matière</h3>
+    {% if not results.has_detail %}<p>Aucun résultat publié pour ce semestre.</p>{% endif %}
+    {% for row in person.subjects %}
+      {% set subject = row.subject %}
+      {% set comment = approved.comments.get(subject.id) if approved else '' %}
+      <details class="sr-subject" {% if row.grades and loop.first %}open{% endif %}>
+        <summary><span>{{ subject.name }}<small>{{ ('Épreuve commune ' ~ subject.shared_unit ~ ' · Coef. ') if subject.shared_unit else 'Coef. matière ' }}{{ subject.display_coef }} · {{ row.count }} note{{ 's' if row.count!=1 }}</small></span><b>{{ num(row.average) }}{{ ' / 20' if row.average is not none }}</b></summary>
+        {% if comment %}<div class="sr-comment"><strong>Appréciation du semestre</strong><p>{{ comment }}</p></div>{% endif %}
+        {% for grade in row.grades %}
+          <div class="sr-mark"><div><strong>{{ grade.title }}</strong><small>{{ date_fr(grade.day) }} · Coef. du devoir {{ grade.coef_label }}</small></div><b>{{ grade.label }}</b>
+          {% if grade.comment %}<p>{{ grade.comment }}</p>{% endif %}</div>
+        {% else %}<p class="sr-empty">Aucune évaluation publiée.</p>{% endfor %}
+      </details>
+    {% endfor %}
+    {% if person.units.get('U4') %}<p>En BTS CI, les deux matières de l’épreuve U4 donnent une seule moyenne de {{ num(person.units.U4.average) }} sur 20, de coefficient 7.</p>{% endif %}
+    {% if results.report.excluded %}<p class="sr-method">Les matières de coefficient zéro sont exclues de la moyenne générale.</p>{% endif %}
+    <p class="sr-method">Les notes sont ramenées sur 20 et pondérées par le coefficient du devoir. Les moyennes par matière comptent ensuite selon leur coefficient d’examen. Les absences, les dispenses et les travaux non notés ne comptent pas.{% if results.report.provisional %} * Coefficient provisoire.{% endif %}</p>
+  {% endif %}
+</section>

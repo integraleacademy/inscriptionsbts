@@ -720,6 +720,7 @@ def register_trainer_access(app, db_connect, send_mail, require_admin, *, upload
         with closing(db_connect()) as conn:
             assignments=get_assignments(conn,trainer['id'])
             students = _trainer_students(conn, trainer)
+            concern_options = [(s['id'],person_name(s['nom'],s['prenom']),s['promotion_name']) for s in students]
             for student in students:
                 candidate_id = student.pop('id')
                 try:
@@ -732,9 +733,36 @@ def register_trainer_access(app, db_connect, send_mail, require_admin, *, upload
             portal_today=get_portal_today(conn,'trainer',trainer['id'])
             from portal_roles import trainer_overview
             overview=trainer_overview(conn,trainer['id'],portal_today)
+            from trainer_tools import tasks
+            overview['marks'],overview['appraisals']=tasks(conn,trainer['id'],portal_today['today'])
         return page('trainer_dashboard.html',title='Mes étudiants · Espace formateur',trainer=trainer,students=students,
                     assignments=assignments,promotions=assignments,bts_labels=BTS_LABELS,selected_bts=selected_bts,
-                    selected_year=selected_year,selected_promotion=request.args.get('promotion',''),total_students=len(students),portal_today=portal_today,overview=overview)
+                    selected_year=selected_year,selected_promotion=request.args.get('promotion',''),total_students=len(students),portal_today=portal_today,overview=overview,concern_options=concern_options)
+
+    @app.post('/formateur/signalement')
+    def trainer_concern():
+        from trainer_tools import schema
+        trainer=get_authenticated_trainer(app,db_connect)
+        if not trainer:
+            abort(403)
+        check_csrf()
+        cid=request.form.get('student','')
+        category=request.form.get('category','')
+        content=request.form.get('content','').strip()
+        if category not in ('Pédagogie','Comportement','Assiduité') or not 1<=len(content)<=1200:
+            abort(400)
+        with closing(db_connect()) as conn:
+            conn.execute('BEGIN IMMEDIATE')
+            people=_trainer_students(conn,trainer,cid)
+            if len(people)!=1:
+                abort(403)
+            schema(conn)
+            conn.execute('INSERT INTO teaching_concerns VALUES(?,?,?,?,?,?,?,NULL)',
+                (secrets.token_urlsafe(18),trainer['id'],cid,people[0]['promotion_id'],category,content,
+                 datetime.now(timezone.utc).isoformat()))
+            conn.commit()
+        flash('Signalement transmis à l’équipe BTS dans son espace de suivi.', 'success')
+        return go('trainer_dashboard')
 
     @app.get('/formateur/etudiants/<candidate_id>/photo')
     def trainer_student_photo(candidate_id):

@@ -29,6 +29,18 @@
   const dirty = () => form && (mode.checked !== mode.defaultChecked ||
     fields.some(field => field.value !== field.defaultValue));
   let submitting = false;
+  const release = panel.querySelector('#rc-release-status');
+  const recipients = panel.querySelector('#rc-publish');
+  if (recipients && location.hash === '#rc-publish') recipients.open = true;
+  for (const action of panel.querySelectorAll('.rc-publish-form')) {
+    action.addEventListener('submit', event => {
+      if (dirty() || panel.querySelector('#rc-proposal:not([hidden])')) {
+        event.preventDefault();
+        release.textContent = 'Enregistrez ou annulez les modifications du bulletin avant de continuer.';
+        release.hidden = false;
+      }
+    });
+  }
   let originalStatus = status?.textContent;
   function refresh() {
     if (!form) return;
@@ -165,6 +177,7 @@
   const ai = panel.querySelector('#rc-ai');
   if (!ai || ai.dataset.ready !== '1') return;
   const {download, csrf, start, end} = ai.dataset;
+  const group = panel.querySelector('#rc-prepare-group');
   const jobs = [...ai.querySelectorAll('[data-input]')];
   if (!download && !jobs.length) return;
   const progress = ai.querySelector('#rc-progress');
@@ -196,6 +209,14 @@
         originalStatus = 'L’appréciation est enregistrée. Elle sera actualisée si les résultats ou les appréciations changent.';
         refresh();
       }
+      if (release) {
+        const reload = document.createElement('a');
+        reload.href = window.location.href;
+        reload.textContent = 'Actualiser avant validation';
+        release.replaceChildren(form ? 'L’appréciation vient d’être rédigée. ' : 'Les appréciations ont changé. ', reload);
+        release.hidden = false;
+        for (const b of panel.querySelectorAll('.rc-publish-form button')) b.disabled = true;
+      }
       job.dataset.done = '1';
       return;
     }
@@ -208,7 +229,9 @@
     retry.hidden = true;
     if (skip) skip.hidden = true;
     progress.classList.remove('rc-warning');
-    progress.hidden = !download;
+    if (group) group.disabled = true;
+    progress.hidden = !(download || group);
+    if (group) progress.scrollIntoView({block:'center'});
     let failure;
     function count() {
       message.textContent = 'Rédaction des appréciations du bulletin… ' + jobs.filter(j => j.dataset.done).length + ' / ' + total;
@@ -231,6 +254,11 @@
       if (skip) skip.hidden = false;
       originalStatus = failure;
       refresh();
+    } else if (group) {
+      const url = new URL(location.href);
+      url.hash = 'rc-publish';
+      history.replaceState(null, '', url);
+      location.reload();
     } else if (download && !dirty()) {
       message.textContent = 'Les appréciations sont prêtes. Le téléchargement va commencer.';
       window.location.assign(download);
@@ -244,5 +272,6 @@
     window.history.replaceState(null, '', url);
   }
   retry.addEventListener('click', prepare);
-  prepare();
+  if (group) group.addEventListener('click', prepare);
+  else if (download || form) prepare();
 })();

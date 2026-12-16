@@ -148,12 +148,14 @@ def _summary(report, student):
     ]
     if not student['eligible']:
         data.extend([Spacer(1, 5), _p('Aperçu sans résultat publié', 9, '#89550B', True)])
+    elif report.get('approved'):
+        data.extend([Spacer(1,5),_p('Bulletin validé par la direction', 9, BLUE, True)])
     elif term.end >= report['today']:
         data.extend([Spacer(1, 5), _p('Résultats provisoires', 9, '#89550B', True)])
     avg = number(student['average']) + (' / 20' if student['average'] is not None else '')
     figures = [_p('MOYENNE GÉNÉRALE', 8, BLUE, True, TA_RIGHT), Spacer(1, 4),
                _p(avg, 17, NAVY, True, TA_RIGHT), Spacer(1, 3),
-               _p('Classe  ' + number(report['average']), 9.5, MUTED, False, TA_RIGHT)]
+               _p('' if report.get('personal') else 'Classe  ' + number(report['average']), 9.5, MUTED, False, TA_RIGHT)]
     return Table([[data, figures]], colWidths=[BODY-145, 145], style=[
         ('BACKGROUND', (0,0), (-1,-1), HexColor(FAINT)),
         ('VALIGN', (0,0), (-1,-1), 'MIDDLE'),

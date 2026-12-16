@@ -2,6 +2,7 @@
 {% extends 'base.html' %}
 {% from 'ui_icons.html' import icon %}
 {% block body_class %}company-page ia-employer{% endblock %}
+{% block page_styles %}{% if active_tab=='results' %}<link rel="stylesheet" href="{{ url_for('static',filename='css/school-results.css') }}?v=1">{% endif %}{% endblock %}
 {% block content %}
 <div class="co-shell">
 <header class="co-heading">
@@ -15,10 +16,21 @@
     <form method="post" action="{{ url_for('company_logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="co-button small">Me déconnecter</button></form>
   {% endif %}
 </header>
-<nav class="co-tabs" aria-label="Espace entreprise">{% for key,label,symbol in [('students','Mes alternants','person'),('planning','Planning','clock'),('attendance','Absences et retards','file')] %}<a href="{{ company_home }}?tab={{ key }}{% if key!='planning' %}&amp;month={{ month }}{% endif %}{% if selected and key!='students' %}&amp;student={{ selected }}{% endif %}" {% if key==active_tab %}aria-current="page"{% endif %}>{{ icon(symbol) }} {{ label }}</a>{% endfor %}</nav>
+<nav class="co-tabs" aria-label="Espace entreprise">{% for key,label,symbol in [('students','Mes alternants','person'),('planning','Planning','clock'),('results','Notes et bulletins','chart'),('attendance','Absences et retards','file')] %}<a href="{{ company_home }}?tab={{ key }}{% if key not in ('planning','results') %}&amp;month={{ month }}{% endif %}{% if selected and key!='students' and (key!='results' or (selected_student and selected_student.start_date<=day_iso)) %}&amp;student={{ selected }}{% endif %}" {% if key==active_tab %}aria-current="page"{% endif %}>{{ icon(symbol) }} {{ label }}</a>{% endfor %}</nav>
 {% if not students %}<section class="co-panel co-empty">{{ icon('person') }}<h2>Votre espace est prêt.</h2><p>L’école ajoutera ici vos alternants une fois leur inscription confirmée.</p><a class="co-button primary" href="tel:+33422470768">Contacter l’école</a></section>
 {% elif active_tab == 'students' %}
 {% include '_employer_overview.html' %}
+{% elif active_tab == 'results' %}
+{% if students|length > 1 %}
+<form class="co-filters sr-choose" method="get" action="{{ company_home }}">
+  <input type="hidden" name="tab" value="results">
+  <label>Alternant<select name="student">{% for s in students %}<option value="{{ s.id }}" {% if s.id==selected %}selected{% endif %}>{{ person_name(s.nom,s.prenom) }} · {{ program_name(s.bts) }}</option>{% endfor %}</select></label>
+  <button class="co-button">Afficher</button>
+</form>
+{% endif %}
+{% set results_url=company_home ~ '?tab=results&student=' ~ (selected|urlencode) %}
+{% set employer=true %}
+{% include '_school_results.html' %}
 {% elif active_tab == 'planning' %}
 <section class="co-panel ia-company-week">
   <div class="ia-company-tools"><strong>{{ person_name(selected_student.nom,selected_student.prenom) }}</strong>

@@ -558,7 +558,7 @@ def register_company_portal(app, db_connect, send_mail, require_admin, upload_di
                          (candidate_id, company_id, start, end, tutor, now_iso()))
             audit(conn, 'student_linked:'+company_id, candidate_id)
             conn.commit()
-        flash('Rattachement enregistré. Le planning et les absences sont visibles sur cette période.', 'success')
+        flash('Rattachement enregistré. Le planning, les absences et les résultats publiés sont accessibles pour cette période.', 'success')
         return redirect(url_for('admin_company_detail', company_id=company_id, tab='students'), code=303)
 
     @app.post('/admin/entreprises/<company_id>/alternants/<candidate_id>/retirer')
@@ -677,10 +677,12 @@ def register_company_portal(app, db_connect, send_mail, require_admin, upload_di
             admin_guard()
         pdf = request.endpoint == 'company_planning_pdf'
         export_csv = request.endpoint == 'company_attendance_csv'
-        if set(request.args) - {'tab','student','date','month'} or any(len(v)!=1 for _,v in request.args.lists()):
+        if set(request.args) - {'tab','student','date','month','semestre','document'} or any(len(v)!=1 for _,v in request.args.lists()):
             abort(400, 'Vérifiez les filtres sélectionnés.')
         tab = request.args.get('tab', 'students')
-        if tab not in ('students','planning','attendance'):
+        if tab not in ('students','planning','attendance','results'):
+            abort(400)
+        if (tab!='results' and ('semestre' in request.args or 'document' in request.args)) or (tab=='results' and (pdf or export_csv)):
             abort(400)
         try:
             month = request.args.get('month', today().strftime('%Y-%m'))
@@ -690,6 +692,14 @@ def register_company_portal(app, db_connect, send_mail, require_admin, upload_di
             abort(400, str(exc))
         with closing(db_connect()) as conn:
             ensure_company_schema(conn)
+            results = None
+            if tab == 'results':
+                if not preview and not identity(conn):
+                    return redirect(url_for('company_login'))
+                import report_cards
+                import school_results
+                report_cards.ensure_schema(conn)
+                conn.execute('BEGIN')
             if preview:
                 company = conn.execute('SELECT id,name FROM companies WHERE id=?', (preview_company_id,)).fetchone()
                 if not company:
@@ -699,14 +709,23 @@ def register_company_portal(app, db_connect, send_mail, require_admin, upload_di
                 if not company:
                     return redirect(url_for('company_login'))
             students = linked_students(conn, company['id'])
+            if tab=='results':
+                students = [s for s in students if s['start_date']<=today().isoformat()]
+                if 'document' in request.args and not request.args.get('student'):
+                    abort(400)
             selected = request.args.get('student', '')
             if selected and selected not in {s['id'] for s in students}:
                 abort(404)
             selected_student = next((s for s in students if s['id']==selected), None)
-            if not selected_student and students and (tab=='planning' or pdf):
+            if not selected_student and students and (tab in ('planning','results') or pdf):
                 selected_student = students[0]
                 selected = selected_student['id']
-            rows = attendance_rows(conn, start, end, [selected_student] if selected_student else students)
+            if tab=='results' and selected_student:
+                results = school_results.personal(conn, selected, today().isoformat(),
+                                                  grant=selected_student,company_id=company['id'])
+                if request.args.get('document'):
+                    return results
+            rows = [] if tab=='results' else attendance_rows(conn, start, end, [selected_student] if selected_student else students)
             if tab=='students' and not (export_csv or pdf):
                 from portal_roles import employer_overview
                 if selected_student:
@@ -731,7 +750,7 @@ def register_company_portal(app, db_connect, send_mail, require_admin, upload_di
         summary = dict(absences=sum(r['kind']=='absence' for r in rows), absent_minutes=sum(r['minutes'] for r in rows if r['kind']=='absence'),
                        late_minutes=sum(r['minutes'] for r in rows if r['kind']=='late'), pending=sum(r['justification']=='pending' for r in rows))
         return page('company_dashboard.html', title='Mes alternants · Espace entreprise', company=company, students=students, selected=selected,
-                    company_preview=preview, company_home=url_for('company_dashboard', **request.view_args),
+                    company_preview=preview, results=results, day_iso=today().isoformat(), company_home=url_for('company_dashboard', **request.view_args),
                     planning_pdf_url=url_for('company_planning_pdf', **request.view_args),
                     attendance_csv_url=url_for('company_attendance_csv', **request.view_args),
                     selected_student=selected_student, active_tab=tab, week=week, rows=rows, summary=summary, month=month, tracking_open=campus_rules.tracked(today().isoformat()), tracked_month=campus_rules.tracked(end), day_label=today().strftime("%d/%m/%Y"),

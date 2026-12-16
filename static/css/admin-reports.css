@@ -132,3 +132,18 @@
   .rc-save { gap:7px; }
   .rc-save .rc-btn { font-size:12px; }
 }
+.rc-release{display:grid;gap:12px;margin:18px 0}
+.rc-release summary{cursor:pointer;color:#154e98;font-weight:750}
+.rc .rc-release details[open]>*+*{margin-top:10px}
+.rc-recipients{max-height:300px;overflow:auto;background:#f6f9fc;padding:0 12px;border-radius:10px}
+.rc-recipients>div{padding:10px 0;border-bottom:1px solid #dfe7ef;font-size:13px}
+.rc .rc-publish-form{display:flex;flex-wrap:wrap;align-items:center;gap:10px;justify-content:space-between}
+.rc-publish-form label{flex:1 1 270px;line-height:1.55}
+.rc .rc-publish-form input[type=checkbox]{width:17px;height:17px;min-height:0;vertical-align:middle;accent-color:#2458c6}
+.rc .rc-release #rc-release-status{color:#934509}
+.rc .rc-release{grid-template-columns:minmax(0,1fr);padding:clamp(16px,2.1vw,24px);overflow-wrap:anywhere}
+.rc .rc-release summary{line-height:1.55}
+.rc .rc-release #rc-publish{scroll-margin-top:96px}
+.rc .rc-release article{display:grid;gap:6px;margin-top:12px;padding-top:12px;border-top:1px solid var(--crm-line)}
+.rc .rc-release #rc-prepare-group{justify-self:start;white-space:normal;text-align:left}
+.rc .rc-release .rc-publish-form input[type=checkbox]{padding:0;margin-right:6px}

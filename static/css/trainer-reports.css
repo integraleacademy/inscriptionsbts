@@ -78,3 +78,10 @@
   .trp .trp-row textarea{scroll-margin-block:35px calc(232px + env(safe-area-inset-bottom))}
 }
 @media(max-height:500px){.trp .trp-save{position:static}}
+.trp .trp-assist{appearance:none;display:inline-flex;align-items:center;min-height:32px;margin:.2rem .7rem 0 0;padding:0;border:0;background:transparent;color:#125b60;font:inherit;font-weight:650;font-size:.81rem;text-align:left;cursor:pointer}
+.trp .trp-assist:hover{text-decoration:underline}
+.trp .trp-assist[hidden],.trp .trp-suggestion[hidden]{display:none}
+.trp .trp-suggestion{padding:10px 12px;border-radius:12px;background:#eff8f6;line-height:1.55;font-size:.9rem;overflow-wrap:anywhere}
+.trp .trp-suggestion p{margin:0;white-space:pre-wrap}
+.trp .trp-error{color:#982a2a;overflow-wrap:anywhere}
+.trp #trp-progress{color:#116159;font-weight:600;font-size:.88rem}

@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% from 'ui_icons.html' import icon %}
-{% block page_styles %}<link rel="stylesheet" href="{{ url_for('static',filename='css/trainer-reports.css') }}?v=2">{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="{{ url_for('static',filename='css/trainer-reports.css') }}?v=3">{% endblock %}
 {% block content %}
 <div class="trp">
   <header class="trp-top">
@@ -35,6 +35,7 @@
       <p class="trp-card">Aucun étudiant confirmé n’est inscrit dans cette promotion.</p>
     {% else %}
       <p class="trp-note">Pour saisir ou corriger une note, ouvrez <a href="/formateur/devoirs-notes">Devoirs et notes</a>.</p>
+      <script type="application/json" id="trp-draft">{{ draft|tojson }}</script>
       <form id="trp-form" method="post" action="{{ home }}"
             data-csrf="{{ csrf_token }}" data-start="{{ term.start }}" data-end="{{ term.end }}">
         <fieldset {% if trainer_admin_preview %}disabled{% endif %}>
@@ -61,14 +62,24 @@
                 <div class="trp-average"><small>Moyenne </small>{{ number(student.average) }}</div>
                 <div class="trp-appraisal"><label><span>Appréciation du semestre</span>
                   <textarea rows="2" maxlength="500" aria-label="Appréciation du semestre de {{ student.name }}" data-appraisal placeholder="Points forts et conseils pour progresser">{{ student.comment }}</textarea>
-                </label></div>
+                </label>
+                {% if not trainer_admin_preview %}
+                <button type="button" class="trp-assist" data-suggest>Proposer une appréciation avec l’IA</button>
+                <div class="trp-suggestion" hidden>
+                  <p role="status"></p><button type="button" class="trp-assist" data-use>Utiliser cette proposition</button>
+                  <button type="button" class="trp-assist" data-ignore>Ignorer</button>
+                </div>
+                {% endif %}
+                </div>
               </div>
             {% endfor %}
             <p id="trp-empty" hidden>Aucun étudiant ne correspond à cette recherche.</p>
           </section>
           <div class="trp-save">
             <div>
-              <small>Vous pouvez compléter les appréciations en plusieurs fois.</small>
+              <small>Seules les appréciations enregistrées sont transmises à la direction.</small>
+              <div id="trp-progress" role="status"></div>
+              <button type="button" class="trp-assist" id="trp-discard" hidden>Effacer le brouillon</button>
               <div id="trp-message" role="status" aria-live="polite"></div>
             </div>
             <button type="submit" class="trp-button trp-primary" disabled>Enregistrer les appréciations</button>
@@ -79,5 +90,6 @@
     <noscript>Activez JavaScript pour sélectionner vos classes et enregistrer les appréciations.</noscript>
   {% endif %}
 </div>
-<script src="{{ url_for('static',filename='js/trainer-reports.js') }}?v=2" defer></script>
+<script src="{{ url_for('static',filename='js/teacher-drafts.js') }}?v=1" defer></script>
+<script src="{{ url_for('static',filename='js/trainer-reports.js') }}?v=3" defer></script>
 {% endblock %}

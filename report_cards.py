@@ -17,6 +17,7 @@ import grade_averages
 from planning import PlanningError
 import planning_years
 import report_appreciations
+import school_results
 import subject_references
 import teaching
 from training_programs import program_name
@@ -38,6 +39,7 @@ def ensure_schema(conn):
         candidate_id TEXT NOT NULL, overall TEXT NOT NULL, subjects TEXT NOT NULL, version INTEGER NOT NULL,
         PRIMARY KEY(promotion_id, year_start, semester, candidate_id))''')
     report_appreciations.schema(conn)
+    school_results.schema(conn)
     conn.commit()
 
 
@@ -62,8 +64,9 @@ class Term:
 
 def semesters(conn, promotion):
     years = planning_years.periods(promotion)
+    from planning import _has_table
     cutoffs = dict(conn.execute('SELECT year_start,cutoff FROM report_card_dates WHERE promotion_id=?',
-                                (promotion['id'],)))
+                                (promotion['id'],))) if _has_table(conn,'report_card_dates') else {}
     terms = []
     offset = 2 if len(years) == 1 and promotion.get('niveau') == 2 else 0
     for i, year in enumerate(years):
@@ -101,9 +104,9 @@ def mean(values):
     return sum(values) / len(values) if values else None
 
 
-def build_report(conn, promotion, term, today, *, subject_id=None):
+def build_report(conn, promotion, term, today, *, subject_id=None, candidate_id=None):
     pid = promotion['id']
-    roster = teaching.roster(conn, {'groups': [{'promotion_id': pid}]}, grading=True)
+    roster = teaching.roster(conn, {'groups': [{'promotion_id': pid}]}, grading=True, candidate_id=candidate_id)
     subject_names, teachers = {}, defaultdict(set)
     for row in conn.execute('''SELECT s.id,s.name,t.nom,t.prenom FROM planning_subjects p
             JOIN planning_subject_periods y ON y.subject_id=p.id
@@ -144,8 +147,9 @@ def build_report(conn, promotion, term, today, *, subject_id=None):
         JOIN student_promotions sp ON sp.candidate_id=g.candidate_id AND sp.promotion_id=hg.promotion_id
         WHERE hg.promotion_id=? AND h.published=1
         AND COALESCE(NULLIF(h.evaluation_date,''),h.due_date) BETWEEN ? AND ?
-        AND (? IS NULL OR hg.subject_id=?)''', (pid, term.start, term.end, subject_id, subject_id))}
-    comments = {r['candidate_id']: r for r in conn.execute('''SELECT * FROM report_card_comments
+        AND (? IS NULL OR hg.subject_id=?) AND (? IS NULL OR g.candidate_id=?)''',
+        (pid, term.start, term.end, subject_id, subject_id,candidate_id,candidate_id))}
+    comments = {} if candidate_id is not None else {r['candidate_id']: r for r in conn.execute('''SELECT * FROM report_card_comments
         WHERE promotion_id=? AND year_start=? AND semester=?''', (pid, term.year_start, term.number))}
     rules = grade_averages.rules(conn, promotion['bts'])
     subjects = [dict(id=sid, name=subject_names[sid], **(rules.get(sid) or grade_averages.subject_rule({})),
@@ -188,7 +192,7 @@ def build_report(conn, promotion, term, today, *, subject_id=None):
                              version=feedback['version'] if feedback else 0))
     for index, subject in enumerate(subjects):
         subject['average'] = mean(s['subjects'][index]['average'] for s in students)
-    return dict(promotion=promotion, program=program_name(promotion['bts']), term=term, today=today,
+    return dict(personal=candidate_id is not None, promotion=promotion, program=program_name(promotion['bts']), term=term, today=today,
                 subjects=subjects, students=students, draft_count=drafts, assignment_count=len(assignments),
                 shared_u4=subject_id is None and any(s['shared_unit'] == 'U4' for s in subjects),
                 provisional=[s['name'] for s in subjects if s['provisional']],
@@ -305,14 +309,29 @@ def _generate(app, conn, report, student):
 
 
 def register_reports(app, db_connect, guard):
+    school_results.register_student_results(app,db_connect)
+
     @app.after_request
     def private_school_reports(response):
-        if request.path.startswith('/admin/bulletins'):
+        if request.path.startswith(('/admin/bulletins','/espace/resultats')):
             response.headers['Cache-Control'] = 'private, no-store'
             response.headers['Referrer-Policy'] = 'no-referrer'
             response.headers['X-Content-Type-Options'] = 'nosniff'
             response.vary.add('Cookie')
         return response
+
+    @app.post('/admin/bulletins/signalements/<record>/traiter')
+    def resolve_teaching_concern(record):
+        guard(True)
+        with closing(db_connect()) as conn:
+            from trainer_tools import schema
+            schema(conn)
+            if not conn.execute('UPDATE teaching_concerns SET resolved=CURRENT_TIMESTAMP WHERE id=? AND resolved IS NULL',
+                                (record,)).rowcount:
+                abort(404)
+            conn.commit()
+        flash('Signalement marqué comme traité.', 'success')
+        return redirect(url_for('admin_reports'),code=303)
 
     @app.post('/admin/bulletins/exemple')
     def admin_report_example():
@@ -374,7 +393,9 @@ def register_reports(app, db_connect, guard):
                     return _generate(app, conn, report, student)
                 if request.form.get('action') in ('proposer', 'retenir') and student:
                     return _manual_synthesis(app, conn, report, student, request.form['action']=='retenir')
-                if request.form.get('action') == 'dates':
+                if request.form.get('action') in ('publier','retirer'):
+                    message = school_results.publish(conn,report,student,request.form['action'])
+                elif request.form.get('action') == 'dates':
                     _save_cutoff(conn, pid, term)
                     message = 'Dates des deux semestres enregistrées pour la promotion.'
                 elif request.form.get('action') == 'appreciations' and student:
@@ -387,6 +408,15 @@ def register_reports(app, db_connect, guard):
                 conn.commit()
                 flash(message, 'success')
                 return redirect(url_for('admin_reports', promotion=pid, semestre=term.number, etudiant=cid), code=303)
+            from planning import _has_table
+            concerns=[]
+            if not document and not student and _has_table(conn,'teaching_concerns'):
+                concerns = [dict(r) for r in conn.execute("""SELECT v.id,v.category,v.content,v.created,
+                    c.nom,c.prenom,t.nom AS teacher_name,t.prenom AS teacher_first,p.nom AS promotion
+                    FROM teaching_concerns v JOIN candidats c ON c.id=v.candidate_id
+                    JOIN trainers t ON t.id=v.trainer_id JOIN promotions p ON p.id=v.promotion_id
+                    WHERE v.resolved IS NULL ORDER BY v.created DESC""")]
+            release = school_results.review(conn,report,student) if report and not document else None
         # Release the SQLite snapshot before rendering or compressing any document.
         requested = document or request.args.get('preparer')
         jobs, download = [], None
@@ -409,4 +439,4 @@ def register_reports(app, db_connect, guard):
         return render_template('admin_reports.html', title='Notes et bulletins · Intégrale Academy',
                                promotions=promotions, promotion=promotion, terms=terms, term=term,
                                report=report, student=student, grade_number=number, today=today,
-                               configured=configured, jobs=jobs, download=download)
+                               configured=configured, jobs=jobs, download=download, release=release, concerns=concerns)

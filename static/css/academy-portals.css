@@ -76,6 +76,14 @@ body.academy-ui.ia-portal {
 .ia-portal #main-content :is(.is-active,.co-tabs a[aria-current]) .ui-icon{color:var(--gold)}
 .ia-portal #main-content .ia-more .ia-pop .student-portal-tab{width:100%;justify-content:flex-start;padding:12px 14px;text-align:left}
 .ia-portal #main-content .ia-tab-documents{order:1}
+.ia-portal #main-content .student-portal-nav>.ia-tab-results{flex:1.28 1 0}
+.ia-portal #main-content .co-tabs>a{overflow-wrap:normal}
+@media(min-width:761px) and (max-width:1000px){
+  .ia-portal #main-content .student-portal-nav>.student-portal-tab{gap:4px;padding-inline:3px;font-size:12px}
+}
+@media(max-width:760px){
+  .ia-portal #main-content .student-portal-nav>.student-portal-tab{flex:1 1 auto}
+}
 .ia-portal #main-content .ia-more{order:2}
 .ia-portal #main-content .trainer-portal-nav>.trainer-portal-tab{flex:1 1 auto}
 @media(max-width:375px){

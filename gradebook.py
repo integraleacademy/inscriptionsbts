@@ -13,6 +13,7 @@ from planning import PlanningError
 from planning_portal import _identity_scope
 import subject_catalog
 import grade_averages
+import trainer_tools
 
 
 def ensure_gradebook_schema(conn):
@@ -65,9 +66,10 @@ def teaching_rights(conn, trainer_id):
         ORDER BY cat.name, y.start_date""",(trainer_id,))]
 
 
-def check_subjects(conn, trainer_id, groups, day, *, course=False):
+def check_subjects(conn, trainer_id, groups, day, *, course=False, rights=None):
     """An assignment to a class or a substitute lesson alone does not grant grading rights."""
-    rights = teaching_rights(conn, trainer_id)
+    if rights is None:
+        rights = teaching_rights(conn, trainer_id)
     if not groups or not day:
         raise PlanningError('Aucune matière affectée à cette date.', status=403)
     for group in groups:
@@ -138,8 +140,9 @@ def snapshot(conn, item, role, identity_id, include_roster=False):
     item['grades'] = [dict(row) for row in conn.execute('''SELECT candidate_id,score,status,comment
         FROM teaching_grades WHERE homework_id=?''', (item['id'],)) if row['candidate_id'] in allowed]
     item['graded_count'] = sum(g['status'] == 'graded' for g in item['grades'])
-    if include_roster and role == 'trainer':
+    if role == 'trainer' and include_roster:
         item['students'] = students
+        item['draft'] = trainer_tools.read_draft(conn,identity_id,trainer_tools.grade_scope(item),allowed)
     return item
 
 
@@ -209,6 +212,10 @@ def register_gradebook(app, *, connect, person, guard, check_csrf, csrf, secure,
                     items.append(snapshot(conn, access(conn, row['id'], role, identity_id), role, identity_id))
                 except PlanningError:
                     continue
+            if role == 'trainer':
+                drafts = trainer_tools.private_scopes(conn,identity_id)
+                for item in items:
+                    item['has_draft'] = trainer_tools.grade_scope(item) in drafts
             state = dict(role=role, items=items, promotions=scope['promotions'], subjects=subjects, today=t.now_paris().date().isoformat())
         return secure(app.make_response(render_template('gradebook.html', state=state, trainer=who,
             csrf_token=csrf(), title='Devoirs et notes · Intégrale Academy')))
@@ -236,6 +243,7 @@ def register_gradebook(app, *, connect, person, guard, check_csrf, csrf, secure,
             conn.commit()
         return result(dict(ok=True, item=item))
 
+    @app.post('/formateur/devoirs-notes/<homework_id>/brouillon')
     @app.post('/formateur/devoirs-notes/<homework_id>/notes')
     @guard
     def gradebook_grades(homework_id):
@@ -250,6 +258,11 @@ def register_gradebook(app, *, connect, person, guard, check_csrf, csrf, secure,
             conn.execute('BEGIN IMMEDIATE')
             t.assert_trainer_session(conn, trainer_id)
             item = access(conn, homework_id, 'trainer', trainer_id)
+            if request.path.endswith('/brouillon'):
+                revision=trainer_tools.grade_draft(conn,trainer_id,item,data)
+                conn.commit()
+                return result(dict(ok=True,revision=revision))
+            trainer_tools.store_draft(conn,trainer_id,trainer_tools.grade_scope(item),data.get('revision',''),[])
             t.save_grades(conn, dict(id=item['course_id'], groups=item['groups']), trainer_id, dict(data, id=homework_id))
             if publish and not item['published']:
                 conn.execute('UPDATE teaching_homework SET published=1 WHERE id=?', (homework_id,))

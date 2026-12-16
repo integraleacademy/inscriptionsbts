@@ -5,3 +5,15 @@
 .gb-scope-note{color:#607088;font-size:12px}.gb-item{border-bottom:1px solid #e8edf5;padding:22px 0}.gb-item:first-child{padding-top:0}.gb-item:last-child{border:0;padding-bottom:0}
 .gb-item-heading{display:flex;align-items:start;justify-content:space-between;gap:16px}.gb-item h3{font-size:17px;line-height:1.4;margin:4px 0;color:#26334d}.gb-item p{font-size:12px;color:#6f7f95;margin:6px 0 12px}.gb-item .teach-read-content{font-size:13px;margin:12px 0}.gb-item .gb-tags{display:flex;flex-wrap:wrap;gap:6px}.gb-item .teach-result p{margin:6px 0 0;color:#53618b}.gb-item .teach-inline{margin-top:14px}
 @media(max-width:760px){.gb-toolbar,.gb-filters{display:grid;grid-template-columns:1fr;width:100%}.gb-create{display:grid;grid-template-columns:1fr 1fr}.gb-form-grid{grid-template-columns:1fr 1fr}.gb-form-grid>label{min-width:0}.gb-form-grid>label:has(select){grid-column:1/-1}.gb-item-heading{flex-direction:column;gap:5px}#gb-editor,#gb-grades{scroll-margin-top:170px}.gb-list-section>.teach-section-heading h2{font-size:18px}}
+.gb-tips,#gb-paste,#gb-progress{font-size:.87rem;line-height:1.55}
+.gb-tips{margin:0 0 .45rem;color:#4b6069}
+#gb-paste{color:#804513;font-weight:600}
+#gb-progress{color:#116159;font-weight:650}
+#gb-discard{margin-top:.25rem;font-size:.81rem;padding:.25rem .55rem}
+#gb-discard[hidden]{display:none}
+@media(min-width:950px){
+  #gb-grades-rows .teach-grade-row{padding:.5rem .3rem;gap:.8rem;align-items:center}
+  #gb-grades-rows .teach-grade-row small{display:inline;margin:0 .4rem}
+  #gb-grades-rows .teach-grade-row input,#gb-grades-rows .teach-grade-row select{padding:.44rem .6rem;min-height:36px}
+  #gb-grades-rows .teach-grade-row label{gap:.15rem;font-size:.77rem}
+}

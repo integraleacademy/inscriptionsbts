@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% from 'ui_icons.html' import icon %}
-{% block page_styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/admin-reports.css') }}?v=3">{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/admin-reports.css') }}?v=4">{% endblock %}
 {% macro export_link(file, label, cid=None, primary=False) %}
   <a class="rc-btn{% if primary %} rc-primary{% endif %}" data-export
      href="{{ url_for('admin_grade_export', document=file, promotion=promotion.id, semestre=term.number, etudiant=cid) }}">{{ icon('download') }}{{ label }}</a>
@@ -34,10 +34,27 @@
     {% endif %}
   </header>
 
+  {% if concerns %}
+  <details class="rc-panel rc-release">
+    <summary>Signalements à traiter · Toutes les promotions ({{ concerns|length }})</summary>
+    {% for c in concerns %}
+    <article>
+      <strong>{{ c.prenom }} {{ c.nom }} · {{ c.promotion }} · {{ c.category }}</strong>
+      <p>{{ c.teacher_first }} {{ c.teacher_name }} · {{ c.created[:10]|dmy }}</p>
+      <p>{{ c.content }}</p>
+      <form method="post" action="{{ url_for('resolve_teaching_concern',record=c.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ campus_csrf() }}">
+        <button class="rc-btn">Marquer comme traité</button>
+      </form>
+    </article>
+    {% endfor %}
+  </details>
+  {% endif %}
+
   {% if term and (download or jobs) %}
   <div id="rc-ai" data-download="{{ download or '' }}" data-csrf="{{ campus_csrf() }}"
        data-start="{{ term.start }}" data-end="{{ term.end }}" data-ready="{{ 1 if configured else 0 }}">
-    {% if configured and (download or student) %}
+    {% if configured %}
       {% for person in jobs %}
         <span hidden data-person="{{ person.id }}" data-input="{{ person.fingerprint }}" data-url="{{ url_for('admin_reports', promotion=promotion.id, semestre=term.number, etudiant=person.id) }}"></span>
       {% endfor %}
@@ -117,6 +134,7 @@
     <div><p>Évaluations publiées</p><strong>{{ report.assignment_count }}</strong></div>
     <div><p>Moyenne de la classe</p><strong>{{ average(report.average) }}</strong></div>
   </section>
+  {% include '_report_publication.html' %}
   {% if report.provisional %}
     <p class="rc-warning">* Coefficient provisoire de 1 pour {{ report.provisional|join(', ') }}. Complétez le coefficient d’examen dans <a href="/admin/matieres">Matières</a>.</p>
   {% endif %}
@@ -153,7 +171,7 @@
               <th scope="row"><a href="{{ detail }}">{{ s.name }}</a></th>
               <td data-label="Notes">{{ s.count }}</td>
               <td data-label="Moyenne"><b>{{ average(s.average) }}</b></td>
-              <td data-label="Appréciation"><span data-summary-for="{{ s.id }}" class="rc-pill {{ 'rc-done' if s.overall }}">{{ 'Personnalisée' if s.manual else 'Rédigée par l’IA' if s.overall else 'Automatique à l’ouverture' if s.fingerprint and configured else 'À rédiger' if s.fingerprint else 'En attente de résultats' }}</span></td>
+              <td data-label="Appréciation">{% if s.issued %}<small>{{ "À republier" if s.revised else "Publié" }} · {{ s.issued|dmy }}</small><br>{% endif %}<span data-summary-for="{{ s.id }}" class="rc-pill {{ 'rc-done' if s.overall }}">{{ 'Personnalisée' if s.manual else 'Rédigée par l’IA' if s.overall else 'Automatique à l’ouverture' if s.fingerprint and configured else 'À rédiger' if s.fingerprint else 'En attente de résultats' }}</span></td>
               <td><div class="rc-actions">
                 <a class="rc-link" href="{{ detail }}" aria-label="Voir le relevé de {{ s.name }}">Voir le relevé {{ icon('arrow') }}</a>
                 {{ export_link('bulletin.pdf', 'Bulletin PDF' if s.eligible else 'Aperçu PDF', s.id) }}
@@ -232,5 +250,5 @@
     <p class="rc-method">Les notes publiées sont ramenées sur 20. Chaque devoir compte selon son coefficient dans la moyenne de sa matière. La moyenne générale est ensuite calculée avec les coefficients d’examen des matières notées. Les absences, les dispenses et les travaux non notés ne comptent pas. La moyenne de la classe est la moyenne des résultats individuels.</p>
   {% endif %}
 </div>
-<script src="{{ url_for('static', filename='js/admin-reports.js') }}?v=3" defer></script>
+<script src="{{ url_for('static', filename='js/admin-reports.js') }}?v=4" defer></script>
 {% endblock %}

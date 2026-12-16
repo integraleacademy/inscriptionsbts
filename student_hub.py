@@ -110,7 +110,7 @@ def _assignments(conn, groups, cid):
         return []
     ids = [g['id'] for g in groups]
     return conn.execute(f'''SELECT h.id,h.kind,h.title,CASE WHEN h.kind='evaluation' AND h.evaluation_date<>'' THEN h.evaluation_date ELSE h.due_date END AS due_date,h.scale,h.coefficient,
-        h.updated_at,h.version,a.score,a.status,a.updated_at AS graded_at,g.subject_id
+        h.updated_at,h.version,a.score,a.status,a.updated_at AS graded_at,g.subject_id,COALESCE(NULLIF(h.evaluation_date,''),h.due_date) AS mark_day
         FROM teaching_homework h LEFT JOIN teaching_grades a ON a.homework_id=h.id AND a.candidate_id=?
         JOIN teaching_homework_groups g ON g.homework_id=h.id
         JOIN planning_subject_catalog s ON s.id=g.subject_id
@@ -187,11 +187,16 @@ def overview(conn, row, events, now=None, *, sync=False, details=False):
 
     graded = 0
     from gradebook import student_groups
-    assignments = _assignments(conn,student_groups(conn, cid),cid)
+    school_groups = student_groups(conn,cid)
+    assignments = _assignments(conn,school_groups,cid)
+    from report_cards import semesters
+    from school_results import default_term
+    term = default_term(semesters(conn,school_groups[0]),today) if len(school_groups)==1 else None
+    current_marks = [a for a in assignments if term and term.start <= a['mark_day'] <= term.end]
     for hw in assignments:
         href = GRADES+'#travail-'+quote(hw['id'],safe='')
         if grade_averages.counted(hw):
-            graded += 1
+            graded += int(bool(term and term.start <= hw['mark_day'] <= term.end))
             notice('grade',(hw['id'],hw['graded_at'],hw['score']),stamp(hw['graded_at']),'Note publiée',hw['title'],href)
         elif hw['due_date']>=today and hw['status'] not in ('exempt','absent'):
             is_eval = hw['kind']=='evaluation'
@@ -247,7 +252,7 @@ def overview(conn, row, events, now=None, *, sync=False, details=False):
     calendar = student_calendar(conn,cid) if available and group else None
     room = promotion_room(group,today) if row.get('mode')=='distanciel' else None
     result.update(zoom=room,progress=_progress(lessons,[e for e in events if e['candidate_id']==cid],now),
-                  average=grade_averages.cumulative(conn, row['bts'], assignments), graded=graded,
+                  average=grade_averages.cumulative(conn, row['bts'], current_marks), graded=graded, semester=term.number if term else None,
                   percent=_range(group,now.date()), group=group, exams=exams[:3],
                   documents=available, card=card_reference(cid) if has_card else '', wallet=wallet,
                   calendar=calendar, messages=messages, contract=_contract(conn,row,today), offers=OFFERS, calendly=CALENDLY)

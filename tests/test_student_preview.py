@@ -57,7 +57,8 @@ def test_first_login_not_needed_and_two_open_tabs_stay_on_their_dossiers(school)
     assert home.select_one('.student-portal-nav a[aria-current="page"]')['href'] == a.request.path
     assert home.select_one('.student-portal-nav a[href="/admin/candidat/alice"]')
     tabs = [anchor['href'] for anchor in home.select('.student-portal-nav a') if '/admin/' not in anchor['href']]
-    assert len(tabs) == 8
+    assert len(tabs) == 9
+    assert tabs[4].endswith('/espace/resultats')
     assert 'Bonjour Bob' in page(open_from_sheet(school, 'bob')).h1.get_text()
     for url in tabs:
         response = school.get(url)
@@ -77,15 +78,15 @@ def test_first_login_not_needed_and_two_open_tabs_stay_on_their_dossiers(school)
     assert 'Alice DURAND' in docs.get_text()
     certificate = school.get(docs.select_one('a[href*="certificat-scolarite.pdf"]')['href'])
     assert certificate.status_code == 200 and certificate.mimetype == 'application/pdf'
-    company = page(school.get(tabs[6])).get_text()
+    company = page(school.get(tabs[7])).get_text()
     assert 'Entreprise alice' in company and 'Entreprise bob' not in company
-    absences = page(school.get(tabs[5]))
+    absences = page(school.get(tabs[6]))
     detail_url = absences.select_one('a[href$="absence-alice"]')['href']
     assert not absences.select_one('a[href$="absence-bob"]')
     assert page(school.get(detail_url)).select_one('form fieldset[disabled]')
     assert school.get(detail_url.replace('absence-alice', 'absence-bob')).status_code == 404
     assert school.post(detail_url).status_code == 405
-    assert school.post(tabs[7]).status_code == 405
+    assert school.post(tabs[8]).status_code == 405
     assert school.get(tabs[2] + '/mois?month=1&year=2027').location == tabs[2] + '?date=2027-01-01'
     sync = home.body['data-planning-sync-url']
     assert school.get(sync).get_json()['revision']

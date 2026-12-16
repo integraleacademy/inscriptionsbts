@@ -8,6 +8,7 @@ import gradebook
 from planning import PlanningError
 import report_cards as reports
 import teaching
+import trainer_tools
 
 
 def _scope(conn, tid, today, write):
@@ -45,7 +46,7 @@ def _scope(conn, tid, today, write):
                 subjects=subjects, subject=subject)
 
 
-def _write_comments(conn, tid, pid, term, sid, roster, changes):
+def _write_comments(conn, tid, pid, term, sid, roster, changes, *, draft=False):
     if not isinstance(changes, list) or len(changes) > len(roster):
         raise PlanningError('Vérifiez la liste des appréciations.')
     updated = set()
@@ -66,13 +67,15 @@ def _write_comments(conn, tid, pid, term, sid, roster, changes):
         original = subjects.get(sid, '').replace('\r\n', '\n').replace('\r', '\n')
         if change.get('initial') != original:
             raise PlanningError('Une appréciation a changé. Copiez votre texte puis rechargez la page.', status=409)
+        updated.add(cid)
+        if draft:
+            continue
         subjects[sid] = text
         conn.execute("""INSERT INTO report_card_comments
             (promotion_id,year_start,semester,candidate_id,overall,subjects,version)
             VALUES(?,?,?,?,'',?,1) ON CONFLICT(promotion_id,year_start,semester,candidate_id)
             DO UPDATE SET subjects=excluded.subjects,version=version+1""", (*key,json.dumps(subjects)))
-        updated.add(cid)
-    if updated:
+    if updated and not draft:
         teaching.audit(conn, '', tid, 'semester_comments', dict(promotion_id=pid, subject_id=sid,
             year_start=term.year_start, semester=term.number, candidates=sorted(updated)))
     return len(updated)
@@ -88,6 +91,8 @@ def register_trainer_reports(app, *, connect, person, guard, check_csrf, csrf, s
         filters = {k: request.args.get(k) for k in ('promotion', 'semestre', 'matiere')}
         return secure(redirect(url_for('trainer_reports', **filters)))
 
+    @app.post('/formateur/appreciations/proposer')
+    @app.post('/formateur/appreciations/brouillon')
     @app.route('/formateur/appreciations', methods=['GET', 'POST'])
     @guard
     def trainer_reports():
@@ -96,7 +101,8 @@ def register_trainer_reports(app, *, connect, person, guard, check_csrf, csrf, s
         if write:
             check_csrf()
             data = payload()
-            if 'evaluation' in request.args or set(data) - {'debut', 'fin', 'appreciations'}:
+            allowed = {'id','text','consent'} if request.path.endswith('/proposer') else {'appreciations','revision'}
+            if 'evaluation' in request.args or set(data) - {'debut', 'fin'} - allowed:
                 raise PlanningError('Saisissez les notes dans « Devoirs et notes ».')
         today = teaching.now_paris().date().isoformat()
         with closing(connect()) as conn:
@@ -109,11 +115,19 @@ def register_trainer_reports(app, *, connect, person, guard, check_csrf, csrf, s
                     title='Appréciations du semestre · Intégrale Academy', scope=None)))
             pid, term, sid = scope['promotion']['id'], scope['term'], scope['subject']['id']
             args = dict(promotion=pid, semestre=term.number, matiere=sid)
+            draft_key = json.dumps(['appreciations',pid,term.start,term.end,term.number,sid])
             if write:
                 if (data.get('debut'), data.get('fin')) != (term.start, term.end):
                     raise PlanningError('Les dates du semestre ont changé. Rechargez la page.', status=409)
                 roster = {s['id'] for s in teaching.roster(conn, {'groups':[{'promotion_id':pid}]}, grading=True)}
-                count = _write_comments(conn, tid, pid, term, sid, roster, data.get('appreciations'))
+                if request.path.endswith('/proposer'):
+                    return result(dict(ok=True,text=trainer_tools.propose(app,conn,tid,scope,today,data)))
+                draft = request.path.endswith('/brouillon')
+                count = _write_comments(conn, tid, pid, term, sid, roster, data.get('appreciations'),draft=draft)
+                revision=trainer_tools.store_draft(conn,tid,draft_key,data.get('revision',''),data['appreciations'] if draft else [])
+                if draft:
+                    conn.commit()
+                    return result(dict(ok=True,revision=revision))
                 if not count:
                     raise PlanningError('Aucune modification à enregistrer.')
                 conn.commit()
@@ -129,9 +143,10 @@ def register_trainer_reports(app, *, connect, person, guard, check_csrf, csrf, s
                 # No overall appraisal or other subjects in the trainer template.
                 students.append(dict(id=student['id'], name=student['name'], average=row['average'],
                     comment=row['comment'], marks=[g for g in row['grades'] if g['status']!='pending']))
+            draft = trainer_tools.read_draft(conn,tid,draft_key,{s['id'] for s in students})
             completed = sum(bool(s['comment']) for s in students)
         return secure(app.make_response(render_template('trainer_reports.html', scope=scope, args=args,
             title='Appréciations du semestre · Intégrale Academy', trainer=who, csrf_token=csrf(),
-            students=students,
+            students=students, draft=draft,
             subject_info=report['subjects'][0] if report['subjects'] else None,
             completed=completed, average=report['average'], number=reports.number)))

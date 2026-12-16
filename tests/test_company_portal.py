@@ -351,7 +351,8 @@ def test_admin_can_view_uninvited_company_without_changing_its_access(env):
         assert doc.select_one('.academy-header-brand')['href'] == path
         links = [a['href'] for a in doc.select('a[href^="/entreprise"]')]
         assert all(href.startswith(path) for href in links)
-        assert len(doc.select('.co-tabs a')) == 3
+        assert len(doc.select('.co-tabs a')) == 4
+        assert doc.select_one('.co-tabs a[href*="tab=results"]')
         assert all(client.get(url).status_code == 200 for url in set(links))
     assert client.get('/entreprise').location == '/entreprise/connexion'
     with client.session_transaction() as state:

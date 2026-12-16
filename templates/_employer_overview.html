@@ -31,6 +31,7 @@
       <div class="ia-actions">
         <a class="ia-btn ia-primary" href="{{ company_home }}?tab=planning&amp;student={{ s.id }}">{{ icon('calendar') }} Voir le planning</a>
         {% if show_attendance %}<a class="ia-btn" href="{{ company_home }}?tab=attendance&amp;student={{ s.id }}&amp;month={{ month }}">Absences et retards</a>{% endif %}
+        {% if s.start_date<=day_iso %}<a class="ia-btn" href="{{ company_home }}?tab=results&amp;student={{ s.id }}">{{ icon('chart') }} Notes et bulletins</a>{% endif %}
         <a class="ia-link" href="{{ planning_pdf_url }}?student={{ s.id }}">{{ icon('download') }} Semaine en PDF</a>
       </div>
     </article>

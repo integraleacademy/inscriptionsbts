@@ -87,6 +87,8 @@ def schema(conn):
         conn.execute(sql)
     from gradebook import ensure_gradebook_schema
     ensure_gradebook_schema(conn)
+    import trainer_tools
+    trainer_tools.schema(conn)
 
 
 def audit(conn, course_id, actor, action, details):
@@ -146,7 +148,7 @@ def course_access(conn, course_id, role, identity_id):
     return course
 
 
-def roster(conn, course, *, grading=False):
+def roster(conn, course, *, grading=False, candidate_id=None):
     from promotions import placement_year
     groups = [g['promotion_id'] for g in course['groups']]
     if not groups:
@@ -157,8 +159,8 @@ def roster(conn, course, *, grading=False):
         FROM candidats c JOIN student_promotions sp ON sp.candidate_id=c.id
         JOIN promotions p ON p.id=sp.promotion_id
         WHERE p.active=1 AND upper(trim(c.bts))=p.bts
-        AND lower(trim(c.statut)) IN (?,?,?) AND p.id IN ('''+','.join('?' for _ in groups)+') ORDER BY c.nom,c.prenom,c.id',
-        (*STATUSES, *groups))
+        AND lower(trim(c.statut)) IN (?,?,?) AND (? IS NULL OR c.id=?) AND p.id IN ('''+','.join('?' for _ in groups)+') ORDER BY c.nom,c.prenom,c.id',
+        (*STATUSES, candidate_id, candidate_id, *groups))
     students = []
     for row in rows:
         # Imported second-year classes can store the year of the second rentrée.
@@ -317,6 +319,9 @@ def save_homework(conn, course, trainer_id, payload):
     if old and old['trainer_id'] != trainer_id:
         raise PlanningError('Cette évaluation appartient à un autre formateur.', status=403)
     check_version(payload, old['version'] if old else 0)
+    import trainer_tools
+    if old and trainer_tools.read_draft(conn, trainer_id, trainer_tools.grade_scope(old), set()):
+        raise PlanningError('Ouvrez « Saisir les notes » et enregistrez ou effacez votre brouillon avant de modifier le devoir.', status=409)
     title = text_field(payload.get('title'), 'le titre du devoir', 160, True)
     instructions = text_field(payload.get('instructions', ''), 'les consignes', 12000)
     try:
@@ -416,6 +421,13 @@ def normalize_phone(value):
     if not re.fullmatch(r'\+[1-9]\d{7,14}', clean):
         raise PlanningError('Indiquez un mobile français (06 ou 07) ou un numéro au format international +33…')
     return clean
+
+
+def charge_ai_request(conn, trainer_id):
+    conn.execute('DELETE FROM teaching_ai_usage WHERE created_at<?', (time.time()-86400,))
+    if conn.execute('SELECT count(*) FROM teaching_ai_usage WHERE trainer_id=? AND created_at>?', (trainer_id, time.time()-600)).fetchone()[0] >= 10:
+        raise PlanningError('Vous avez atteint 10 demandes en 10 minutes. Réessayez un peu plus tard.', status=429)
+    conn.execute('INSERT INTO teaching_ai_usage VALUES(?,?)', (trainer_id, time.time()))
 
 
 def register_teaching(app, db_connect, uploads_dir, require_admin):
@@ -600,10 +612,7 @@ def register_teaching(app, db_connect, uploads_dir, require_admin):
                 raise PlanningError('Cochez un thème ou indiquez ce que vous avez fait pendant le cours.')
             key = subject_references.api_key(app, conn)
             conn.execute('BEGIN IMMEDIATE')
-            conn.execute('DELETE FROM teaching_ai_usage WHERE created_at<?', (time.time()-86400,))
-            if conn.execute('SELECT count(*) FROM teaching_ai_usage WHERE trainer_id=? AND created_at>?', (trainer_id, time.time()-600)).fetchone()[0] >= 10:
-                raise PlanningError('Vous avez atteint 10 demandes en 10 minutes. Réessayez un peu plus tard.', status=429)
-            conn.execute('INSERT INTO teaching_ai_usage VALUES(?,?)', (trainer_id, time.time()))
+            charge_ai_request(conn,trainer_id)
             conn.commit()
         context = dict(matiere=course['subject_name'], duree_minutes=course['end_min']-course['start_min'],
             themes=[available[t]['label'] for t in dict.fromkeys(selected)], indications=notes)

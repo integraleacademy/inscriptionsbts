@@ -210,6 +210,13 @@
     photo.addEventListener('error', () => { photo.hidden = true; });
     if (photo.complete && !photo.naturalWidth) photo.hidden = true;
   });
+  $('tr-portraits')?.addEventListener('click', event => {
+    const active = document.querySelector('.trainer-roster-card').classList.toggle('tr-gallery');
+    event.currentTarget.setAttribute('aria-pressed',String(active));
+    event.currentTarget.textContent = active ? 'Afficher la liste' : 'Trombinoscope';
+  });
+  $('tr-concern-open')?.addEventListener('click', () => $('tr-concern').showModal());
+  $('tr-concern-close')?.addEventListener('click', () => $('tr-concern').close());
   const rosterRows = [...document.querySelectorAll('[data-student-row]')];
   const studentSearch = $('trainer-student-search'), promotion = $('trainer-student-promotion');
   if (studentSearch && promotion) {

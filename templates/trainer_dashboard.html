@@ -17,6 +17,27 @@
   </div>
   <section class="trainer-roster-card" aria-labelledby="trainer-roster-title">
     <header class="trainer-roster-heading"><div><p class="trainer-kicker">ANNUAIRE</p><h2 id="trainer-roster-title">Vos étudiants</h2><p id="trainer-student-result-count" aria-live="polite">{{ students|length }} étudiant{{ 's' if students|length != 1 else '' }} affiché{{ 's' if students|length != 1 else '' }}</p></div><span class="trainer-roster-scope">{{ icon('shield') }} Accès limité à vos promotions</span></header>
+    {% if students %}
+    <div class="tr-actions">
+      <button type="button" class="tr-button" id="tr-portraits" aria-pressed="false">Trombinoscope</button>
+      {% if not trainer_admin_preview %}<button type="button" class="tr-button" id="tr-concern-open">Signaler une difficulté</button>{% endif %}
+    </div>
+    {% if not trainer_admin_preview %}
+    <dialog id="tr-concern" aria-labelledby="tr-concern-title">
+      <h2 id="tr-concern-title">Signaler une difficulté à l’équipe BTS</h2>
+      <p>Ce message reste dans l’administration. Il n’apparaît ni sur le bulletin ni dans les espaces étudiant et entreprise.</p>
+      <form action="{{ url_for('trainer_concern') }}" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <label>Étudiant<select name="student" required><option value="">Choisir un étudiant</option>
+          {% for cid,name,group in concern_options %}<option value="{{ cid }}">{{ name }} · {{ group }}</option>{% endfor %}
+        </select></label>
+        <label>Motif<select name="category"><option>Pédagogie</option><option>Comportement</option><option>Assiduité</option></select></label>
+        <label>Faits observés et aide souhaitée<textarea name="content" rows="5" required maxlength="1200" placeholder="Décrivez brièvement la situation, sans information médicale."></textarea></label>
+        <div class="tr-actions"><button type="button" class="tr-button" id="tr-concern-close">Annuler</button><button type="submit" class="tr-button">Transmettre à l’équipe BTS</button></div>
+      </form>
+    </dialog>
+    {% endif %}
+    {% endif %}
     {% if promotions %}
     <div class="trainer-roster-filters trainer-promotion-filters"><label class="trainer-roster-search">Rechercher<input type="search" id="trainer-student-search" autocomplete="off" placeholder="Nom, prénom ou e-mail"></label><label class="trainer-roster-promotion">Promotion<select id="trainer-student-promotion"><option value="">Toutes mes promotions</option>{% for promotion in promotions %}<option value="{{ promotion.id }}" {% if selected_promotion|string == promotion.id|string %}selected{% endif %}>{{ promotion.nom }}</option>{% endfor %}</select></label><button type="button" class="trainer-button" id="trainer-student-reset">Réinitialiser</button></div>
     {% endif %}
