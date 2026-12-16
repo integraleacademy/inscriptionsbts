@@ -10,7 +10,7 @@ PREFIX = PREVIEW_ROOT + '/<preview_cid>'
 # Account activation, password recovery, and student submissions stay separate.
 READ_ENDPOINTS = {
     'student_documents', 'student_certificate', 'student_card_image', 'student_card_wallet', 'student_card_wallet_bundle',
-    'student_card_document',
+    'student_card_document', 'student_calendar_document',
     'student_planning', 'student_planning_month', 'student_planning_pdf',
     'teaching_index', 'teaching_course', 'teaching_download', 'gradebook_index',
     'student_absences', 'student_absence_guide', 'student_absence_bulk',

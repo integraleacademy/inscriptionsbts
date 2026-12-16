@@ -51,19 +51,24 @@ def _requested_day(value=None):
     return parsed
 
 
+def student_planning_promotions(conn, identity_id):
+    """Use the same current placement for the private timetable and calendar."""
+    rows = conn.execute('''SELECT p.* FROM candidats c
+        JOIN student_promotions s ON s.candidate_id=c.id
+        JOIN promotions p ON p.id=s.promotion_id
+        WHERE c.id=? AND p.active=1 AND upper(trim(c.bts))=p.bts
+          AND COALESCE(c.rentree_annee,2026)=p.rentree_annee
+          AND lower(trim(c.statut)) IN (?,?,?)''', (identity_id, *STUDENT_STATUSES)).fetchall()
+    return [dict(row) for row in rows]
+
+
 def _identity_scope(conn, role, identity_id):
     """Read current grants; no caller-supplied promotion can widen the scope."""
     if role not in ('student', 'trainer'):
         raise ValueError('Espace inconnu.')
     ensure_planning_schema(conn)
     if role == 'student':
-        rows = conn.execute('''SELECT p.* FROM candidats c
-            JOIN student_promotions s ON s.candidate_id=c.id
-            JOIN promotions p ON p.id=s.promotion_id
-            WHERE c.id=? AND p.active=1 AND upper(trim(c.bts))=p.bts
-              AND COALESCE(c.rentree_annee,2026)=p.rentree_annee
-              AND lower(trim(c.statut)) IN (?,?,?)''', (identity_id, *STUDENT_STATUSES)).fetchall()
-        promotions = [dict(row) for row in rows]
+        promotions = student_planning_promotions(conn, identity_id)
         return {'promotions': promotions, 'heading': 'Mon planning', 'empty_message': '' if promotions else 'Ton planning apparaîtra après la confirmation de ton inscription et ton affectation à une promotion.'}
     trainer = conn.execute('SELECT id,nom,prenom,active FROM trainers WHERE id=?', (identity_id,)).fetchone()
     if not trainer or not trainer['active']:
@@ -254,6 +259,10 @@ def register_planning_portal(app, db_connect):
         try:
             with closing(db_connect()) as conn:
                 snapshot = get_portal_week(conn, role, person_id, request.args.get('date'))
+                if role == 'student' and not pdf and 'student_calendar_document' in app.view_functions:
+                    from student_calendar import student_calendar
+                    calendar = student_calendar(conn, person_id)
+                    snapshot['calendar'] = {'note': calendar.note} if calendar else None
         except ValueError as error:
             abort(400, str(error))
         if pdf:

@@ -5,9 +5,27 @@
   <header class="sw-heading">
     <p class="sw-kicker">MON ESPACE ÉTUDIANT</p>
     <h1>Mes <em>documents.</em></h1>
-    <p>Ton certificat de scolarité et ta carte étudiante, toujours à portée de main.</p>
+    <p>Ton calendrier d’alternance, ta carte étudiante et ton certificat de scolarité.</p>
   </header>
   <div class="sw-school-documents">
+    <section class="sw-card sw-school-document sw-calendar" aria-labelledby="calendar-heading">
+      <span class="sw-school-document-symbol">{{ icon('calendar') }}</span>
+      <div>
+        <h2 id="calendar-heading">Mon calendrier d’alternance</h2>
+        {% if calendar %}
+        <p>{{ program_name(calendar.code) }} · {{ calendar.label }} · PDF · {{ calendar.pages|length }} page{{ 's' if calendar.pages|length > 1 }}</p>
+        <small>{{ calendar.note or 'Retrouve tes périodes au centre de formation et en entreprise.' }}</small>
+        {% else %}
+        <p>Ton calendrier sera disponible ici dès que l’école aura renseigné les dates de ta promotion.</p>
+        {% endif %}
+      </div>
+      {% if calendar %}
+      <div class="sw-calendar-actions">
+        <a class="sw-button primary" href="{{ url_for('student_calendar_document', download=1) }}">{{ icon('download') }} Télécharger mon calendrier</a>
+        <a class="sw-link" href="{{ url_for('student_calendar_document') }}" target="_blank" rel="noopener">Ouvrir le PDF ↗</a>
+      </div>
+      {% endif %}
+    </section>
     <section id="ma-carte" class="sw-card sw-school-document" aria-labelledby="card-heading">
       <h2 id="card-heading">Ma carte d’étudiant des métiers</h2>
       {% if card_error %}

@@ -18,6 +18,7 @@ from student_card_copies import (CARD_PDF_PATH, WALLET_PDF_PATH, WALLET_PRESENTA
                                  StudentCard, card_faces, card_reference, present_card, signed_card)
 from student_cards import CARD_FACTS, card_information, student_card_dates, student_card_pdf
 from student_wallet import current_signer, student_pass
+from student_calendar import student_calendar, student_placement
 
 def enrollment_message(row):
     status = (row.get('statut') or '').lower()
@@ -135,9 +136,13 @@ def register_student_documents(app, db_connect, upload_dir):
 
     def documents_page(row, *, status=200, wallet_error=None):
         certificate_error, card_error, card = availability(row)
+        calendar = None
+        if not enrollment_message(row):
+            with closing(db_connect()) as conn:
+                calendar = student_calendar(conn, row['id'])
         return render_template(
             'student_documents.html', title='Mes documents · Intégrale Academy', row=row,
-            year=candidate_year(row), certificate_error=certificate_error, card_error=card_error,
+            year=candidate_year(row), calendar=calendar, certificate_error=certificate_error, card_error=card_error,
             wallet_available=not card_error and wallet_signer() is not None, wallet_error=wallet_error,
             reference=card_reference(row['id']), card=card, card_facts=CARD_FACTS, card_info=card_information(row, card) if card else {},
         ), status
@@ -152,6 +157,24 @@ def register_student_documents(app, db_connect, upload_dir):
     @student_required
     def student_documents(row):
         return documents_page(row)
+
+    @app.get('/espace/documents/calendrier-alternance.pdf')
+    @student_required
+    def student_calendar_document(row):
+        if enrollment_message(row):
+            return documents_page(row, status=403)
+        with closing(db_connect()) as conn:
+            conn.execute('BEGIN')
+            calendar = student_calendar(conn, row['id'])
+            if calendar:
+                placement = student_placement(conn, row, calendar)
+        if not calendar:
+            return documents_page(row, status=409)
+        from student_calendar_pdf import calendar_pdf
+        name = secure_filename(f"{calendar.code}_{row['nom']}_{row['prenom']}")[:120]
+        return send_file(BytesIO(calendar_pdf(calendar, row, placement)), mimetype='application/pdf',
+                         download_name=f'Calendrier_{name}_{calendar.span}.pdf',
+                         as_attachment=request.args.get('download') == '1', conditional=False)
 
     @app.get(WALLET_PRESENTATION_PATH)
     @app.get(WALLET_PDF_PATH)
