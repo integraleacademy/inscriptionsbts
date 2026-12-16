@@ -99,6 +99,7 @@ FUNCTIONS = [
     ('Promotions', '/admin/promotions', 'Classes, groupes et années'),
     ('Plannings', '/admin/planning', 'Cours, Zoom, salles, calendrier'),
     ('Matières', '/admin/matieres', 'Référentiels et programmes'),
+    ('Notes et bulletins', '/admin/bulletins', 'Relevés de notes, résultats par semestre et appréciations'),
     ('Salles', '/admin/salles', 'Salles de cours'),
     ('Formateurs', '/admin/formateurs', 'Enseignants et accès'),
     ('Entreprises', '/admin/entreprises', 'Employeurs et alternants'),
@@ -114,6 +115,9 @@ def register_campus_admin(app, db_connect, require_admin):
         if not require_admin(): abort(403)
         if write and not _equal(request.headers.get('X-CSRF-Token') or request.form.get('csrf_token'), session.get('_campus_csrf')):
             abort(400, 'La page a expiré. Rechargez-la.')
+
+    from report_cards import register_reports
+    register_reports(app, db_connect, guard)
 
     @app.context_processor
     def campus_context():
