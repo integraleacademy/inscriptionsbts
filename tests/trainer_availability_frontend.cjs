@@ -89,7 +89,7 @@ function makePage() {
   check(day('2027-01-07').disabled, true, 'Admin-only blocks stay uneditable');
   check(day('2027-01-11').disabled, false, 'Own layer can be removed while admin layer remains');
   day('2027-01-08').click(); button('ta-save').click(); await settle();
-  check(button('ta-confirm-description').textContent.includes('ne seront pas recréés'), true, 'Returning available does not promise restoration of deleted lessons');
+  check(button('ta-confirm-description').textContent.includes('ne seront pas rétablis automatiquement'), true, 'Returning available does not promise restoration of deleted lessons');
   check(button('ta-delete-note').hidden, true, 'Non-destructive change has no deletion notice');
   page.close();
 

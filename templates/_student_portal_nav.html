@@ -17,7 +17,8 @@
       {{ tab('mot-de-passe','Mon compte','settings','account') }}
       {% if g.student_preview %}<a class="student-portal-tab" href="{{ url_for('admin_candidate_sheet',cid=g.student_preview.candidate_id) }}">{{ icon('arrow-left') }}Retour à la fiche</a>
       {% else %}
-        <button type="button" class="student-portal-tab" data-install>{{ icon('download') }}Installer l’application</button><small hidden data-install-help></small>
+        {% if campus_store_id %}<a class="student-portal-tab" href="https://apps.apple.com/fr/app/id{{ campus_store_id }}">{{ icon('download') }}Télécharger sur l’App Store</a>{% endif %}
+        <button type="button" class="student-portal-tab" data-install{% if campus_native %} hidden{% endif %}>{{ icon('download') }}Ajouter à l’écran d’accueil</button><small hidden data-install-help></small>
         <form action="/espace/deconnexion" method="post"><input type="hidden" name="csrf_token" value="{{ student_csrf_token }}"><button type="submit" class="student-portal-tab">{{ icon('arrow') }}Déconnexion</button></form>
       {% endif %}
     </div>

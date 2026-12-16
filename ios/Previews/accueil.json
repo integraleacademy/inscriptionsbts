@@ -1,0 +1,25 @@
+{
+  "firstName": "Camille",
+  "program": "BTS MOS",
+  "day": "lundi 7 décembre 2026",
+  "status": "À l’école",
+  "nextLesson": {
+    "subject": "Culture générale et expression",
+    "title": "Lire et argumenter",
+    "day": "lundi 7 décembre 2026",
+    "start": "09:00",
+    "end": "11:00",
+    "live": false,
+    "room": "Salle 1B",
+    "trainer": "Léa Exemple",
+    "zoom": ""
+  },
+  "tasks": [
+    {
+      "title": "Préparer mon exposé en anglais",
+      "detail": "À rendre le 08/12/2026",
+      "href": "/espace/devoirs-notes#travail-exemple"
+    }
+  ],
+  "unread": 2
+}

@@ -4,6 +4,16 @@
 	classes = {};
 	objectVersion = 56;
 	objects = {
+		D7D96F41B13A406A9B61B991 = {
+			isa = PBXFileReference;
+                lastKnownFileType = sourcecode.swift;
+                path = StudentHome.swift;
+                sourceTree = "<group>";
+		};
+		61A2A2EA69EE49B88B1B97E1 = {
+			isa = PBXBuildFile;
+                fileRef = D7D96F41B13A406A9B61B991;
+		};
 		4C44C7AFBB92CEFE56F684C5 = {
 			isa = PBXFileReference;
                 lastKnownFileType = sourcecode.swift;
@@ -94,7 +104,7 @@
 		};
 		42C97DB3DF4B1373D9484116 = {
 			isa = PBXGroup;
-                children = (4C44C7AFBB92CEFE56F684C5, 5BDBF54631E150826CEC55D7, D9E3ACBD1E443076753F69E4, 3393A5434E8D026ABFAD1FC5, 0BBF244EDCA7231ABA670330, B6227AE02DDF7314DD668914, E7A1CE92C3814DE7840C33CC, 258C363821FE6D3ED3884990,);
+                children = (D7D96F41B13A406A9B61B991, 4C44C7AFBB92CEFE56F684C5, 5BDBF54631E150826CEC55D7, D9E3ACBD1E443076753F69E4, 3393A5434E8D026ABFAD1FC5, 0BBF244EDCA7231ABA670330, B6227AE02DDF7314DD668914, E7A1CE92C3814DE7840C33CC, 258C363821FE6D3ED3884990,);
                 path = Campus;
                 sourceTree = "<group>";
 		};
@@ -107,7 +117,7 @@
 		878A52FC5FF6A57D50B7B870 = {
 			isa = PBXSourcesBuildPhase;
                 buildActionMask = 2147483647;
-                files = (3CED63DE0AC0EC819A5BC1B3, 4175D3891D4164D7C3E950EC, DF9972A3922DDD5212742807, FEC6F326D4A2FF796CE62255, BD933AC5BAAAF6EFC84E6207,);
+                files = (61A2A2EA69EE49B88B1B97E1, 3CED63DE0AC0EC819A5BC1B3, 4175D3891D4164D7C3E950EC, DF9972A3922DDD5212742807, FEC6F326D4A2FF796CE62255, BD933AC5BAAAF6EFC84E6207,);
                 runOnlyForDeploymentPostprocessing = 0;
 		};
 		41D311A605520FC7B8B9A980 = {
@@ -164,7 +174,7 @@
                 buildSettings = {
                 ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
                 CODE_SIGN_STYLE = Automatic;
-                CURRENT_PROJECT_VERSION = 1;
+                CURRENT_PROJECT_VERSION = 2;
                 DEVELOPMENT_TEAM = A9GLWT9872;
                 GENERATE_INFOPLIST_FILE = NO;
                 INFOPLIST_FILE = Campus/Info.plist;
@@ -183,7 +193,7 @@
                 buildSettings = {
                 ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
                 CODE_SIGN_STYLE = Automatic;
-                CURRENT_PROJECT_VERSION = 1;
+                CURRENT_PROJECT_VERSION = 2;
                 DEVELOPMENT_TEAM = A9GLWT9872;
                 GENERATE_INFOPLIST_FILE = NO;
                 INFOPLIST_FILE = Campus/Info.plist;

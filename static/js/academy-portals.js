@@ -167,6 +167,7 @@
   const counter = one('[data-count]');
   const read = one('[data-read]');
   const bell = one('.ia-bell');
+  if (location.hash === '#notifications' && bell) bell.open = true;
   let busy = false, last = 0, unread = [];
   async function refresh(ids) {
     if (busy || (document.hidden && !ids)) return;
@@ -231,6 +232,11 @@
   if (!live) return;
   const install = one('[data-install]');
   const instructions = one('[data-install-help]');
+  // The iOS app already has its own planning settings and cannot install a web app.
+  if (navigator.userAgent.includes('IntegraleCampus/')) {
+    if (install) install.hidden = true;
+    return;
+  }
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
   let prompt;
