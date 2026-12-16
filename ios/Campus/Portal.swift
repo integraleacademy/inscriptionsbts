@@ -3,16 +3,33 @@ import WebKit
 import VisionKit
 import PassKit
 
+struct StudentPage: Identifiable {
+    let id = UUID()
+    let url: URL
+}
+
 struct Portal: UIViewControllerRepresentable {
     let role: CampusRole
-    func makeUIViewController(context: Context) -> PortalController { PortalController(role: role) }
-    func updateUIViewController(_ controller: PortalController, context: Context) {}
+    let page: StudentPage?
+    let studentSession: (Bool) -> Void
+    func makeUIViewController(context: Context) -> PortalController {
+        PortalController(role: role, studentSession: studentSession)
+    }
+    func updateUIViewController(_ controller: PortalController, context: Context) {
+        if let page { controller.open(page) }
+    }
 }
 
 final class PortalController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate,
                               VNDocumentCameraViewControllerDelegate, PKAddPassesViewControllerDelegate {
     private let role: CampusRole
-    private let web = WKWebView(frame: .zero)
+    private let studentSession: (Bool) -> Void
+    private var openedPage: UUID?
+    private let web: WKWebView = {
+        let config = WKWebViewConfiguration()
+        config.applicationNameForUserAgent = "IntegraleCampus/1.0"
+        return WKWebView(frame: .zero, configuration: config)
+    }()
     private let bar = UIToolbar()
     private lazy var back = UIBarButtonItem(image: UIImage(systemName: "chevron.backward"),
                                             style: .plain, target: self, action: #selector(goBack))
@@ -23,8 +40,20 @@ final class PortalController: UIViewController, WKNavigationDelegate, WKUIDelega
     private var activeWallet = false
     private var initialRequest: URLRequest { URLRequest(url: CampusService.url(role.home)) }
 
-    init(role: CampusRole) { self.role = role; super.init(nibName: nil, bundle: nil) }
+    init(role: CampusRole, studentSession: @escaping (Bool) -> Void) {
+        self.role = role
+        self.studentSession = studentSession
+        super.init(nibName: nil, bundle: nil)
+    }
     required init?(coder: NSCoder) { return nil }
+
+    func open(_ page: StudentPage) {
+        guard role == .student, page.id != openedPage,
+              CampusService.trusted(page.url), page.url.path.hasPrefix("/espace/") else { return }
+        openedPage = page.id
+        loadViewIfNeeded()
+        web.load(URLRequest(url: page.url, cachePolicy: .reloadIgnoringLocalCacheData))
+    }
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -46,7 +75,7 @@ final class PortalController: UIViewController, WKNavigationDelegate, WKUIDelega
         #if CAMPUS_STORE_PREVIEWS && targetEnvironment(simulator)
         if CampusService.preview != nil { return }
         #endif
-        web.load(initialRequest)
+        if openedPage == nil { web.load(initialRequest) }
     }
 
     private func toolbar(canScan: Bool) {
@@ -75,8 +104,17 @@ final class PortalController: UIViewController, WKNavigationDelegate, WKUIDelega
                 self.toolbar(canScan: value as? Bool == true)
             }
         }
-        if let page, CampusService.trusted(page), page.path.hasSuffix("/connexion") {
+        guard let page, CampusService.trusted(page) else { return }
+        if page.path.hasSuffix("/connexion") {
             PlanningAlerts.reset()
+            if role == .student { studentSession(false) }
+        } else if role == .student, page.path.hasPrefix("/espace/") {
+            // The marker is present only after sign-in and the initial password change.
+            // It is a navigation hint. Every native request rechecks the server session.
+            web.evaluateJavaScript("!!document.querySelector('[data-hub][data-csrf]')") { [weak self] value, _ in
+                guard let self, self.web.url == page, value as? Bool == true else { return }
+                self.studentSession(true)
+            }
         }
     }
 

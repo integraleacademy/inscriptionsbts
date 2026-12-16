@@ -44,32 +44,42 @@ struct CampusApp: App {
     var body: some Scene { WindowGroup { CampusRoot().environment(\.locale, Locale(identifier: "fr_FR")) } }
 }
 
-private enum CampusTab { case space, agenda, card }
+private enum CampusTab { case home, space, agenda, card }
 
 struct CampusRoot: View {
     @Environment(\.scenePhase) private var phase
     @Environment(\.colorScheme) private var colorScheme
     @AppStorage("role") private var roleValue = ""
     @State private var tab = CampusTab.space
+    @State private var studentReady = false
+    @State private var studentPage: StudentPage?
     @State private var confirmSwitch = false
     @State private var clearing = false
     private var role: CampusRole? { CampusRole(rawValue: roleValue) }
-    private var accent: Color { colorScheme == .dark ? Color(red: 0.53, green: 0.85, blue: 0.69) : Color(red: 0.06, green: 0.36, blue: 0.25) }
+    private var accent: Color { colorScheme == .dark ? Color(red: 1, green: 0.85, blue: 0.54) : Color(red: 0.12, green: 0.24, blue: 0.38) }
 
     var body: some View {
         Group {
             if let role {
                 NavigationStack {
                     TabView(selection: $tab) {
-                        Portal(role: role).id(role).tabItem { Label("Espace", systemImage: role.symbol) }.tag(CampusTab.space)
-                        if role != .company {
+                        if role == .student && studentReady {
+                            StudentHome(active: tab == .home && phase == .active, open: showStudentPage,
+                                        planning: { tab = .agenda }, signIn: reconnect)
+                                .tabItem { Label("Accueil", systemImage: "house") }.tag(CampusTab.home)
+                        }
+                        if role == .trainer || (role == .student && studentReady) {
                             AgendaView(role: role) { tab = .space }.tabItem { Label("Planning", systemImage: "calendar") }.tag(CampusTab.agenda)
                         }
-                        if role == .student {
+                        if role == .student && studentReady {
                             StudentCardView { tab = .space }.tabItem { Label("Ma carte", systemImage: "person.text.rectangle") }.tag(CampusTab.card)
                         }
+                        Portal(role: role, page: studentPage, studentSession: setStudentSession)
+                            .id(role)
+                            .toolbar(role == .student && !studentReady ? .hidden : .automatic, for: .tabBar)
+                            .tabItem { Label("Espace", systemImage: role.symbol) }.tag(CampusTab.space)
                     }
-                    .navigationTitle(tab == .card ? "Ma carte étudiante" : tab == .agenda ? "Mon planning" : "Espace " + role.name.lowercased())
+                    .navigationTitle(tab == .home ? "Intégrale Academy" : tab == .card ? "Ma carte étudiante" : tab == .agenda ? "Mon planning" : "Espace " + role.name.lowercased())
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         ToolbarItem(placement: .navigationBarTrailing) {
@@ -86,8 +96,20 @@ struct CampusRoot: View {
                     VStack(alignment: .leading, spacing: 18) {
                         Image("SchoolMark").resizable().frame(width: 76, height: 76).clipShape(RoundedRectangle(cornerRadius: 16)).accessibilityHidden(true)
                         Text("Intégrale Academy").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
-                        Text("Choisissez votre espace").font(.title3).foregroundStyle(.secondary)
-                        ForEach(CampusRole.allCases) { choice in
+                        Button { tab = .space; roleValue = CampusRole.student.rawValue } label: {
+                            VStack(alignment: .leading, spacing: 16) {
+                                Image(systemName: CampusRole.student.symbol).font(.largeTitle).foregroundStyle(StudentHome.gold)
+                                Text("Mon espace étudiant").font(.title2.bold())
+                                Text("Mon planning, mes devoirs et ma carte étudiante").font(.body)
+                                    .foregroundStyle(.white.opacity(0.9))
+                                Label("Accéder à mon espace", systemImage: "arrow.right.circle.fill")
+                                    .font(.headline).foregroundStyle(StudentHome.gold)
+                            }.multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(22).foregroundStyle(.white)
+                                .background(StudentHome.navy, in: RoundedRectangle(cornerRadius: 22))
+                        }.buttonStyle(.plain)
+                        Text("Autres espaces").font(.headline).foregroundStyle(.secondary).padding(.top, 8)
+                        ForEach([CampusRole.trainer, .company]) { choice in
                             Button { tab = .space; roleValue = choice.rawValue } label: {
                                 HStack(spacing: 16) {
                                     Image(systemName: choice.symbol).frame(width: 28)
@@ -127,23 +149,46 @@ struct CampusRoot: View {
             #if CAMPUS_STORE_PREVIEWS && targetEnvironment(simulator)
             if let screen = CampusService.preview {
                 roleValue = CampusRole.student.rawValue
-                tab = screen == "planning" ? .agenda : .card
+                studentReady = true
+                tab = screen == "accueil" ? .home : screen == "planning" ? .agenda : .card
             }
             #endif
             openRequestedAgenda()
         }
     }
 
+    private func showStudentPage(_ url: URL) {
+        studentPage = StudentPage(url: url)
+        tab = .space
+    }
+
+    private func reconnect() {
+        setStudentSession(false)
+        showStudentPage(CampusService.url(CampusRole.student.home))
+    }
+
+    private func setStudentSession(_ active: Bool) {
+        guard role == .student, studentReady != active else { return }
+        studentPage = nil
+        studentReady = active
+        tab = active ? .home : .space
+        if active { openRequestedAgenda() }
+        if !active { PlanningAlerts.reset() }
+    }
+
     private func openRequestedAgenda() {
-        if CampusDelegate.requestedAgenda {
+        if CampusDelegate.requestedAgenda, role == .trainer || studentReady {
             CampusDelegate.requestedAgenda = false
-            if let role, role != .company { tab = .agenda }
+            tab = .agenda
         }
     }
 
     private func leave() {
         clearing = true
+        CampusDelegate.requestedAgenda = false
         tab = .space
+        studentReady = false
+        studentPage = nil
         roleValue = ""
         PlanningAlerts.reset()
         let store = WKWebsiteDataStore.default()

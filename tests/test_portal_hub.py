@@ -23,6 +23,7 @@ NOW = datetime(2026,12,16,8,55,tzinfo=pp.PARIS)
 HOME = '/espace/mon-dossier'
 NEWS = '/espace/tableau/alertes'
 PUSH = '/espace/tableau/rappels'
+IOS = '/application/ios/student/accueil'
 DEVICE = 'https://web.push.apple.com/Qm9uam91ci1maWN0aWYtc2V1bGVtZW50'
 
 
@@ -68,6 +69,66 @@ def hub(assigned, monkeypatch):
 
 def post(c,path,**data):
     return c.post(path,json=data,headers={'X-CSRF-Token':'hub-csrf'})
+
+
+def test_ios_home_uses_the_portal_identity_and_published_work(hub, monkeypatch):
+    response = hub.get(IOS)
+    assert response.status_code == 200
+    assert response.headers['Cache-Control'] == 'private, no-store'
+    assert 'Cookie' in response.headers['Vary']
+    assert response.json['firstName'] == 'Alice' and response.json['program'] == 'BTS MOS'
+    assert response.json['tasks'] == hub.get(NEWS).json['tasks']
+    assert not any(word in response.text for word in ('secret', 'brouillon', 'other', 'example.test', 'slug_public'))
+    course = response.json['nextLesson']
+    assert (course['subject'], course['live'], course['start']) == ('Anglais', False, '09:00')
+    assert course['zoom'] == 'https://school.zoom.us/j/123'
+    assert not hub.get('/application/ios/student/semaine').json['message']
+    with application.db() as conn:
+        conn.execute("UPDATE candidats SET mode='presentiel' WHERE id='alice'")
+    monkeypatch.setattr(pp, '_now_paris', lambda: NOW.replace(hour=9))
+    current = hub.get(IOS).json['nextLesson']
+    assert current['live'] and not current['zoom']
+    monkeypatch.setattr(pp, '_now_paris', lambda: NOW.replace(hour=11, minute=0))
+    assert hub.get(IOS).json['nextLesson']['title'] == 'Examen blanc'
+    monkeypatch.setattr(pp, '_now_paris', lambda: NOW.replace(day=18))
+    assert hub.get(IOS).json['nextLesson'] is None
+
+
+def test_ios_rejects_overrides_previews_and_invalid_sessions(hub):
+    anon = application.app.test_client()
+    auth(anon)
+    assert anon.get(IOS).status_code == 401
+    assert anon.get('/consultation-etudiant/alice' + IOS).status_code == 404
+    assert hub.post(IOS).status_code == 405
+    assert hub.get(IOS + '?candidate_id=bob').status_code == 400
+    with application.db() as conn:
+        conn.execute("UPDATE student_accounts SET must_change=1 WHERE id='alice'")
+    assert hub.get(IOS).status_code == 401
+    with application.db() as conn:
+        conn.execute("UPDATE student_accounts SET must_change=0 WHERE id='alice'")
+        conn.execute("UPDATE candidats SET statut='annulee' WHERE id='alice'")
+    assert hub.get(IOS).status_code == 403
+    with application.db() as conn:
+        conn.execute("UPDATE student_accounts SET version=2 WHERE id='alice'")
+    assert hub.get(IOS).status_code == 401
+
+
+def test_app_store_download_only_when_published_and_outside_ios(hub, monkeypatch):
+    anon = application.app.test_client()
+    monkeypatch.delenv('CAMPUS_TESTFLIGHT_CODE', raising=False)
+    monkeypatch.setenv('CAMPUS_APP_STORE_ID', 'invalid-id')
+    assert 'en préparation' in anon.get('/application').text
+    assert 'apps.apple.com' not in anon.get('/espace/connexion').text
+    monkeypatch.setenv('CAMPUS_APP_STORE_ID', '1234567890')
+    link = 'https://apps.apple.com/fr/app/id1234567890'
+    login = anon.get('/espace/connexion').text
+    assert link in login and 'app-id=1234567890' in login
+    assert link in hub.get(HOME, follow_redirects=True).text
+    native = {'User-Agent': 'Mozilla/5.0 (iPhone) IntegraleCampus/1.0'}
+    assert link not in anon.get('/espace/connexion', headers=native).text
+    page = BeautifulSoup(hub.get(HOME, headers=native, follow_redirects=True).text, 'html.parser')
+    assert link not in str(page) and page.select_one('[data-install][hidden]')
+    assert page.select_one('[data-hub][data-csrf]')
 
 
 def test_overview_excludes_drafts_and_unverified_hours(hub):

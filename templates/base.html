@@ -26,6 +26,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <script src="{{ url_for('static', filename='js/person-names.js') }}?v=2"></script>
   <title>{{ title or "Plateforme des admissions" }}</title>
+  {% if campus_store_id and request.endpoint == 'candidate_login' %}
+  <meta name="apple-itunes-app" content="app-id={{ campus_store_id }}">
+  {% endif %}
   <link rel="icon" type="image/png" href="{{ url_for('static', filename='logo-integrale.png') }}?v=2">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
 
@@ -98,7 +101,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
   {% endif %}
   {% if has_student_navigation or is_trainer_portal or request.endpoint == 'company_dashboard' %}
   <link rel="stylesheet" href="{{ url_for('static',filename='css/academy-portals.css') }}?v=1">
-  <script defer src="{{ url_for('static',filename='js/academy-portals.js') }}?v=1"></script>
+  <script defer src="{{ url_for('static',filename='js/academy-portals.js') }}?v=2"></script>
   {% endif %}
   {% if has_student_navigation and not g.student_preview %}
   <link rel="manifest" href="/espace/academy.webmanifest">

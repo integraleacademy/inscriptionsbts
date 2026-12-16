@@ -27,6 +27,40 @@ enum CampusIssue: LocalizedError {
     }
 }
 
+struct StudentOverview: Decodable {
+    let firstName, program, day, status: String
+    let nextLesson: Lesson?
+    let tasks: [Action]
+    let unread: Int
+
+    struct Lesson: Decodable {
+        let subject, title, day, start, end, room, trainer, zoom: String
+        let live: Bool
+        var meeting: URL? {
+            guard let url = URL(string: zoom), url.scheme == "https",
+                  url.port == nil || url.port == 443, url.user == nil, url.password == nil,
+                  let host = url.host?.lowercased(),
+                  ["zoom.us", "zoom.com", "zoomgov.com"].contains(where: { host == $0 || host.hasSuffix("." + $0) })
+            else { return nil }
+            return url
+        }
+    }
+
+    struct Action: Decodable, Identifiable {
+        let title, detail, href: String
+        var id: String { href }
+        var absence: Bool { href.hasPrefix("/espace/absences/") }
+        var destination: URL {
+            // Only the two action types issued by the student workspace may be opened.
+            if href.range(of: #"^/espace/(absences/|devoirs-notes#travail-)[A-Za-z0-9_-]+$"#,
+                          options: .regularExpression) != nil,
+               let url = URL(string: href, relativeTo: CampusService.origin)?.absoluteURL,
+               CampusService.trusted(url) { return url }
+            return CampusService.url(absence ? "/espace/absences" : "/espace/devoirs-notes")
+        }
+    }
+}
+
 struct CampusWeek: Decodable {
     let owner, start, today, label, message: String
     let days: [Day]
@@ -56,6 +90,7 @@ enum CampusService {
     private static func previewFile(for url: URL) throws -> Data {
         let name: String
         switch url.path {
+        case "/application/ios/student/accueil": name = "accueil.json"
         case "/application/ios/student/semaine": name = "semaine.json"
         case "/espace/documents/carte-etudiante/recto.png": name = "recto.png"
         case "/espace/documents/carte-etudiante/verso.png": name = "verso.png"
@@ -110,6 +145,11 @@ enum CampusService {
         var address = URLComponents(url: url("/application/ios/\(role.rawValue)/semaine"), resolvingAgainstBaseURL: false)!
         if let date { address.queryItems = [URLQueryItem(name: "date", value: date)] }
         return try await JSONDecoder().decode(CampusWeek.self, from: data(at: address.url!, type: "application/json"))
+    }
+
+    @MainActor static func studentHome() async throws -> StudentOverview {
+        let bytes = try await data(at: url("/application/ios/student/accueil"), type: "application/json")
+        return try JSONDecoder().decode(StudentOverview.self, from: bytes)
     }
 
     static var parisCalendar: Calendar {

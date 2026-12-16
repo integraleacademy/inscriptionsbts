@@ -24,7 +24,9 @@ Votre espace de formation
 **Description**
 Retrouvez votre espace Intégrale Academy sur iPhone et iPad avec votre compte de l’école.
 
-Les étudiants consultent leur planning, leurs cours et leurs documents. La carte d’étudiant des métiers s’affiche en plein écran. Passez du recto au verso, zoomez sur les informations ou ajoutez les deux faces à Cartes Apple sur un iPhone compatible. Pour justifier une absence, scannez les pages de votre document puis vérifiez le formulaire avant de l’envoyer.
+L’accueil étudiant affiche le prochain cours, la salle et le nom du formateur. Pour les cours à distance, rejoignez la réunion Zoom dès que son lien est disponible. Consultez les devoirs à rendre, vos notes, les absences à justifier et vos documents avec vos identifiants habituels.
+
+La carte d’étudiant des métiers s’affiche en plein écran. Passez du recto au verso, zoomez sur les informations ou ajoutez les deux faces à Cartes Apple sur un iPhone compatible. Pour justifier une absence, scannez les pages de votre document puis vérifiez le formulaire avant de l’envoyer.
 
 Les formateurs retrouvent leurs cours et leur planning. Les étudiants et les formateurs peuvent activer une alerte lorsque l’app détecte qu’un cours a changé pendant les actualisations autorisées par iOS.
 

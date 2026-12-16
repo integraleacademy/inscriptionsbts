@@ -29,11 +29,13 @@
 <h2>Vos droits</h2><p>Pour demander l’accès à vos données, leur rectification ou leur effacement, écrivez à <a href="mailto:ecole@integraleacademy.com">ecole@integraleacademy.com</a>. Vous pouvez aussi saisir la CNIL.</p>
 <a href="/application">Revenir aux espaces</a>
 {% else %}
-<h1>Mon espace</h1><p>Choisissez votre profil pour rejoindre votre espace Intégrale Academy.</p>
+<h1>Intégrale Academy sur iPhone et iPad</h1>
+<p>Retrouvez votre prochain cours, vos devoirs et votre carte étudiante. Utilisez les mêmes identifiants que sur votre espace étudiant.</p>
+{% if store_id %}<nav aria-label="Téléchargement"><a href="https://apps.apple.com/fr/app/id{{ store_id }}">Télécharger sur l’App Store</a></nav>
+{% elif testflight %}<p><a href="https://testflight.apple.com/join/{{ testflight }}">Installer la version de test avec TestFlight</a></p>
+{% else %}<p>L’application est en préparation. Vous pourrez la télécharger ici dès sa sortie sur l’App Store.</p>{% endif %}
+<h2>Se connecter en ligne</h2>
 <nav aria-label="Espaces de connexion"><a href="/espace/connexion">Étudiant</a><a href="/formateur/connexion">Formateur</a><a href="/entreprise/connexion">Entreprise</a></nav>
-{% if store_id %}<p><a href="https://apps.apple.com/fr/app/id{{ store_id }}">Télécharger Intégrale Academy sur l’App Store</a></p>
-{% elif testflight %}<p><a href="https://testflight.apple.com/join/{{ testflight }}">Installer la version de test avec TestFlight</a></p>{% endif %}
-<details><summary>Ajouter cet accès sur mon iPhone ou iPad</summary><p>Dans Safari, ouvrez le menu de partage, puis choisissez « Sur l’écran d’accueil » et « Ajouter ».</p></details>
 <footer><strong>Besoin d’aide pour vous connecter ?</strong><p><a href="mailto:ecole@integraleacademy.com">ecole@integraleacademy.com</a><br><a href="tel:+33422470768">04 22 47 07 68</a></p><a href="/application/confidentialite">Confidentialité de l’application</a></footer>
 {% endif %}
 </main></body></html>
