@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>{{ title or 'Compte de démonstration' }} · Intégrale Academy</title>
+  <style nonce="{{ nonce }}">
+    *{box-sizing:border-box}body{margin:0;background:#f3f5f8;color:#142942;font:16px/1.5 system-ui,sans-serif}
+    main{max-width:710px;margin:auto;padding:16px}header{background:#102844;border-radius:20px;padding:24px;color:white}
+    h1,h2,p{margin:0 0 .6em}h1{font-size:1.75rem;line-height:1.2}h2{font-size:1.1rem}p:last-child{margin:0}
+    header b{color:#f3d695;font-size:.81rem;letter-spacing:.07em;text-transform:uppercase;display:block;margin-bottom:12px}
+    article,.entry,nav{background:white;border:1px solid #dfe5ec;border-radius:16px;margin-top:14px;padding:18px}
+    nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:6px;padding:8px}
+    nav a{padding:10px;border-radius:11px;text-decoration:none;font-size:.95rem;background:#eef3f8}
+    a{color:#154977;font-weight:600}a[aria-current]{background:#163855;color:white}label{display:block;font-weight:600}
+    button,input{display:block;margin:6px 0 16px;padding:12px;width:100%;font:inherit;border:1px solid #aebdd0;border-radius:10px}
+    input[type=file]{font-size:.875rem}button{border:0;background:#153b5c;color:white;font-weight:600;cursor:pointer}
+    button.quiet{color:#244466;background:#e6ecf2;margin-top:18px}img{width:100%;border-radius:8px;margin-top:12px}
+    [role=alert]{color:#a12727}summary{cursor:pointer;padding:12px 0;font-weight:600}details{border-top:1px solid #dfe5ec}
+    li{margin-bottom:8px}small{display:block;color:#465970}strong{color:#155d56}output{overflow-wrap:anywhere}
+  </style>
+</head>
+<body>
+<main {% if role == 'student' and not login %}data-hub data-csrf="{{ csrf }}"{% endif %}>
+  <header>
+    <b>Intégrale Academy · Démonstration</b>
+    <h1>{{ ('Espace ' ~ label) if login else title }}</h1>
+    {% if login %}<p>Utilisez les identifiants de démonstration fournis par l’école.</p>
+    {% else %}<p>{{ {'student':'Camille Exemple · BTS MOS', 'trainer':'Léa Exemple · BTS MOS', 'company':'Entreprise Exemple'}[role] }}</p>
+    <p>Les données sont fictives. Aucun changement ne sera enregistré.</p>{% endif %}
+  </header>
+  {% if login %}
+    <form class="entry" method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf }}">
+      {% if failed %}<p role="alert">Identifiants de démonstration incorrects.</p>{% endif %}
+      <label>Adresse e-mail de démonstration<input type="email" name="email" autocapitalize="none" autocomplete="username" required maxlength="254"></label>
+      <label>Mot de passe<input type="password" name="password" autocomplete="current-password" maxlength="128" required></label>
+      <button>Ouvrir la démonstration</button>
+      <a href="{{ home }}">Revenir à la connexion</a>
+    </form>
+  {% else %}
+    {% if role == 'student' %}
+      <nav aria-label="Mon espace">
+        {% for path, name in pages.items() if not path.endswith('justifier') %}
+          <a href="{{ path }}" {% if path == request.path %}aria-current="page"{% endif %}>{{ name }}</a>
+        {% endfor %}
+      </nav>
+      {% if request.path == home %}
+        <article><h2>{{ overview.day|capitalize }}</h2><p>{{ overview.status }}</p>
+          {% set course = overview.nextLesson %}
+          <small>{{ 'Cours en cours' if course.live else 'Prochain cours' }}</small>
+          <strong>{{ course.subject }}</strong><p>{{ course.day|capitalize }} de {{ course.start }} à {{ course.end }} · {{ course.room }}</p>
+          <a href="/espace/pedagogie">Voir mes cours</a>
+        </article>
+        <article id="notifications"><h2>Messages de l’école</h2>
+          <p>Ton exposé d’anglais est à préparer. Les consignes sont dans <a href="/espace/devoirs-notes#travail-exemple">Devoirs et notes</a>.</p>
+          <p>Ta carte étudiante est disponible. Consulte le <a href="/espace/documents">recto et le verso</a>.</p>
+        </article>
+      {% elif request.path == '/espace/devoirs-notes' %}
+        <article id="travail-exemple"><small>{{ overview.tasks[0].detail }}</small><h2>{{ overview.tasks[0].title }}</h2>
+          <p>Présente ton entreprise en anglais en trois minutes. Choisis une mission et explique ton rôle à un visiteur.</p>
+          <details><summary>Comment préparer l’oral ?</summary><p>Note cinq mots clés, entraîne-toi à voix haute et chronomètre ta présentation.</p></details>
+        </article>
+        <article><h2>Mes dernières notes</h2><strong>16 / 20 · Anglais professionnel</strong>
+          <p>Présentation claire et structurée. Pense à ralentir à la fin de tes phrases.</p>
+          <strong>14 / 20 · Culture générale</strong><p>Ton argumentation est solide. Développe le deuxième exemple.</p></article>
+      {% elif request.path == '/espace/documents' %}
+        <article><h2>Carte étudiante</h2><p>Ce spécimen ne vaut pas justificatif et ne peut pas être ajouté à Cartes Apple.</p>
+          {% for side in ['recto', 'verso'] %}<img src="/espace/documents/carte-etudiante/{{ side }}.png" alt="Carte de démonstration, {{ side }}">{% endfor %}
+        </article>
+      {% elif request.path == '/espace/absences' %}
+        <article><h2>Une absence à justifier</h2><p>Anglais professionnel · de 9 h à 12 h</p>
+          <a href="/espace/absences/justifier">Préparer un justificatif</a></article>
+      {% elif request.path == '/espace/absences/justifier' %}
+        <article><h2>Essayer le scanner</h2>
+          <p>Utilise une feuille d’essai, sans information personnelle. Le fichier reste sur cet appareil.</p>
+          <label>Joindre un exemple<input type="file" name="documents" accept="image/*,application/pdf" multiple></label>
+          <output aria-live="polite"></output><button type="button" class="quiet" id="clear">Retirer les fichiers</button>
+          <a href="/espace/absences">Retour aux absences</a>
+        </article>
+        <script nonce="{{ nonce }}">
+          const input = document.querySelector('[name=documents]'), result = document.querySelector('output');
+          input.addEventListener('change', () => {
+            result.textContent = Array.from(input.files, f => f.name).join(' · ');
+          });
+          document.querySelector('#clear').addEventListener('click', () => {
+            input.value = ''; result.textContent = 'Aucun fichier sélectionné.';
+          });
+        </script>
+      {% endif %}
+    {% elif role == 'company' %}
+      <article><h2>Camille Exemple · BTS MOS</h2><p>Première année · Contrat d’apprentissage</p>
+        <details><summary>Suivi de l’alternance</summary><p>Camille doit apprendre à présenter le service à un nouveau collègue. Le maître d’apprentissage fera le point avec Camille.</p></details>
+      </article>
+    {% else %}
+      <article><h2>BTS MOS · Première année</h2><p>Culture générale et expression · Anglais professionnel</p>
+        <details><summary>Travail demandé à la classe</summary><p>Présenter son entreprise à l’oral en anglais en trois minutes.</p></details>
+        <details><summary>Dernière évaluation</summary><strong>Camille Exemple · 16 / 20</strong><p>Présentation claire et structurée.</p></details>
+      </article>
+    {% endif %}
+    {% if role != 'student' or request.path == '/espace/pedagogie' %}
+      <article><h2>{{ week.label }}</h2>
+        {% for day in week.days if day.courses or role == 'company' %}
+          <details {% if day.date == week.today or loop.first %}open{% endif %}><summary>{{ day.label|capitalize }}</summary>
+            {% if role == 'company' %}<p>{{ day.status }}</p>
+            {% else %}{% for course in day.courses %}
+              <small>{{ course.start }} – {{ course.end }} · {{ course.room }}</small><strong>{{ course.subject }}</strong>
+              <p>{{ course.title }}{% if role == 'student' %} · {{ course.trainer }}{% endif %}</p>
+            {% endfor %}{% endif %}
+          </details>
+        {% endfor %}
+      </article>
+    {% endif %}
+    <form method="post" action="/application/visite/quitter">
+      <input type="hidden" name="csrf_token" value="{{ csrf }}"><button class="quiet">Quitter la démonstration</button>
+    </form>
+  {% endif %}
+</main>
+</body>
+</html>

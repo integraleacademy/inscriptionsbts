@@ -6,6 +6,7 @@ import re
 
 from flask import abort, g, jsonify, make_response, render_template, request, session
 
+from campus_visit import register_campus_visit
 from candidate_access import get_authenticated_student
 from planning import _has_table
 from planning_portal import get_portal_today, get_portal_week
@@ -36,6 +37,8 @@ def mobile_snapshot(conn):
 
 
 def register_apple_campus(app, db_connect):
+    register_campus_visit(app)
+
     @app.context_processor
     def student_download():
         if not request.path.startswith('/espace/') or getattr(g, 'student_preview', None):

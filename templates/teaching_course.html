@@ -34,6 +34,10 @@
       <div class="teach-topic-heading"><h3>Thèmes de la matière</h3><p>Compétences et thèmes du référentiel, à cocher selon le travail réalisé.</p>{% for source in state.topics|map(attribute='source')|unique %}{% if source %}<p><a href="{{ source }}" target="_blank" rel="noopener noreferrer">Consulter le référentiel ↗</a></p>{% endif %}{% endfor %}</div>
       <div class="teach-topics">{% set selected_ids = state.journal.topics|map(attribute='id')|list %}{% for topic in state.topics %}<label class="teach-topic"><input type="checkbox" name="topics" value="{{ topic.id }}"{% if topic.id in selected_ids %} checked{% endif %}><span><b>{{ topic.label }}</b><small>BTS {{ topic.diploma }} · {{ topic.source_label }}</small></span></label>{% else %}<div class="teach-info">Aucun thème enregistré pour cette matière. L’équipe peut compléter ou importer le référentiel dans Matières. Vous pouvez déjà saisir votre cahier de texte ci-dessous.</div>{% endfor %}</div>
       <label class="teach-field">Ce qui a été fait pendant le cours<textarea id="teach-journal-content" rows="9" maxlength="20000" placeholder="Activités réalisées, exercices, notions abordées, points à reprendre…">{{ state.journal.content }}</textarea></label>
+      {% if 'IntegraleCampus/' in request.user_agent.string %}
+      <p>Ne saisissez aucun nom, aucune note d’étudiant ni aucune autre donnée personnelle. L’aide à la rédaction est facultative.</p>
+      <label class="teach-topic"><input id="teach-ai-permission" type="checkbox" autocomplete="off"><span>J’autorise l’envoi à OpenAI de mon texte, des thèmes sélectionnés, de la matière et de la durée du cours pour cette proposition.</span></label>
+      {% endif %}
       <div class="teach-ai"><div><strong>Assistant IA · ChatGPT</strong><p>Transformez vos notes et les thèmes cochés en une proposition de cahier de texte. Évitez les informations personnelles sur les étudiants.</p></div><button type="button" class="teach-button ai" id="teach-ai-journal">M’aider à rédiger</button></div>
       <div class="teach-ai-draft" id="teach-ai-draft" hidden><label>Proposition à relire<textarea id="teach-ai-output" rows="7"></textarea></label><div class="teach-inline"><button type="button" class="teach-button primary" id="teach-use-ai">Utiliser cette proposition</button><button type="button" class="teach-button" id="teach-dismiss-ai">Fermer</button></div><small>La proposition est modifiable. Cliquez ensuite sur Enregistrer le cahier de texte.</small></div>
       <div class="teach-form-footer"><span id="teach-journal-saved">{{ 'Déjà enregistré' if state.journal.version else 'Pas encore enregistré' }}</span><button type="submit" class="teach-button primary">Enregistrer le cahier de texte</button></div>
@@ -49,5 +53,5 @@
   <p><a class="teach-back" href="{{ g.student_preview_prefix }}{{ '/formateur' if teacher else '/espace' }}/devoirs-notes">Accéder aux devoirs et aux notes →</a></p>
   <noscript><p class="teach-info">Activez JavaScript pour ouvrir les onglets et enregistrer vos modifications.</p></noscript>
 </div>
-<script src="{{ url_for('static', filename='js/teaching.js') }}?v=3" defer></script>
+<script src="{{ url_for('static', filename='js/teaching.js') }}?v=4" defer></script>
 {% endblock %}

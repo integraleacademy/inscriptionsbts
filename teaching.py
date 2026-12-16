@@ -580,6 +580,8 @@ def register_teaching(app, db_connect, uploads_dir, require_admin):
         _, trainer_id = person('trainer')
         check_csrf()
         data = payload()
+        if 'IntegraleCampus/' in request.user_agent.string and data.get('consent') is not True:
+            raise PlanningError('Autorisez cet envoi à OpenAI pour utiliser l’assistant.', status=403)
         notes = text_field(data.get('notes', ''), 'vos indications', 12000)
         task = data.get('task', 'journal')
         if task not in ('journal', 'homework'):

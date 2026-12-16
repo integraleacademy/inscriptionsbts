@@ -167,6 +167,19 @@ def test_journal_uses_real_topics_and_is_available_to_student(env):
     assert logged(env,'student','c2').get('/espace/cours/own').status_code==404
 
 
+def test_native_assistant_requires_consent_for_each_request(env, monkeypatch):
+    client = logged(env)
+    client.environ_base['HTTP_USER_AGENT'] = 'IntegraleCampus/1.0'
+    assert 'teach-ai-permission' in client.get('/formateur/cours/own').text
+    sent = []
+    monkeypatch.setattr(t.subject_references, 'api_key', lambda *args: 'fixture')
+    monkeypatch.setattr(t.subject_references, 'provider', lambda key, **kw: sent.append(kw) or {
+        'output':[{'type':'message', 'content':[{'type':'output_text', 'text':'Essai'}]}]})
+    for consent, status in [(False, 403), ('true', 403), (True, 200), (False, 403)]:
+        assert post(client, 'assistant', dict(notes='Activité', consent=consent)).status_code == status
+    assert len(sent) == 1
+
+
 def test_ai_draft_is_private_not_autosaved_and_has_no_roster(env,monkeypatch):
     add_topics(env)
     sent=[]

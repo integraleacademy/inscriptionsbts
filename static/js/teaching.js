@@ -117,7 +117,14 @@
     });
   });
   $('teach-ai-journal').addEventListener('click', event => task(event.currentTarget, async () => {
-    const answer = await api('assistant', {task:'journal', notes:$('teach-journal-content').value, topics:selectedTopics()});
+    const permission = $('teach-ai-permission');
+    if (permission && !permission.checked) {
+      permission.focus();
+      throw new Error('Autorisez l’envoi à OpenAI pour cette proposition, ou enregistrez directement votre texte sans utiliser l’assistant.');
+    }
+    const consent = Boolean(permission?.checked);
+    if (permission) permission.checked = false;
+    const answer = await api('assistant', {task:'journal', notes:$('teach-journal-content').value, topics:selectedTopics(), consent});
     $('teach-ai-output').value = answer.draft; $('teach-ai-draft').hidden = false;
     message('Proposition prête : relisez-la avant de l’utiliser.');
   }));
