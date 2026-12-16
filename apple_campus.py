@@ -6,6 +6,7 @@ import re
 
 from flask import abort, g, jsonify, make_response, render_template, request, session
 
+from campus_store import published_store_id
 from campus_visit import register_campus_visit
 from candidate_access import get_authenticated_student
 from planning import _has_table
@@ -21,11 +22,6 @@ def reply(data, status=200):
     response.headers['X-Content-Type-Options'] = 'nosniff'
     response.vary.add('Cookie')
     return response
-
-
-def published_store_id():
-    store_id = os.getenv('CAMPUS_APP_STORE_ID', '')
-    return store_id if re.fullmatch(r'[0-9]{6,14}', store_id) else None
 
 
 def mobile_snapshot(conn):

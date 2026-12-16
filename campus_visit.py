@@ -172,6 +172,7 @@ def register_campus_visit(app):
             if path in (CARD + 'recto.png', CARD + 'verso.png'):
                 response = make_response((SAMPLES / path.rsplit('/', 1)[1]).read_bytes())
                 response.mimetype = 'image/png'
+                response.headers['X-Campus-Specimen'] = '1'
                 return response
             if path == '/application/ios/student/accueil' or path in PAGES:
                 week = _week(role, today, today)
