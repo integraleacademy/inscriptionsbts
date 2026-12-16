@@ -17,13 +17,10 @@
   if (!form) return;
   const fieldset = one('fieldset',form), submit = one('button[type=submit]',form);
   const search = one('#trp-search'), missing = one('#trp-missing'), feedback = one('#trp-message');
-  const mode = form.dataset.mode, publish = one('[name=publish]'), scale = one('[name=scale]');
-  const fields = all('.trp-create input');
   const key = value => value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
   const rows = all('[data-candidate]').map(node => ({
     node, id:node.dataset.candidate, name:key(one('.trp-name',node).textContent),
-    text:one('[data-appraisal]',node), score:one('[data-score]',node), status:one('[data-status]',node),
-    comment:one('[data-feedback]',node)
+    text:one('[data-appraisal]',node)
   }));
   function filter() {
     const words = key(search.value.trim()).split(/\s+/);
@@ -36,48 +33,18 @@
   search.addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
   missing.addEventListener('change', filter);
   const changed = input => input.value !== input.defaultValue;
-  const gradeChanged = row => row.score && (changed(row.score) || changed(row.comment) ||
-    row.status.value !== (Array.from(row.status.options).find(o => o.defaultSelected)?.value || 'pending'));
-  const editingGrades = () => fields.some(changed) || publish?.checked || rows.some(gradeChanged);
-  const dirty = () => editingGrades() || rows.some(r => changed(r.text));
+  const dirty = () => rows.some(r => changed(r.text));
   let busy = false, saved = false;
   function refresh() {
     const n = rows.filter(r => r.text.value.trim()).length;
     one('#trp-count').textContent = n + ' / ' + rows.length + ' appréciations renseignées';
     submit.disabled = fieldset.disabled || busy || !dirty();
     if (busy) return;
-    submit.textContent = publish?.checked ? 'Enregistrer et publier les notes' :
-      mode === 'summary' || (mode === 'edit' && !editingGrades()) ? 'Enregistrer les appréciations' :
-      publish ? 'Enregistrer le brouillon' : 'Enregistrer les modifications';
     feedback.classList.remove('trp-error');
     feedback.textContent = dirty() ? 'Modifications non enregistrées' : '';
   }
-  const syncStatus = ({status,score}) => {
-    score.disabled = ['absent','exempt'].includes(status.value);
-    score.required = status.value === 'graded';
-  };
-  if (mode !== 'summary') {
-    for (const row of rows) {
-      syncStatus(row);
-      row.score.addEventListener('input', () => {
-        row.status.value = row.score.value === '' ? 'pending' : 'graded';
-        syncStatus(row);
-      });
-      row.status.addEventListener('change', () => {
-        if (row.status.value !== 'graded') row.score.value = '';
-        syncStatus(row);
-      });
-    }
-    scale?.addEventListener('input', () => rows.forEach(row => {row.score.max = scale.value;}));
-  }
   form.addEventListener('input', refresh);
   form.addEventListener('change', refresh);
-  form.addEventListener('invalid', event => {
-    const row = event.target.closest('[data-candidate]');
-    if (row?.hidden) { search.value=''; missing.checked=false; filter(); }
-    const details = event.target.closest('details');
-    if (details) details.open = true;
-  },true);
   window.addEventListener('beforeunload', e => {
     if (!saved && (busy || dirty())) { e.preventDefault(); e.returnValue = ''; }
   });
@@ -94,16 +61,6 @@
         id:r.id, text:r.text.value, initial:r.text.defaultValue
       }))
     };
-    if (mode === 'new' || (mode === 'edit' && editingGrades())) {
-      data.evaluation = {
-        version:Number(form.dataset.version), publish:form.dataset.published === '1' || !!publish?.checked,
-        students:rows.map(r => ({id:r.id,score:r.score.value,status:r.status.value,comment:r.comment.value}))
-      };
-      if (mode === 'new') Object.assign(data.evaluation,{
-        title:one('[name=title]').value, evaluation_date:one('[name=date]').value,
-        scale:scale.value, coefficient:one('[name=coefficient]').value
-      });
-    }
     busy = true;
     fieldset.disabled = true;
     feedback.textContent = 'Enregistrement en cours…';

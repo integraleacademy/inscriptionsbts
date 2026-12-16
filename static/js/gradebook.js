@@ -139,11 +139,18 @@
       if (startGrading) openGrades(item);
     });
   });
+  function publication(item) {
+    $('gb-publish-option').hidden = !!item.published;
+    $('gb-publish-grades').checked = false;
+    $('gb-grades-publication').textContent = item.published
+      ? 'Chaque étudiant voit uniquement sa note et votre commentaire sur ce devoir.'
+      : 'Les notes restent en brouillon tant que vous ne choisissez pas de les publier.';
+  }
   function openGrades(item) {
     closeEditors(); grading = item; $('gb-grades').hidden = false;
     $('gb-grades-title').textContent = item.title + ' · Notes sur ' + numeric(item.scale);
     $('gb-grades-scope').textContent = item.promotion_names + ' · ' + item.subject_name;
-    $('gb-grades-publication').textContent = item.published ? 'Chaque étudiant voit uniquement sa note et son appréciation après enregistrement.' : 'Brouillon : les notes restent privées. Utilisez Modifier pour publier l’évaluation.';
+    publication(item);
     const rows = $('gb-grades-rows'); rows.replaceChildren();
     if (!item.students.length) rows.append(el('p','Aucun étudiant confirmé dans cette promotion.','teach-empty'));
     item.students.forEach(student => {
@@ -152,9 +159,10 @@
       const statusLabel = el('label','Statut'), status = el('select'); status.dataset.gradeStatus = '';
       [['pending','Non noté'],['graded','Noté'],['absent','Absent'],['exempt','Dispensé']].forEach(([value,label]) => option(status,value,label)); status.value = grade?.status || 'pending'; statusLabel.append(status);
       const scoreLabel = el('label','Sur ' + numeric(item.scale)), score = el('input'); score.type = 'number'; score.min = '0'; score.max = item.scale; score.step = '.01'; score.dataset.gradeScore = ''; score.value = grade?.score ?? ''; scoreLabel.append(score);
-      const commentLabel = el('label','Appréciation'), comment = el('input'); comment.type = 'text'; comment.maxLength = 2000; comment.dataset.gradeComment = ''; comment.value = grade?.comment || ''; commentLabel.append(comment);
+      const commentLabel = el('label','Commentaire sur le devoir (facultatif)'), comment = el('input'); comment.type = 'text'; comment.maxLength = 2000; comment.dataset.gradeComment = ''; comment.value = grade?.comment || ''; commentLabel.append(comment);
       const refresh = () => { score.disabled = ['absent','exempt'].includes(status.value); score.required = status.value === 'graded'; average(); };
-      status.addEventListener('change',refresh); score.addEventListener('input', () => { if (score.value !== '') status.value = 'graded'; else if (status.value === 'graded') status.value = 'pending'; refresh(); });
+      status.addEventListener('change', () => { if (status.value !== 'graded') score.value = ''; refresh(); });
+      score.addEventListener('input', () => { if (score.value !== '') status.value = 'graded'; else if (status.value === 'graded') status.value = 'pending'; refresh(); });
       row.append(name,statusLabel,scoreLabel,commentLabel); rows.append(row); refresh();
     });
     average(); $('gb-grades').scrollIntoView({behavior:'smooth',block:'start'});
@@ -165,14 +173,16 @@
       const score = row.querySelector('[data-grade-score]');
       if (row.querySelector('[data-grade-status]').value === 'graded' && score.value !== '' && Number.isFinite(Number(score.value))) { sum += Number(score.value); count++; }
     });
-    $('gb-average').textContent = count ? 'Moyenne : ' + numeric(sum/count) + ' / ' + numeric(grading.scale) + ' · ' + count + ' notes' : 'Aucune note saisie';
+    $('gb-average').textContent = count ? 'Moyenne : ' + numeric(sum/count) + ' / ' + numeric(grading.scale) + ' · ' + count + (count === 1 ? ' note' : ' notes') : 'Aucune note saisie';
   }
   $('gb-grades').addEventListener('submit', event => {
     event.preventDefault(); if (!grading || !event.currentTarget.reportValidity()) return;
     const students = [...root.querySelectorAll('[data-grade-student]')].map(row => ({id:row.dataset.gradeStudent,status:row.querySelector('[data-grade-status]').value,score:row.querySelector('[data-grade-score]').value,comment:row.querySelector('[data-grade-comment]').value}));
+    const publish = $('gb-publish-grades').checked;
     run(event.submitter, async () => {
-      const item = await api(encodeURIComponent(grading.id) + '/notes',{version:grading.version,students});
-      grading = item; dirty.delete('gb-grades'); keep(item); message('Notes et appréciations enregistrées.');
+      const item = await api(encodeURIComponent(grading.id) + '/notes',{version:grading.version,students,publish});
+      grading = item; dirty.delete('gb-grades'); keep(item); publication(item);
+      message(item.published ? 'Notes et commentaires publiés.' : 'Notes enregistrées en brouillon.');
     });
   });
 })();

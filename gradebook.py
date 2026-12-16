@@ -243,11 +243,17 @@ def register_gradebook(app, *, connect, person, guard, check_csrf, csrf, secure,
         _, trainer_id = person('trainer')
         check_csrf()
         data = payload()
+        publish = data.get('publish', False)
+        if type(publish) is not bool:
+            raise PlanningError('Vérifiez le choix de publication.')
         with closing(connect()) as conn:
             conn.execute('BEGIN IMMEDIATE')
             t.assert_trainer_session(conn, trainer_id)
             item = access(conn, homework_id, 'trainer', trainer_id)
             t.save_grades(conn, dict(id=item['course_id'], groups=item['groups']), trainer_id, dict(data, id=homework_id))
+            if publish and not item['published']:
+                conn.execute('UPDATE teaching_homework SET published=1 WHERE id=?', (homework_id,))
+                t.audit(conn, item['course_id'], trainer_id, 'publish_grades', dict(id=homework_id))
             item = snapshot(conn, access(conn, homework_id, 'trainer', trainer_id), 'trainer', trainer_id, True)
             conn.commit()
         return result(dict(ok=True, item=item))

@@ -77,6 +77,10 @@ body.academy-ui.ia-portal {
 .ia-portal #main-content .ia-more .ia-pop .student-portal-tab{width:100%;justify-content:flex-start;padding:12px 14px;text-align:left}
 .ia-portal #main-content .ia-tab-documents{order:1}
 .ia-portal #main-content .ia-more{order:2}
+.ia-portal #main-content .trainer-portal-nav>.trainer-portal-tab{flex:1 1 auto}
+@media(max-width:375px){
+  .ia-portal #main-content .trainer-portal-nav>a[href="/formateur/devoirs-notes"]{flex-basis:4.2em}
+}
 .ia-portal #main-content .ia-mobile-label{display:none}
 
 /* Overview and actions */

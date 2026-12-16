@@ -200,6 +200,10 @@ def homework(client,**extra):
     return post(client,'devoir',{**dict(version=0,title='Étude de cas',instructions='Analyser la situation.',due_date='2027-01-10',scale=20,coefficient=2,published=False),**extra})
 
 
+def save_marks(client, data):
+    return client.post('/formateur/devoirs-notes/'+data['id']+'/notes', json=data, headers={'X-CSRF-Token':'csrf'})
+
+
 def test_homework_grades_privacy_bounds_and_concurrency(env):
     client=logged(env)
     response=homework(client)
@@ -209,9 +213,11 @@ def test_homework_grades_privacy_bounds_and_concurrency(env):
     assert 'Étude de cas' not in student.get('/espace/cours/own').text
     payload=dict(id=hw['id'],version=hw['version'],students=[dict(id='c1',status='graded',score=14.5,comment='Très bien'),dict(id='c5',status='graded',score=0,comment='commentaire confidentiel c5')])
     bad=json.loads(json.dumps(payload)); bad['students'][1]['score']=21
-    assert post(client,'notes',bad).status_code==400
-    assert post(client,'notes',payload).status_code==200
-    assert post(client,'notes',payload).status_code==409
+    rejected=post(client,'notes',payload)
+    assert rejected.status_code==403 and 'Devoirs et notes' in rejected.json['message']
+    assert save_marks(client,bad).status_code==400
+    assert save_marks(client,payload).status_code==200
+    assert save_marks(client,payload).status_code==409
     hw=state(client)['homework'][0]
     update={k:hw[k] for k in ('id','version','title','instructions','due_date','scale','coefficient')}; update['published']=True
     assert post(client,'devoir',update).status_code==200
@@ -227,7 +233,7 @@ def test_homework_grades_privacy_bounds_and_concurrency(env):
 @pytest.mark.parametrize('value',[float('nan'),float('inf'),-1,'oops',True])
 def test_invalid_grades_are_rejected(env,value):
     client=logged(env); hw=homework(client).json['homework'][0]
-    response=post(client,'notes',dict(id=hw['id'],version=1,students=[dict(id=sid,status='graded',score=value,comment='') for sid in ['c1','c5']]))
+    response=save_marks(client,dict(id=hw['id'],version=1,students=[dict(id=sid,status='graded',score=value,comment='') for sid in ['c1','c5']]))
     assert response.status_code==400
 
 

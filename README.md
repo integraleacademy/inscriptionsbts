@@ -323,21 +323,26 @@ d’onglet ; une sortie avec des modifications non enregistrées est signalée.
   20 Mo par fichier et 100 Mo par cours. Stockage privé sur le disque existant
   dans `uploads/teaching`, identifiants aléatoires et téléchargement en pièce
   jointe après revalidation de la session et de l’accès au cours.
-- **Devoirs et notes** (`/formateur/devoirs-notes`) : rubrique indépendante du
-  planning, par promotion et matière. Les évaluations peuvent être créées et
-  notées à toute date, même sans cours programmé ni allocation au planning.
-  Les devoirs existants conservent leurs identifiants et notes ; leurs liens à
+- **Devoirs et notes** (`/formateur/devoirs-notes`) est le seul espace de saisie
+  des notes. Le formateur choisit une promotion et une matière qui lui est
+  affectée à la date du devoir, même sans cours programmé ce jour-là.
+  Les devoirs existants conservent leurs identifiants et notes. Leurs liens à
   la promotion et à la matière sont copiés une seule fois dans
   `teaching_homework_groups`, indépendamment des suppressions de cours.
-  Seul le créateur peut modifier ses évaluations, dans ses promotions actives.
-  Consignes, échéance, barème, coefficient, brouillon ou
-  publication ; notes (zéro compris), absent, dispensé, non noté, appréciations
-  et moyenne du devoir. Modifications concurrentes détectées. Les étudiants
-  accèdent aux contenus et documents du cours et uniquement à leurs propres
-  notes des devoirs publiés (`/espace/devoirs-notes`).
-- **Navigation** : un seul menu commun placé avant le contenu, avec Accueil,
-  Mon planning, Mes indisponibilités, Mes cours et Devoirs et notes. Les mois
-  du calendrier d’indisponibilités et du sélecteur portent aussi leur année.
+  Seul le créateur peut modifier ses évaluations dans ses promotions actives.
+  Il fixe les consignes, l’échéance, le barème et le coefficient du devoir.
+  Il peut noter un zéro, indiquer une absence, une dispense ou une note en
+  attente, et ajouter un commentaire facultatif sur le devoir. Un brouillon
+  reste privé jusqu’à sa publication. Les étudiants consultent uniquement
+  leurs propres résultats publiés dans `/espace/devoirs-notes`.
+- **Appréciations** (`/formateur/appreciations`) permet de rédiger le texte du
+  bulletin par étudiant, matière et semestre, même avant la première note.
+  Les notes publiées et les moyennes sont visibles en lecture seule. La saisie
+  peut se faire en plusieurs fois. Une modification concurrente du même texte
+  est signalée avant enregistrement.
+- **Navigation** regroupe Accueil, Planning, Indisponibilités, Cours, Devoirs
+  et notes et Appréciations. Les mois du calendrier d’indisponibilités et du
+  sélecteur portent aussi leur année.
 - **Connexion étudiant** : nom de famille ou e-mail et mot de passe personnel.
   Les connexions réussies ne consomment pas le quota de tentatives échouées.
   Les mots de passe existants sont conservés ; homonymie et limitation ont des

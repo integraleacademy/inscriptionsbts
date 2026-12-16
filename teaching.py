@@ -367,7 +367,7 @@ def save_grades(conn, course, trainer_id, payload):
         if status not in ('graded', 'pending', 'absent', 'exempt'):
             raise PlanningError('Choisissez un statut de note valide.')
         score = decimal_field(row.get('score'), 'la note', hw['scale'], True) if status == 'graded' else None
-        comment = text_field(row.get('comment', ''), 'l’appréciation', 2000)
+        comment = text_field(row.get('comment', ''), 'le commentaire sur le devoir', 2000)
         conn.execute('''INSERT INTO teaching_grades VALUES(?,?,?,?,?,?) ON CONFLICT(homework_id,candidate_id)
             DO UPDATE SET score=excluded.score,status=excluded.status,comment=excluded.comment,updated_at=excluded.updated_at''',
             (hw['id'], row['id'], score, status, comment, stamp()))
@@ -562,7 +562,9 @@ def register_teaching(app, db_connect, uploads_dir, require_admin):
     def teaching_save(course_id, action):
         who, trainer_id = person('trainer')
         check_csrf()
-        operations = {'appel': save_attendance, 'cahier': save_journal, 'devoir': save_homework, 'notes': save_grades}
+        if action == 'notes':
+            raise PlanningError('Saisissez les notes dans « Devoirs et notes ».', status=403)
+        operations = {'appel': save_attendance, 'cahier': save_journal, 'devoir': save_homework}
         if action not in operations:
             abort(404)
         data = payload()
