@@ -45,7 +45,7 @@
     const items = state.items.filter(item => item.groups.some(g => (!promotion || g.promotion_id === promotion) && (!subject || g.subject_id === subject)) && (!query || item.title.toLocaleLowerCase('fr').includes(query)));
     $('gb-count').textContent = items.length + (items.length > 1 ? ' éléments' : ' élément');
     const list = $('gb-list'); list.replaceChildren();
-    if (!items.length) list.append(el('p', state.items.length ? 'Aucun résultat pour ces filtres.' : teacher ? 'Créez un devoir ou ajoutez une évaluation pour saisir vos premières notes.' : 'Aucun devoir ou résultat publié pour le moment.', 'teach-empty'));
+    if (!items.length) list.append(el('p', state.items.length ? 'Aucun résultat pour ces filtres.' : teacher ? (state.subjects.length ? 'Créez un devoir ou ajoutez une évaluation pour saisir vos premières notes.' : 'Aucune évaluation à afficher.') : 'Aucun devoir ou résultat publié pour le moment.', 'teach-empty'));
     items.forEach(item => {
       const article = el('article', undefined, 'gb-item'), heading = el('div', undefined, 'gb-item-heading'), title = el('div'), tags = el('div', undefined, 'gb-tags');
       title.append(el('p', item.promotion_names + ' · ' + item.subject_name, 'teach-eyebrow'), el('h3', item.title));
@@ -83,7 +83,15 @@
   window.addEventListener('beforeunload', event => { if (dirty.size) { event.preventDefault(); event.returnValue = ''; } });
   function editorSubjects(selected = '') {
     const p = state.promotions.find(p => p.id === $('gb-promotion').value), select = $('gb-subject'); select.replaceChildren(); option(select,'','Choisir une matière');
-    state.subjects.filter(s => p && s.diploma_codes.includes(p.bts)).forEach(s => option(select,s.id,s.name));
+    const day = $('gb-date').value;
+    const available = new Map(state.subjects
+      .filter(s => p && s.promotion_id === p.id && day >= s.start_date && day <= s.end_date)
+      .map(s => [s.id,s.name]));
+    available.forEach((name,id) => option(select,id,name));
+    select.options[0].textContent = !p ? 'Choisissez une promotion' : !day ? 'Choisissez une date' :
+      available.size ? 'Choisir une matière' : 'Aucune matière à cette date';
+    if (!available.has(selected)) selected = '';
+    if (!selected && available.size === 1) selected = available.keys().next().value;
     if (selected) select.value = selected;
   }
   function kindChanged() {
@@ -97,15 +105,18 @@
     closeEditors(); editing = item; $('gb-editor').hidden = false; $('gb-editor').reset();
     $('gb-kind').value = item?.kind || kind;
     $('gb-promotion').value = item?.groups[0].promotion_id || $('gb-filter-promotion').value || (state.promotions.length === 1 ? state.promotions[0].id : '');
+    $('gb-date').value = item?.evaluation_date || state.today; $('gb-due').value = item?.due_date || state.today;
     editorSubjects(item?.groups[0].subject_id || $('gb-filter-subject').value);
     if (item && !$('gb-subject').value) { option($('gb-subject'),item.groups[0].subject_id,item.groups[0].name); $('gb-subject').value = item.groups[0].subject_id; }
     $('gb-promotion').disabled = $('gb-subject').disabled = !!item;
     $('gb-scope-note').hidden = !item; $('gb-scope-note').textContent = item ? item.promotion_names + ' · ' + item.subject_name + ' — la promotion et la matière sont conservées pour préserver les notes.' : '';
     $('gb-title').value = item?.title || ''; $('gb-instructions').value = item?.instructions || '';
-    $('gb-date').value = item?.evaluation_date || state.today; $('gb-due').value = item?.due_date || state.today;
     $('gb-scale').value = item?.scale ?? 20; $('gb-coefficient').value = item?.coefficient ?? 1; $('gb-published').checked = !!item?.published;
     kindChanged(); $('gb-editor').scrollIntoView({behavior:'smooth', block:'start'}); $('gb-title').focus({preventScroll:true});
   }
+  $('gb-date').addEventListener('change', () => {
+    if (!editing) editorSubjects($('gb-subject').value);
+  });
   $('gb-promotion').addEventListener('change', () => editorSubjects()); $('gb-kind').addEventListener('change',kindChanged);
   $('gb-new-homework').addEventListener('click', () => { if (!busy && canClose()) openEditor(); });
   $('gb-new-evaluation').addEventListener('click', () => { if (!busy && canClose()) openEditor(null,'evaluation'); });

@@ -278,6 +278,9 @@ def test_manual_absence_cannot_be_silently_overridden_by_default_present(env):
 
 def test_revoked_group_grades_are_not_exposed_to_trainer(env):
     client=logged(env)
+    assert post(client,'devoir',dict(version=0,title='Cours commun',instructions='',due_date='2027-01-10',scale=20,coefficient=1,published=True),course='shared').status_code==403
+    with env[1]() as conn:
+        conn.execute("UPDATE planning_subjects SET trainer_id='t1' WHERE id='s2'")
     hw=post(client,'devoir',dict(version=0,title='Cours commun',instructions='',due_date='2027-01-10',scale=20,coefficient=1,published=True),course='shared').json['homework'][0]
     with env[1]() as conn:
         conn.execute("INSERT INTO teaching_grades VALUES(?, 'c1', 12, 'graded', 'note groupe retiré', 'now')",(hw['id'],))
@@ -319,3 +322,22 @@ def test_sms_transport_uses_current_endpoint_and_bounds_time(monkeypatch):
 def test_fractional_scale_underflow_rejected(value):
     with pytest.raises(t.PlanningError):
         t.decimal_field(value,'barème',1000)
+def test_tracking_never_backfills_lessons_before_january_2027(env, monkeypatch):
+    client = logged(env)
+    with env[1]() as conn:
+        t.schema(conn)
+        conn.execute("UPDATE planning_courses SET date='2026-12-31' WHERE id='own'")
+        conn.execute("INSERT INTO teaching_journals VALUES('own','Texte historique','[]',1,'now','t1')")
+    for when in (datetime(2026,12,31,9,30,tzinfo=PARIS),datetime(2027,1,1,9,30,tzinfo=PARIS)):
+        monkeypatch.setattr(t,'now_paris',lambda:when)
+        snapshot = state(client)
+        assert not snapshot['course']['tracking'] and not snapshot['window']['open']
+        assert 'attendance' not in snapshot and not snapshot['journal']['content']
+        assert post(client,'appel',dict(version=0,students=[])).status_code == 403
+        assert post(client,'cahier',dict(version=1,content='test',topics=[])).status_code == 403
+        assert 'id="tab-documents"' in client.get('/formateur/cours/own').text
+    with env[1]() as conn:
+        assert conn.execute("SELECT content FROM teaching_journals WHERE course_id='own'").fetchone()[0] == 'Texte historique'
+        conn.execute("UPDATE planning_courses SET date='2027-01-01' WHERE id='own'")
+    assert state(client)['window']['open']
+    assert state(client)['course']['tracking']

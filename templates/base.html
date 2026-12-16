@@ -18,6 +18,7 @@
 {% set is_student_portal = portal_path.startswith('/espace/') and (not is_student_auth or request.endpoint == 'student_change_password') %}
 {% set has_student_navigation = is_student_portal and student_session and (request.endpoint != 'espace_candidat' or (row and student_session.candidate_id == row.id)) %}
 {% set show_bts_contact = has_student_navigation or is_student_auth or is_trainer_space or is_company_auth or request.endpoint == 'company_dashboard' %}
+{% set welcome_role = 'student' if has_student_navigation and request.endpoint in ['espace_candidat','student_dashboard'] else 'trainer' if request.endpoint=='trainer_dashboard' else 'company' if request.endpoint=='company_dashboard' and active_tab=='students' else '' %}
 {% macro academy_logo() %}<span class="academy-sigle" aria-hidden="true"><img src="{{ url_for('static', filename='academy-official-logo.png') }}" width="5906" height="1772" alt=""></span><span class="academy-wordmark"><span>INTÉGRALE</span><span>ACADEMY</span></span>{% endmacro %}
 <!DOCTYPE html>
 <html lang="fr">
@@ -97,8 +98,15 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
             data-rdv-url="{{ url_for('admin_candidate_calendly') }}"></script>
   {% endif %}
   {% if has_student_navigation or is_trainer_portal or request.endpoint == 'company_dashboard' %}
-  <link rel="stylesheet" href="{{ url_for('static',filename='css/academy-portals.css') }}?v=1">
-  <script defer src="{{ url_for('static',filename='js/academy-portals.js') }}?v=1"></script>
+  <link rel="stylesheet" href="{{ url_for('static',filename='css/academy-portals.css') }}?v=2">
+  <script defer src="{{ url_for('static',filename='js/academy-portals.js') }}?v=2"></script>
+  {% endif %}
+  {% if welcome_role %}
+  <link rel="stylesheet" href="{{ url_for('static',filename='css/campus-welcome.css') }}?v=1">
+  <script defer src="{{ url_for('static',filename='js/campus-welcome.js') }}?v=1"></script>
+  {% endif %}
+  {% if is_portal_planning or (request.endpoint=='company_dashboard' and active_tab=='planning') %}
+  <link rel="stylesheet" href="{{ url_for('static',filename='css/academy-week.css') }}?v=1">
   {% endif %}
   {% if has_student_navigation and not g.student_preview %}
   <link rel="manifest" href="/espace/academy.webmanifest">
@@ -153,6 +161,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
     {% endwith %}
     {% if trainer_admin_preview %}<aside class="trainer-preview-banner" role="status"><div><strong>Espace de {{ trainer_admin_preview.name }}</strong><span>Consultation administrateur · aucune connexion formateur nécessaire</span></div><form method="post" action="{{ url_for('admin_trainer_close_portal') }}"><input type="hidden" name="csrf_token" value="{{ session.get('_trainer_csrf','') }}"><button type="submit" class="trainer-button">Revenir à la fiche formateur</button></form></aside>{% endif %}
     {% block content %}{% endblock %}
+    {% if welcome_role %}{% include '_campus_welcome.html' %}{% endif %}
     {% if show_bts_contact %}
       {{ contact_card(bts_adviser, expanded=request.endpoint in ('espace_candidat', 'trainer_dashboard') or (request.endpoint == 'company_dashboard' and active_tab == 'students')) }}
     {% endif %}
@@ -173,7 +182,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
     {% if request.path == '/admin/salles' %}<script src="{{ url_for('static', filename='js/room-schedule.js') }}?v=15" defer></script><script src="{{ url_for('static', filename='js/room-promotions.js') }}?v=4" defer></script>{% endif %}
     {% endif %}
   {% elif is_portal_planning %}
-    <script src="{{ url_for('static', filename='js/portal-planning.js') }}?v=1" defer></script>
+    <script src="{{ url_for('static', filename='js/portal-planning.js') }}?v=2" defer></script>
   {% elif is_promotions_admin %}
     <script src="{{ url_for('static', filename='js/promotions.js') }}?v=3" defer></script>
   {% elif is_trainer_space or is_trainer_admin %}
@@ -199,7 +208,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
   {% if request.endpoint in ['admin_candidate_sheet', 'admin_candidate_portal', 'espace_candidat', 'student_dashboard'] %}<script src="{{ url_for('static', filename='js/candidate-refinement.js') }}?v=8" defer></script>{% endif %}
   {% if request.endpoint == 'admin_candidate_sheet' %}<script src="{{ url_for('static', filename='js/candidate-promotion.js') }}?v=1" defer></script>{% endif %}
   {% if request.endpoint in ('trainer_availability', 'admin_trainer_detail') %}<script src="{{ url_for('static', filename='js/trainer-calendar-courses.js') }}?v=1" defer></script>{% endif %}
-  {% if request.endpoint == 'trainer_availability' %}<script src="{{ url_for('static', filename='js/trainer-availability.js') }}?v=6" defer></script>{% endif %}
+  {% if request.endpoint == 'trainer_availability' %}<script src="{{ url_for('static', filename='js/trainer-availability.js') }}?v=7" defer></script>{% endif %}
   {% if request.endpoint == 'admin_trainer_detail' %}<script src="{{ url_for('static', filename='js/trainer-workload.js') }}?v=4" defer></script>{% endif %}
   {% if planning_sync_config %}<script src="{{ url_for('static', filename='js/planning-sync.js') }}?v=1" defer></script>{% endif %}
   {% if request.endpoint == 'admin_trainer_detail' %}<script src="{{ url_for('static', filename='js/trainer-admin-planning.js') }}?v=4" defer></script><script src="{{ url_for('static', filename='js/trainer-timetable.js') }}?v=1" defer></script>{% endif %}

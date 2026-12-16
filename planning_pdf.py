@@ -37,7 +37,7 @@ HOLIDAY_RED = colors.HexColor('#A53535')
 WHITE = colors.white
 KIND_STYLES = {
     'school': ('École', '#E5EEE5', '#476B53'),
-    'company': ('Entreprise', '#F2E5CA', '#87602E'),
+    'company': ('En entreprise', '#F2E5CA', '#87602E'),
     'holiday': ('Vacances', '#EDE8D9', '#776D47'),
     'closed': ('Fermé', '#E7E9E7', '#687169'),
     'public_holiday': ('Jour férié', '#F7DDDB', '#A53535'),
@@ -554,6 +554,9 @@ def _draw_annual(pdf, plan, promotion, day_map, records, start, end, logo_path):
                 kind=day_map.get(day,{}).get('kind','unconfigured')
                 if day in course_dates and kind != 'public_holiday':
                     kind='school'
+                elif day in day_map and kind=='unconfigured' and promotion.get('id'):
+                    from campus_rules import alternance_kind
+                    kind=alternance_kind(kind,day,promotion)
                 fill=colors.HexColor(KIND_STYLES[kind][1])
                 tone=colors.HexColor(KIND_STYLES[kind][2])
             else:

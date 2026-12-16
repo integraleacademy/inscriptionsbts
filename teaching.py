@@ -3,6 +3,7 @@
 Roll calls are explicit, versioned records, never inferred from green defaults.
 All course times use Europe/Paris; end of class is an exclusive boundary.
 """
+import campus_rules
 from contextlib import closing
 from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
@@ -98,7 +99,7 @@ def course_window(course, now=None):
     midnight = datetime.combine(date.fromisoformat(course['date']), datetime.min.time(), PARIS)
     start = midnight + timedelta(minutes=course['start_min'])
     end = midnight + timedelta(minutes=course['end_min'])
-    return dict(open=start <= now < end, start_at=start.isoformat(), end_at=end.isoformat(),
+    return dict(open=campus_rules.tracked(course['date']) and start <= now < end, start_at=start.isoformat(), end_at=end.isoformat(),
                 server_now=now.isoformat(), phase='before' if now < start else 'during' if now < end else 'after')
 
 
@@ -132,12 +133,16 @@ def course_access(conn, course_id, role, identity_id):
     if not groups:
         raise PlanningError('Vous n’avez plus accès à ce cours.', status=404)
     course = dict(row, groups=groups, subject_name=groups[0]['name'])
+    course['tracking'] = (course['kind'] != 'event' and campus_rules.tracked(course['date'])
+                          and campus_rules.tracked(now_paris().date().isoformat()))
     course['start'] = f"{course['start_min']//60:02}:{course['start_min']%60:02}"
     course['end'] = f"{course['end_min']//60:02}:{course['end_min']%60:02}"
     course['promotion_names'] = ' · '.join(g['nom'] for g in groups)
     if role == 'student':
         from student_course_details import student_details
         course.update(student_details(conn, identity_id, course))
+    else:
+        course.pop('zoom_url',None)
     return course
 
 
@@ -199,7 +204,7 @@ def check_version(payload, expected):
 
 
 def save_attendance(conn, course, trainer_id, payload):
-    if not course_window(course)['open']:
+    if not course['tracking'] or not course_window(course)['open']:
         raise PlanningError('L’appel est accessible uniquement pendant les horaires du cours (heure de Paris).', status=403)
     old = conn.execute('SELECT * FROM teaching_rollcalls WHERE course_id=?', (course['id'],)).fetchone()
     check_version(payload, old['version'] if old else 0)
@@ -258,7 +263,7 @@ def save_attendance(conn, course, trainer_id, payload):
             late_minutes=excluded.late_minutes,event_id=excluded.event_id,event_version=excluded.event_version''',
             (course['id'], entry['id'], status, minutes, event_id, event_version))
     # Recheck the exclusive boundary immediately before writing the completion.
-    if not course_window(course)['open']:
+    if not course['tracking'] or not course_window(course)['open']:
         raise PlanningError('Le cours vient de se terminer. L’appel ne peut plus être enregistré.', status=403)
     conn.execute('''INSERT INTO teaching_rollcalls VALUES(?,1,?,?,?) ON CONFLICT(course_id)
         DO UPDATE SET version=version+1,updated_at=excluded.updated_at,trainer_id=excluded.trainer_id''',
@@ -267,6 +272,8 @@ def save_attendance(conn, course, trainer_id, payload):
 
 
 def save_journal(conn, course, trainer_id, payload):
+    if not course['tracking']:
+        raise PlanningError('Le cahier de texte est disponible pour les cours à partir du 1er janvier 2027.',status=403)
     old = conn.execute('SELECT version FROM teaching_journals WHERE course_id=?', (course['id'],)).fetchone()
     check_version(payload, old['version'] if old else 0)
     content = text_field(payload.get('content'), 'le cahier de texte', 20000)
@@ -283,6 +290,11 @@ def save_journal(conn, course, trainer_id, payload):
 
 
 def save_homework(conn, course, trainer_id, payload):
+    if course['id'] and not course.get('from_gradebook'):
+        from gradebook import check_subjects, access
+        check_subjects(conn, trainer_id, course['groups'], course['date'], course=True)
+        if isinstance(payload.get('id'),str) and payload['id']:
+            access(conn,payload['id'],'trainer',trainer_id)
     hid = payload.get('id')
     if hid is not None and not isinstance(hid, str):
         raise PlanningError('Devoir invalide.')
@@ -326,9 +338,13 @@ def save_grades(conn, course, trainer_id, payload):
         raise PlanningError('Devoir introuvable.', status=404)
     if hw['trainer_id'] != trainer_id:
         raise PlanningError('Cette évaluation appartient à un autre formateur.', status=403)
+    from gradebook import access, check_subjects
+    assignment = access(conn,hw['id'],'trainer',trainer_id)
+    if 'date' in course:
+        check_subjects(conn, trainer_id, course['groups'], course['date'], course=True)
     check_version(payload, hw['version'])
     rows = payload.get('students')
-    allowed = {s['id'] for s in roster(conn, course)}
+    allowed = {s['id'] for s in roster(conn, assignment)}
     if (not isinstance(rows, list) or len(rows) != len(allowed)
             or any(not isinstance(row, dict) or not isinstance(row.get('id'), str) for row in rows)
             or {r['id'] for r in rows} != allowed):
@@ -348,15 +364,25 @@ def save_grades(conn, course, trainer_id, payload):
 
 def state_for(conn, course, role, identity_id):
     journal = conn.execute('SELECT * FROM teaching_journals WHERE course_id=?', (course['id'],)).fetchone()
-    journal = dict(journal) if journal else dict(content='', topics='[]', version=0, updated_at='')
+    journal = dict(journal) if course['tracking'] and journal else dict(content='', topics='[]', version=0, updated_at='')
     journal['topics'] = json.loads(journal['topics'])
     documents = [dict(row) for row in conn.execute('SELECT id,filename,size,created_at FROM teaching_documents WHERE course_id=? ORDER BY created_at', (course['id'],))]
     homework = [dict(row) for row in conn.execute('SELECT * FROM teaching_homework WHERE course_id=?'+(' AND published=1' if role == 'student' else '')+' ORDER BY due_date,created_at', (course['id'],))]
     visible_students = {identity_id} if role == 'student' else {s['id'] for s in roster(conn, course)}
+    if role == 'trainer':
+        from gradebook import access
+        authorized = []
+        for hw in homework:
+            try:
+                access(conn, hw['id'], role, identity_id)
+                authorized.append(hw)
+            except PlanningError:
+                continue
+        homework = authorized
     for hw in homework:
         hw['grades'] = [dict(row) for row in conn.execute('SELECT candidate_id,score,status,comment FROM teaching_grades WHERE homework_id=?', (hw['id'],)) if row['candidate_id'] in visible_students]
     state = dict(course=course, journal=journal, documents=documents, homework=homework, role=role, window=course_window(course))
-    if role == 'trainer':
+    if role == 'trainer' and course['tracking']:
         call = conn.execute('SELECT version,completed_at,updated_at FROM teaching_rollcalls WHERE course_id=?', (course['id'],)).fetchone()
         call = dict(call) if call else dict(version=0, completed_at=None, updated_at=None)
         recorded = {row['candidate_id']: dict(row) for row in conn.execute('SELECT candidate_id,status,late_minutes FROM teaching_attendance WHERE course_id=?', (course['id'],))}
@@ -446,7 +472,7 @@ def register_teaching(app, db_connect, uploads_dir, require_admin):
         with closing(connect()) as conn:
             return [dict(r) for r in conn.execute('''SELECT r.status,r.error,r.scheduled_for,c.date,c.title
                 FROM teaching_reminders r LEFT JOIN planning_courses c ON c.id=r.course_id
-                WHERE r.trainer_id=? ORDER BY r.updated_at DESC LIMIT 5''', (trainer_id,))]
+                WHERE r.trainer_id=? AND c.date>=? ORDER BY r.updated_at DESC LIMIT 5''', (trainer_id,campus_rules.TRACKING_START))]
     app.jinja_env.globals['teaching_reminders'] = reminders_for
 
     @app.route('/formateur/pedagogie/telephone', methods=['POST'])
@@ -491,11 +517,11 @@ def register_teaching(app, db_connect, uploads_dir, require_admin):
                 except PlanningError:
                     continue
                 call = conn.execute('SELECT completed_at FROM teaching_rollcalls WHERE course_id=?', (row['id'],)).fetchone()
-                course['called'] = bool(call and call['completed_at'])
-                course['live'] = course_window(course)['open']
+                course['called'] = bool(course['tracking'] and call and call['completed_at'])
+                course['live'] = course_window(course)['phase']=='during'
                 courses.append(course)
         return secure(app.make_response(render_template('teaching_index.html', role=role, trainer=who,
-            courses=courses, month=raw_month, csrf_token=csrf(), title='Mes cours · Intégrale Academy')))
+            courses=courses, month=raw_month, today=now_paris().date().isoformat(), tracking_open=campus_rules.tracked(now_paris().date().isoformat()), csrf_token=csrf(), title='Mes cours · Intégrale Academy')))
 
     @app.get('/formateur/cours/<course_id>')
     @app.get('/espace/cours/<course_id>')
@@ -547,6 +573,8 @@ def register_teaching(app, db_connect, uploads_dir, require_admin):
             raise PlanningError('Choisissez le cahier de texte ou un devoir.')
         with closing(connect()) as conn:
             course = course_access(conn, course_id, 'trainer', trainer_id)
+            if task=='journal' and not course['tracking']:
+                raise PlanningError('Le cahier de texte débute le 1er janvier 2027.',status=403)
             available = {t['id']: t for t in topics_for(conn, course)}
             selected = data.get('topics', [])
             if not isinstance(selected, list) or any(not isinstance(t, str) or t not in available for t in selected):

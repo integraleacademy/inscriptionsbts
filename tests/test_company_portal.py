@@ -44,12 +44,12 @@ def env(tmp_path, monkeypatch):
             cid = 'e'+str(n)
             conn.execute('INSERT INTO companies(id,name,contact,email,password_hash,created_at,updated_at) VALUES(?,?,?,?,?,?,?)',
                          (cid,'Entreprise '+str(n),'Contact '+str(n),'contact'+str(n)+'@example.test',generate_password_hash(PASSWORD),'now','now'))
-            conn.execute('INSERT INTO company_students VALUES(?,?,?,?,?,?)', ('s'+str(n),cid,'2026-10-01','2027-06-30','Tuteur '+str(n),'link-v1'))
+            conn.execute('INSERT INTO company_students VALUES(?,?,?,?,?,?)', ('s'+str(n),cid,'2027-04-01','2027-06-30','Tuteur '+str(n),'link-v1'))
             conn.execute('INSERT INTO planning_subjects VALUES(?,?,?,?,?,?)', ('subject'+str(n),'p'+str(n),'Matière '+str(n),'t1','#1255aa',20))
-            conn.execute('INSERT INTO planning_courses(id,promotion_id,subject_id,trainer_id,room_id,date,start_min,end_min,title,version,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)', ('course'+str(n),'p'+str(n),'subject'+str(n),'t1',None,'2026-10-19',510,750,'Cours '+str(n),1,'now','now'))
+            conn.execute('INSERT INTO planning_courses(id,promotion_id,subject_id,trainer_id,room_id,date,start_min,end_min,title,version,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)', ('course'+str(n),'p'+str(n),'subject'+str(n),'t1',None,'2027-04-19',510,750,'Cours '+str(n),1,'now','now'))
             conn.execute('INSERT INTO planning_course_groups VALUES(?,?,?)', ('course'+str(n),'p'+str(n),'subject'+str(n)))
             conn.execute('INSERT INTO student_attendance(id,candidate_id,date,start_min,end_min,kind,justification,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)',
-                         ('a'+str(n),'s'+str(n),'2026-10-20',510,600,'absence','pending','now','now'))
+                         ('a'+str(n),'s'+str(n),'2027-04-20',510,600,'absence','pending','now','now'))
         conn.execute("ALTER TABLE candidats ADD COLUMN mode TEXT NOT NULL DEFAULT 'presentiel'")
     mails = []
     def send(*args):
@@ -58,7 +58,7 @@ def env(tmp_path, monkeypatch):
     from daily_login import register_daily_login
     register_daily_login(app)
     portal.register_company_portal(app, db, send, lambda: bool(session.get('admin_ok')))
-    monkeypatch.setattr(portal, 'today', lambda:date(2026,10,25))
+    monkeypatch.setattr(portal, 'today', lambda:date(2027,4,25))
     monkeypatch.setenv('BASE_URL','https://school.example.test')
     return app, db, mails
 
@@ -90,12 +90,12 @@ def test_real_templates_render_for_all_roles_and_no_tracking(env):
         response = env[0].test_client().get(path)
         assert response.status_code==200
         assert 'googletagmanager' not in response.text and 'cdn.brevo' not in response.text
-    for path in ['/admin/entreprises','/admin/entreprises/e1','/admin/assiduite','/admin/assiduite?month=2026-10&edit=a1']:
+    for path in ['/admin/entreprises','/admin/entreprises/e1','/admin/assiduite','/admin/assiduite?month=2027-04&edit=a1']:
         response=admin(env).get(path)
         assert response.status_code==200
         assert 'googletagmanager' not in response.text
     for tab in ['students','planning','attendance']:
-        response=logged(env).get('/entreprise',query_string={'tab':tab,'date':'2026-10-19'})
+        response=logged(env).get('/entreprise',query_string={'tab':tab,'date':'2027-04-19'})
         assert response.status_code==200
         assert 'NOM2' not in response.text
         for secret in ['secret-email','secret-nir','secret-bearer','password_hash','company_tokens']:
@@ -144,7 +144,7 @@ def test_account_version_expiry_and_disable_revoke_access(env):
 def test_removed_expired_and_cancelled_grants_immediately_hide_student(env):
     client=logged(env)
     with env[1]() as conn:
-        conn.execute("UPDATE company_students SET end_date='2026-10-24' WHERE candidate_id='s1'")
+        conn.execute("UPDATE company_students SET end_date='2027-04-24' WHERE candidate_id='s1'")
     assert 'NOM1' not in client.get('/entreprise').text
     with env[1]() as conn:
         conn.execute("UPDATE company_students SET end_date=NULL WHERE candidate_id='s1'")
@@ -158,37 +158,37 @@ def test_removed_expired_and_cancelled_grants_immediately_hide_student(env):
 
 def test_planning_reuses_live_promotions_and_clips_contract_dates(env):
     client=logged(env)
-    response=client.get('/entreprise?tab=planning&student=s1&date=2026-10-19')
+    response=client.get('/entreprise?tab=planning&student=s1&date=2027-04-19')
     assert 'Matière 1' in response.text and 'Matière 2' not in response.text
     assert 'En entreprise' in response.text
     with env[1]() as conn:
-        conn.execute("UPDATE company_students SET start_date='2026-10-20' WHERE candidate_id='s1'")
-    response=client.get('/entreprise?tab=planning&student=s1&date=2026-10-19')
+        conn.execute("UPDATE company_students SET start_date='2027-04-20' WHERE candidate_id='s1'")
+    response=client.get('/entreprise?tab=planning&student=s1&date=2027-04-19')
     assert 'Matière 1' not in response.text and 'Hors période' in response.text
     with env[1]() as conn:
-        conn.execute("UPDATE company_students SET start_date='2026-10-01' WHERE candidate_id='s1'")
+        conn.execute("UPDATE company_students SET start_date='2027-04-01' WHERE candidate_id='s1'")
         conn.execute("UPDATE student_promotions SET promotion_id='p2' WHERE candidate_id='s1'")
-    response=client.get('/entreprise?tab=planning&student=s1&date=2026-10-19')
+    response=client.get('/entreprise?tab=planning&student=s1&date=2027-04-19')
     assert 'Matière 1' not in response.text and 'Matière 2' in response.text
 
 
 def test_pdf_and_csv_are_scoped_and_csv_neutralizes_formulas(env):
     client=logged(env)
-    response=client.get('/entreprise/planning.pdf?student=s1&date=2026-10-19')
+    response=client.get('/entreprise/planning.pdf?student=s1&date=2027-04-19')
     assert response.status_code==200 and response.data.startswith(b'%PDF')
     assert 'attachment' in response.headers['Content-Disposition']
     with env[1]() as conn:
         conn.execute("UPDATE candidats SET nom='=FORMULA()' WHERE id='s1'")
-    response=client.get('/entreprise/absences.csv?month=2026-10')
+    response=client.get('/entreprise/absences.csv?month=2027-04')
     assert response.status_code==200 and response.data.startswith(b'\xef\xbb\xbf')
     assert "'=FORMULA()" in response.data.decode('utf-8-sig')
     assert 'NOM2' not in response.text
     with env[1]() as conn:
-        conn.execute("UPDATE company_students SET start_date='2026-10-21' WHERE candidate_id='s1'")
-    assert 'FORMULA' not in client.get('/entreprise/absences.csv?month=2026-10').text
+        conn.execute("UPDATE company_students SET start_date='2027-04-21' WHERE candidate_id='s1'")
+    assert 'FORMULA' not in client.get('/entreprise/absences.csv?month=2027-04').text
 
 
-@pytest.mark.parametrize('query',['date=bad','date=9999-01-01','month=2026-99','date=2026-10-19&date=2026-10-20','student=s1&student=s2','promotion_id=p2','tab=admin'])
+@pytest.mark.parametrize('query',['date=bad','date=9999-01-01','month=2026-99','date=2027-04-19&date=2027-04-20','student=s1&student=s2','promotion_id=p2','tab=admin'])
 def test_invalid_and_ambiguous_filters_return_400(env,query):
     assert logged(env).get('/entreprise?'+query).status_code==400
 
@@ -274,7 +274,7 @@ def test_login_rate_limit_and_post_only_logout(env):
 
 def test_link_assignment_conflicts_dates_removal_and_revocation(env):
     client=admin(env)
-    fields=dict(candidate_id='s2',start_date='2026-10-01',end_date='',tutor='Tuteur')
+    fields=dict(candidate_id='s2',start_date='2027-04-01',end_date='',tutor='Tuteur')
     assert post(client,'/admin/entreprises/e1/alternants',**fields).status_code==409
     fields['candidate_id']='s3'
     assert post(client,'/admin/entreprises/e1/alternants',**fields).status_code==400
@@ -294,30 +294,30 @@ def test_link_assignment_conflicts_dates_removal_and_revocation(env):
 
 def test_attendance_write_correct_delete_and_overlap_protection(env):
     client=admin(env)
-    values=dict(candidate_id='s1',date='2026-10-21',start='08:30',end='08:45',kind='late',justification='pending')
+    values=dict(candidate_id='s1',date='2027-04-21',start='08:30',end='08:45',kind='late',justification='pending')
     assert client.post('/admin/assiduite',data=values).status_code==400
     assert post(client,'/admin/assiduite',**values).status_code==303
     with env[1]() as conn:
-        record=conn.execute("SELECT * FROM student_attendance WHERE date='2026-10-21'").fetchone()
+        record=conn.execute("SELECT * FROM student_attendance WHERE date='2027-04-21'").fetchone()
         record_id=record['id']
-    page=logged(env).get('/entreprise?tab=attendance&month=2026-10')
+    page=logged(env).get('/entreprise?tab=attendance&month=2027-04')
     assert '15 min' in page.text and 'Retard' in page.text
     assert post(client,'/admin/assiduite',**values).status_code==400
     values.update(record_id=record_id,version='1',justification='justified',end='09:00')
     assert post(client,'/admin/assiduite',**values).status_code==303
     assert post(client,'/admin/assiduite',**values).status_code==409
-    page=logged(env).get('/entreprise?tab=attendance&month=2026-10')
+    page=logged(env).get('/entreprise?tab=attendance&month=2027-04')
     assert '30 min' in page.text and 'Justifié' in page.text
     assert post(client,f'/admin/assiduite/{record_id}/supprimer',version='2').status_code==303
-    assert 'Retard</span>' not in logged(env).get('/entreprise?tab=attendance&month=2026-10').text
+    assert 'Retard</span>' not in logged(env).get('/entreprise?tab=attendance&month=2027-04').text
     with env[1]() as conn:
         assert conn.execute('SELECT deleted FROM student_attendance WHERE id=?',(record_id,)).fetchone()[0]==1
         assert conn.execute("SELECT COUNT(*) FROM company_audit WHERE target_id=?",(record_id,)).fetchone()[0]==3
 
 
-@pytest.mark.parametrize('change',[{'date':'2026-10-26'},{'date':'2026-02-30'},{'start':'25:00'},{'end':'08:00'},{'kind':'present'},{'justification':'medical detail'},{'candidate_id':'missing'}])
+@pytest.mark.parametrize('change',[{'date':'2027-04-26'},{'date':'2026-02-30'},{'start':'25:00'},{'end':'08:00'},{'kind':'present'},{'justification':'medical detail'},{'candidate_id':'missing'}])
 def test_attendance_invalid_events_do_not_persist(env,change):
-    values=dict(candidate_id='s1',date='2026-10-21',start='08:30',end='09:00',kind='absence',justification='pending')
+    values=dict(candidate_id='s1',date='2027-04-21',start='08:30',end='09:00',kind='absence',justification='pending')
     values.update(change)
     assert post(admin(env),'/admin/assiduite',**values).status_code==400
     with env[1]() as conn:
@@ -340,7 +340,7 @@ def test_admin_can_view_uninvited_company_without_changing_its_access(env):
     assert 'Voir l’espace entreprise' in link.get_text() and link['target'] == '_blank'
     path = link['href']
     assert path == '/entreprise/consultation/e1'
-    for query in ('', '?tab=planning&student=s1&date=2026-10-19', '?tab=attendance&month=2026-10'):
+    for query in ('', '?tab=planning&student=s1&date=2027-04-19', '?tab=attendance&month=2027-04'):
         response = client.get(path + query)
         assert response.status_code == 200 and 'LECTURE SEULE' in response.text
         assert 'Entreprise 1' in response.text and 'NOM1' in response.text
@@ -373,7 +373,7 @@ def test_company_preview_is_read_only_scoped_and_rechecks_admin(env, suffix):
     assert client.post(path).status_code == 405
     assert client.get('/entreprise/consultation/missing' + suffix).status_code == 404
     assert client.get(path + '?student=s2').status_code == 404
-    response = client.get(path + '?student=s1&month=2026-10&date=2026-10-19')
+    response = client.get(path + '?student=s1&month=2027-04&date=2027-04-19')
     assert response.status_code == 200
     assert 'no-store' in response.headers['Cache-Control']
     assert response.headers['Referrer-Policy'] == 'no-referrer'

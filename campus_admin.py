@@ -1,4 +1,5 @@
 """Enrollment directory, contextual student records and administration search."""
+import campus_rules
 from person_names import person_name
 from training_programs import program_name
 from contextlib import closing
@@ -67,10 +68,10 @@ def enrolled_rows(conn):
 def sheet_context(conn, cid):
     teaching_schema(conn)
     conn.commit()
-    events = [dict(r) for r in conn.execute('SELECT * FROM student_attendance WHERE candidate_id=? AND deleted=0 ORDER BY date DESC,start_min DESC', (cid,))]
+    events = [dict(r) for r in conn.execute('SELECT * FROM student_attendance WHERE candidate_id=? AND deleted=0 AND date>=? ORDER BY date DESC,start_min DESC', (cid,campus_rules.TRACKING_START))]
     submissions = []
     if conn.execute("SELECT 1 FROM sqlite_master WHERE name='absence_requests'").fetchone():
-        submissions = [dict(r) for r in conn.execute('SELECT id,status,submitted_at FROM absence_requests WHERE candidate_id=? ORDER BY submitted_at DESC', (cid,))]
+        submissions = [dict(r) for r in conn.execute('SELECT r.id,r.status,r.submitted_at FROM absence_requests r JOIN student_attendance a ON a.id=r.attendance_id AND a.candidate_id=r.candidate_id WHERE r.candidate_id=? AND a.date>=? AND a.deleted=0 ORDER BY r.submitted_at DESC', (cid,campus_rules.TRACKING_START))]
     grades = [dict(r) for r in conn.execute('''SELECT h.id,h.title,h.evaluation_date,h.due_date,h.scale,h.coefficient,h.published,
         g.score,g.status,g.comment,
         (SELECT group_concat(DISTINCT s.name) FROM teaching_homework_groups hg

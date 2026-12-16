@@ -5,8 +5,20 @@
   </header>
   <div class="ia-layout">
     <section class="ia-box ia-agenda">
-      <div class="ia-row"><h2>Votre journée</h2><a href="/formateur/planning" class="ia-link">Mon planning {{ icon('arrow') }}</a></div>
-      {% set focus=(portal_today.courses|selectattr('live_state')|list|first) or (portal_today.courses|last) %}
+      <div class="ia-row"><h2>Mon agenda</h2><a href="/formateur/planning" class="ia-link">Mon planning {{ icon('arrow') }}</a></div>
+      {% set focus=portal_today.courses|selectattr('live_state')|list|first %}
+      {% set highlight=not focus and overview.next %}
+      {% if highlight %}
+        {% set nxt=overview.next[0] %}
+        <article class="ia-lesson ia-feature">
+          <div class="ia-time">{{ icon('calendar') }} Votre prochain cours</div>
+          <h3>{{ nxt.date_label|capitalize }} · {{ nxt.start }} – {{ nxt.end }}</h3>
+          <p><strong>{{ nxt.display_subject_name }}</strong></p>
+          <p>{{ nxt.promotion_names|join(' · ') }} · {{ nxt.room_name or 'Salle à confirmer' }}</p>
+          <div class="ia-actions"><a class="ia-btn ia-gold" href="/formateur/cours/{{ nxt.id }}">Voir le cours {{ icon('arrow') }}</a>
+            <a class="ia-link" href="/formateur/planning?date={{ nxt.date }}">Voir la semaine {{ icon('calendar') }}</a></div>
+        </article>
+      {% endif %}
       {% for c in portal_today.courses %}
       <article class="ia-lesson{% if c==focus %} ia-feature{% endif %}" data-teacher-lesson="{{ c.phase }}" data-start="{{ c.start_at }}" data-end="{{ c.end_at }}">
         <div class="ia-time">{{ icon('clock') }} {{ c.start }} – {{ c.end }} · {{ c.live_label or 'Terminé' }}</div>
@@ -15,30 +27,32 @@
         {% for issue in c.warnings if issue.code!='room_missing' %}<small>{{ issue.message }}</small>{% endfor %}
         {% if c.title and c.title!=c.display_subject_name %}<p>{{ c.title }}</p>{% endif %}
         {% if c.kind!='event' %}<div class="ia-actions">
+          {% if overview.tracking_open %}
           {% if c.live_state=='ongoing' %}<a class="ia-btn ia-gold" href="/formateur/cours/{{ c.id }}#appel">{{ icon('check') }} {{ 'Consulter l’appel' if c.rollcall_done else 'Faire l’appel' }}</a>
           {% elif c.rollcall_done %}<span>{{ icon('check') }} Appel validé</span>{% elif not c.live_state %}<span>Appel non validé · créneau terminé</span>
           {% else %}<small>Appel disponible à {{ c.start }}</small>{% endif %}
           <a class="ia-link" href="/formateur/cours/{{ c.id }}#cahier">Cahier de texte {{ icon('arrow') }}</a>
+          {% endif %}
           <a class="ia-link" href="/formateur/cours/{{ c.id }}#documents">Supports {{ icon('arrow') }}</a>
         </div>{% endif %}
       </article>
       {% else %}
-        <div class="ia-feature ia-day-off"><div class="ia-time">{{ icon('calendar') }} {{ portal_today.today_label|capitalize }}</div>
-        <h3>{{ portal_today.day_label if portal_today.public_holiday else 'Aucun cours aujourd’hui' }}</h3>
-        {% if not overview.count %}<p>Aucune promotion active ne vous est affectée pour le moment.</p>{% endif %}
-        <a class="ia-btn ia-gold" href="/formateur/pedagogie">Mes cours {{ icon('arrow') }}</a></div>
+        <p>{{ portal_today.day_label if portal_today.public_holiday else 'Aucun cours aujourd’hui.' }}</p>
       {% endfor %}
-      {% if overview.next %}<div class="ia-upcoming"><span class="ia-caption">À venir</span>
-        {% for c in overview.next %}<a href="{{ '/formateur/cours/' ~ c.id ~ '#cahier' if c.kind!='event' else '/formateur/planning?date=' ~ c.date }}"><span>{{ c.date_label|capitalize }} · {{ c.start }}</span><b>{{ c.display_subject_name }}</b>{{ icon('arrow') }}</a>{% endfor %}
-      </div>{% endif %}
+      {% set following=overview.next[1:] if highlight else overview.next %}
+      {% if following %}<div class="ia-upcoming"><span class="ia-caption">{{ 'Cours suivants' if highlight else 'Prochains cours' }}</span>
+        {% for c in following %}<a href="/formateur/cours/{{ c.id }}"><span>{{ c.date_label|capitalize }} · {{ c.start }} – {{ c.end }}</span><b>{{ c.display_subject_name }}</b>{{ icon('arrow') }}</a>{% endfor %}
+      </div>{% elif not overview.count %}<p>Vous n’avez pas encore de classe attribuée.</p>
+      {% elif not overview.next %}<p>Aucun autre cours n’est programmé pour le moment.</p>{% endif %}
     </section>
     <div class="ia-aside">
       <section class="ia-box">
-        <div class="ia-row"><h2>Cahiers à compléter</h2><span class="ia-number">{{ overview.waiting|length }}</span></div>
+        {% if overview.tracking_open %}<div class="ia-row"><h2>Cahiers à compléter</h2><span class="ia-number">{{ overview.waiting|length }}</span></div>
         <small>Cours terminés ces sept derniers jours</small>
         {% for c in overview.waiting[:3] %}<a class="ia-item" href="/formateur/cours/{{ c.id }}#cahier"><span class="ia-tile ia-amber">{{ icon('book') }}</span><span><b>{{ c.display_subject_name }}</b><small>{{ c.date_label|capitalize }} · {{ c.start }}</small></span>{{ icon('arrow') }}</a>
         {% else %}<p class="ia-clear">{{ icon('check') }} Aucun cahier en attente</p>{% endfor %}
         {% if overview.waiting|length>3 %}<details><summary>Voir les autres cahiers</summary>{% for c in overview.waiting[3:] %}<a class="ia-item" href="/formateur/cours/{{ c.id }}#cahier">{{ c.date_label }} · {{ c.display_subject_name }} · {{ c.start }}</a>{% endfor %}</details>{% endif %}
+        {% else %}<h2>Appel et cahier de texte</h2><p>À partir du 1er janvier 2027, ouvrez le cours pour faire l’appel et remplir le cahier de texte.</p>{% endif %}
       </section>
       <section class="ia-box">
         <h2>Accès rapides</h2>

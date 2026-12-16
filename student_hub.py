@@ -1,4 +1,5 @@
 """Private home view. Each query follows the same grants as the linked page."""
+import campus_rules
 from contextlib import closing
 from datetime import date, datetime, time, timedelta, timezone
 from hashlib import sha256
@@ -15,6 +16,7 @@ import planning_portal as portal
 from candidate_access import get_authenticated_student
 from planning import _has_table
 from student_card_copies import card_reference
+from student_course_details import promotion_room
 from student_calendar import student_calendar
 from student_documents import enrollment_message
 from student_wallet import current_signer
@@ -85,7 +87,7 @@ def _progress(lessons, events, now):
     for event in events:
         by_day.setdefault(event['date'], []).append((event['start_min'], event['end_min']))
     for item in lessons:
-        if (item['kind'] != 'course' or not item['completed_at'] or not item['status']
+        if (not campus_rules.tracked(item['date']) or item['kind'] != 'course' or not item['completed_at'] or not item['status']
                 or (item['date'], item['end_min']) > (today, now.hour*60 + now.minute)):
             continue
         start, end = item['start_min'], item['end_min']
@@ -173,7 +175,7 @@ def overview(conn, row, events, now=None, *, sync=False, details=False):
         if not when or when>=since:
             alerts.append(dict(id=key(kind,ref),title=title,detail=detail,href=href,when=when or today))
     for e in events:
-        if e['state'] not in ACTIONS:
+        if not campus_rules.tracked(today) or not campus_rules.tracked(e['date']) or e['state'] not in ACTIONS:
             continue
         typ = 'absence' if e['kind']=='absence' else 'retard'
         action = 'Compléter mon justificatif' if e['state'] in ('needs_info','rejected') else 'Justifier mon '+typ
@@ -226,7 +228,7 @@ def overview(conn, row, events, now=None, *, sync=False, details=False):
         seen = {r[0] for r in conn.execute('SELECT token FROM student_alert_reads WHERE cid=?',(cid,))}
     for item in alerts:
         item['unread'] = item['id'] not in seen
-    result = dict(alerts=alerts, tasks=tasks, unread=sum(a['unread'] for a in alerts))
+    result = dict(tracking_open=campus_rules.tracked(today), alerts=alerts, tasks=tasks, unread=sum(a['unread'] for a in alerts))
     if not details:
         return result
     for l in lessons:
@@ -242,7 +244,8 @@ def overview(conn, row, events, now=None, *, sync=False, details=False):
     except (ValueError,OSError):
         wallet = False
     calendar = student_calendar(conn,cid) if available and group else None
-    result.update(progress=_progress(lessons,[e for e in events if e['candidate_id']==cid],now),
+    room = promotion_room(group,today) if row.get('mode')=='distanciel' else None
+    result.update(zoom=room,progress=_progress(lessons,[e for e in events if e['candidate_id']==cid],now),
                   average=round(points/weights,2) if weights else None, graded=graded,
                   percent=_range(group,now.date()), group=group, exams=exams[:3],
                   documents=available, card=card_reference(cid) if has_card else '', wallet=wallet,

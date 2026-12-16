@@ -19,7 +19,7 @@ from test_company_portal import env, logged
 from test_trainer_home_photos import trainer_home, campus
 from trainer_access import _schema as trainer_schema
 
-NOW = datetime(2026,12,16,8,55,tzinfo=pp.PARIS)
+NOW = datetime(2027,1,16,8,55,tzinfo=pp.PARIS)
 HOME = '/espace/mon-dossier'
 NEWS = '/espace/tableau/alertes'
 PUSH = '/espace/tableau/rappels'
@@ -29,6 +29,7 @@ DEVICE = 'https://web.push.apple.com/Qm9uam91ci1maWN0aWYtc2V1bGVtZW50'
 @pytest.fixture
 def hub(assigned, monkeypatch):
     monkeypatch.setattr(pp,'_now_paris',lambda:NOW)
+    monkeypatch.setattr('student_workspace.today',lambda:NOW.date())
     monkeypatch.setattr(application.app,'secret_key','test-only-replaced-session')
     monkeypatch.setenv('STUDENT_PUSH_DISABLED','1')
     with assigned.session_transaction() as state:
@@ -45,24 +46,24 @@ def hub(assigned, monkeypatch):
         for cid,day,title in [('before',14,'Préparation examen'),('unverified',15,'Cours'),('now',16,'Anglais'),('later',17,'Examen blanc')]:
             conn.execute("""INSERT INTO planning_courses(id,promotion_id,subject_id,trainer_id,date,start_min,end_min,title,created_at,updated_at,zoom_url)
                     VALUES(?,'alice','s1','t1',?,540,660,?,'now','now','https://school.zoom.us/j/123')""",
-                    (cid,f'2026-12-{day}',title))
+                    (cid,f'2027-01-{day}',title))
             conn.execute("INSERT INTO planning_course_groups VALUES(?,'alice','s1')",(cid,))
-        conn.execute("INSERT INTO teaching_rollcalls VALUES('before',1,'2026-12-14','now','t1')")
+        conn.execute("INSERT INTO teaching_rollcalls VALUES('before',1,'2027-01-14','now','t1')")
         conn.execute("INSERT INTO teaching_attendance VALUES('before','alice','late',15,NULL,NULL)")
         conn.execute("INSERT INTO teaching_attendance VALUES('unverified','alice','present',0,NULL,NULL)")
-        conn.execute("INSERT INTO student_attendance VALUES('late','alice','2026-12-14',540,555,'late','pending',1,0,'2026-12-14','2026-12-14')")
-        conn.execute("INSERT INTO student_attendance VALUES('a','alice','2026-12-14',550,560,'absence','pending',1,0,'2026-12-14','2026-12-14')")
-        conn.execute("INSERT INTO student_attendance VALUES('other','bob','2026-12-14',540,555,'absence','pending',1,0,'now','now')")
+        conn.execute("INSERT INTO student_attendance VALUES('late','alice','2027-01-14',540,555,'late','pending',1,0,'2027-01-14','2027-01-14')")
+        conn.execute("INSERT INTO student_attendance VALUES('a','alice','2027-01-14',550,560,'absence','pending',1,0,'2027-01-14','2027-01-14')")
+        conn.execute("INSERT INTO student_attendance VALUES('other','bob','2027-01-14',540,555,'absence','pending',1,0,'now','now')")
         for hid,group,score,scale,weight,published in [
             ('anglais','alice',8,10,3,1),('oral','alice',12,20,1,1),
             ('brouillon','alice',0,10,1,0),('secret','bob',0,20,1,1),('dissertation','alice',None,20,1,1)]:
             conn.execute("""INSERT INTO teaching_homework(id,course_id,title,instructions,due_date,scale,coefficient,
                     published,created_at,updated_at,trainer_id,scope_migrated,evaluation_date)
-                    VALUES(?,'',?,'','2026-12-18',?,?,?,'2026-12-14','2026-12-14','t1',1,'2026-12-14')""",
+                    VALUES(?,'',?,'','2027-01-18',?,?,?,'2027-01-14','2027-01-14','t1',1,'2027-01-14')""",
                     (hid,hid,scale,weight,published))
             conn.execute("INSERT INTO teaching_homework_groups VALUES(?,?,'english')",(hid,group))
             if score is not None:
-                conn.execute("INSERT INTO teaching_grades VALUES(?,'alice',?,'graded','','2026-12-14')",(hid,score))
+                conn.execute("INSERT INTO teaching_grades VALUES(?,'alice',?,'graded','','2027-01-14')",(hid,score))
     return assigned
 
 
@@ -105,7 +106,7 @@ def test_read_marks_and_schedule_changes_are_private(hub):
     updated = post(hub,NEWS).json
     assert [a['title'] for a in updated['alerts'] if a['unread']]==['Planning modifié']
     change = next(a for a in updated['alerts'] if a['unread'])
-    assert change['href']=='/espace/planning?date=2026-12-17'
+    assert change['href']=='/espace/planning?date=2027-01-17'
     post(hub,NEWS,read=[change['id']])
     assert not any(a['unread'] for a in post(hub,NEWS).json['alerts'])
     with application.db() as conn:
@@ -178,7 +179,9 @@ def test_reminders_are_opt_in_deduplicated_and_revoked(hub,monkeypatch):
 
 def test_trainer_sees_current_call_and_only_own_missing_journals(trainer_home,monkeypatch):
     c,_=trainer_home
-    now = datetime(2026,10,26,10,30,tzinfo=pp.PARIS)
+    with application.db() as conn:
+        conn.execute("UPDATE planning_courses SET date='2027-04-26' WHERE id='course'")
+    now = datetime(2027,4,26,10,30,tzinfo=pp.PARIS)
     monkeypatch.setattr(pp,'_now_paris',lambda:now)
     monkeypatch.setattr(portal_roles,'_now_paris',lambda:now)
     page=c.get('/formateur').text
@@ -193,12 +196,12 @@ def test_trainer_sees_current_call_and_only_own_missing_journals(trainer_home,mo
 
 
 def test_employer_enrollment_and_month_filter(env,monkeypatch):
-    monkeypatch.setattr(company_portal,'today',lambda:date(2026,10,20))
+    monkeypatch.setattr(company_portal,'today',lambda:date(2027,4,20))
     c=logged(env)
-    first=c.get('/entreprise?month=2026-10').text
+    first=c.get('/entreprise?month=2027-04').text
     assert 'En formation aujourd’hui' in first and '1 h 30' in first
     assert 'Tuteur 2' not in first and 'secret-' not in first
-    assert '1 h 30' not in c.get('/entreprise?month=2026-11').text
+    assert '1 h 30' not in c.get('/entreprise?month=2027-05').text
     assert c.get('/entreprise?tab=attendance&student=s2').status_code in (400,403,404)
 def test_school_news_and_documents_do_not_cross_accounts(hub):
     import school_messaging
@@ -209,7 +212,7 @@ def test_school_news_and_documents_do_not_cross_accounts(hub):
                 VALUES(?,'email',?,'texte','',?,'test')""",(course,course,NOW.timestamp()))
             conn.execute("""INSERT INTO school_message_recipients(message_id,recipient,name,kind,status,updated_at,candidate_id)
                 VALUES(?,'test@example.test','Exemple','Étudiant',?,?,?)""",(course,status,NOW.timestamp(),cid))
-            conn.execute("""INSERT INTO teaching_documents VALUES(?,?,?,'opaque',1,'2026-12-15','t1')""",
+            conn.execute("""INSERT INTO teaching_documents VALUES(?,?,?,'opaque',1,'2027-01-15','t1')""",
                          (course,course,course+'.pdf'))
     items=hub.get(NEWS).json['alerts']
     assert [a['detail'] for a in items if a['title']=='E-mail de l’école']==['before']
@@ -239,3 +242,58 @@ def test_push_signature_is_scoped_and_body_empty(monkeypatch):
     raw=urlsafe_b64decode(sig+'==')
     signature=utils.encode_dss_signature(int.from_bytes(raw[:32],'big'),int.from_bytes(raw[32:],'big'))
     key.public_key().verify(signature,(meta+'.'+payload).encode(),ec.ECDSA(hashes.SHA256()))
+def test_personal_zoom_room_photo_and_current_year(hub,monkeypatch):
+    import json
+    from student_course_details import promotion_room
+    key = 'BTS_STUDENT_ZOOM_ROOMS'
+    first = 'https://campus.zoom.us/j/101?pwd=example'
+    second = 'https://campus.zoom.us/j/102?pwd=test'
+    monkeypatch.setenv(key,json.dumps({'MOS-1':[first,'010101'],'MOS-2':[first,'010101'],
+                                     'MCO-1':[first,'010101'],'MCO-2':[second,'020202']}))
+    group = dict(id='test',bts='MCO',niveau=2,date_debut='2026-09-03',date_fin='2028-07-01')
+    assert promotion_room(group,'2027-03-04')['url']==first
+    assert promotion_room(group,'2027-09-03')['url']==second
+    assert promotion_room(group,'2027-08-03') is None
+    assert promotion_room(dict(group,bts='CI'),'2027-09-03') is None
+    assert promotion_room(dict(group,date_fin='2027-07-01'),'2027-01-10')['url']==second
+    html = hub.get(HOME,follow_redirects=True).text
+    page = BeautifulSoup(html,'html.parser')
+    assert page.select_one('.ia-welcome [data-candidate-photo]')
+    assert page.select_one('.ia-room a')['href']==first
+    assert page.select_one('#ia-welcome')['data-space']=='student'
+    assert 'Responsable des BTS' in html and 'Ta responsable BTS' not in html
+    for path in (HOME,'/espace/planning?date=2027-01-16','/espace/cours/now'):
+        html = hub.get(path,follow_redirects=True).text
+        assert first in html and '010101' in html and second not in html
+    with application.db() as conn:
+        conn.execute("UPDATE candidats SET mode='presentiel' WHERE id='alice'")
+    for path in (HOME,'/espace/planning?date=2027-01-16','/espace/cours/now'):
+        html = hub.get(path,follow_redirects=True).text
+        assert 'campus.zoom.us' not in html and '010101' not in html
+
+
+def test_upcoming_lesson_without_teaching_today(trainer_home,monkeypatch):
+    c,_=trainer_home
+    now = datetime(2026,10,20,10,30,tzinfo=pp.PARIS)
+    monkeypatch.setattr(pp,'_now_paris',lambda:now)
+    monkeypatch.setattr(portal_roles,'_now_paris',lambda:now)
+    monkeypatch.setenv('BTS_STUDENT_ZOOM_ROOMS','{"MCO-1":["https://campus.zoom.us/j/101","010101"]}')
+    html = c.get('/formateur').text
+    assert 'Aucun cours aujourd’hui' in html and 'Votre prochain cours' in html
+    assert '26 octobre 2026' in html and '/formateur/planning?date=2026-10-26' in html
+    assert 'Faire l’appel' not in html and 'Cahiers à compléter' not in html
+    assert 'data-space="trainer"' in html
+    assert 'campus.zoom.us' not in html and '010101' not in c.get('/formateur/cours/course').text
+
+
+def test_employer_never_sees_zoom_details_or_early_statistics(env,monkeypatch):
+    monkeypatch.setenv('BTS_STUDENT_ZOOM_ROOMS','{"MOS-1":["https://campus.zoom.us/j/101","010101"]}')
+    with env[1]() as conn:
+        conn.execute("UPDATE candidats SET mode='distanciel' WHERE id='s1'")
+        conn.execute("UPDATE company_students SET start_date='2026-09-01'")
+        item = company_portal.scoped_week(conn,dict(id='s1',nom='Nom',prenom='Prénom',start_date='2026-09-01',end_date=''),date(2027,4,19))
+        assert item['courses'] and 'campus.zoom.us' not in str(item) and '010101' not in str(item)
+    monkeypatch.setattr(company_portal,'today',lambda:date(2026,12,31))
+    html = logged(env).get('/entreprise').text
+    assert 'data-space="company"' in html and '1er janvier 2027' in html
+    assert 'Temps d’absence' not in html and 'Justificatifs en attente' not in html

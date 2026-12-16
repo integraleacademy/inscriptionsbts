@@ -43,8 +43,6 @@ class Calendar:
     def note(self):
         if self.missing_years:
             return 'Calendrier non renseigné pour ' + ', '.join(self.missing_years) + '.'
-        if any('unconfigured' in p.days.values() for p in self.pages):
-            return 'Les jours en violet restent à confirmer.'
         return ''
 
 
@@ -144,6 +142,8 @@ def student_calendar(conn, candidate_id):
                 'closed' in days.values() and 'unconfigured' not in days.values()):
             missing.append(f'{begin.year}–{finish.year}')
             continue
+        # Fill only unclassified weekdays in a published year, after honoring exceptions.
+        days = {day: 'company' if kind=='unconfigured' else kind for day,kind in days.items()}
         pages.append(Year(number, begin, finish, days))
     if not any({'school', 'company'}.intersection(p.days.values()) for p in pages):
         return None

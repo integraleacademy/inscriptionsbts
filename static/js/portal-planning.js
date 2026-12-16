@@ -7,6 +7,9 @@
   const controls = Array.from(app.querySelectorAll('[data-planning-view]'));
   const applyView = view => {
     app.dataset.view = view === 'list' ? 'list' : 'week';
+    app.querySelectorAll('.ia-slot').forEach(slot => {
+      slot.open = app.dataset.view === 'list';
+    });
     controls.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.planningView === app.dataset.view)));
   };
   if (toggle) {
@@ -16,6 +19,30 @@
       applyView(button.dataset.planningView);
       try { localStorage.setItem('academy.portal.planning.view', app.dataset.view); } catch (_) { /* preference is optional */ }
     }));
+  }
+  const pick = app.querySelector('[data-pick-date]');
+  const dates = app.querySelector('#ia-date-panel');
+  const expand = app.querySelector('[data-expand-week]');
+  if (pick && dates && expand) {
+    pick.hidden = expand.hidden = false;
+    dates.hidden = true;
+    const setDates = show => {
+      dates.hidden = !show;
+      pick.setAttribute('aria-expanded', String(show));
+    };
+    pick.addEventListener('click', () => setDates(dates.hidden));
+    const setLarge = large => {
+      document.body.classList.toggle('ia-week-expanded', large);
+      expand.setAttribute('aria-pressed', String(large));
+      expand.textContent = large ? 'Réduire' : 'Agrandir';
+      if (large) window.scrollTo(0,0);
+    };
+    expand.addEventListener('click', () => setLarge(!document.body.classList.contains('ia-week-expanded')));
+    document.addEventListener('keydown', event => {
+      if (event.key !== 'Escape') return;
+      if (!dates.hidden) { setDates(false); pick.focus(); }
+      else if (document.body.classList.contains('ia-week-expanded')) { setLarge(false); expand.focus(); }
+    });
   }
   const updateLiveState = () => {
     const pieces = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).map(item => [item.type,item.value]));

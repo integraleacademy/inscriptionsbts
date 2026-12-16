@@ -1,0 +1,155 @@
+/* The week stays in normal document flow, including date controls and open lessons. */
+.ia-portal #main-content.container:is(main,.candidat){max-width:1760px!important;padding:12px clamp(12px,2.4vw,36px) 50px!important}
+.ia-portal #main-content .ia-schedule,.ia-portal .ia-schedule *{box-sizing:border-box;min-width:0;max-width:100%;overflow-wrap:anywhere}
+.ia-portal #main-content .ia-schedule{display:grid;gap:12px;text-align:left;color:var(--ink);font:500 14px/1.45 Manrope,Arial,sans-serif}
+.ia-portal #main-content .ia-schedule [hidden]{display:none!important}
+.ia-schedule .ui-icon{height:17px;width:17px;flex-shrink:0}
+.ia-schedule :is(.ia-sheet-head,.ia-sheet-tools,.ia-sheet-bar,.ia-views,.ia-date-panel,.ia-date-panel form){
+  display:flex;flex-flow:row wrap;column-gap:8px;row-gap:8px;align-items:center;margin:0
+}
+.ia-schedule :is(.ia-sheet-head,.ia-sheet-bar){justify-content:space-between}
+.ia-schedule .ia-sheet{display:grid;gap:14px;padding:16px;background:white;border-radius:20px;border:1px solid var(--edge);box-shadow:0 6px 18px #1e375308}
+.ia-portal #main-content .ia-schedule :where(.ia-sheet-head h1,.ia-range h2,.ia-col>header h3){
+  color:var(--ink)!important;font:800 28px/1.2 Manrope,Arial,sans-serif!important;letter-spacing:-.03em!important;
+  text-transform:none!important;margin:0!important;padding:0!important;text-align:inherit!important
+}
+.ia-portal #main-content .ia-schedule .ia-range h2{font-size:clamp(16px,1.45vw,22px)!important}
+.ia-portal #main-content .ia-schedule .ia-col>header h3{font-size:16px!important;text-transform:capitalize!important}
+.ia-portal #main-content .ia-schedule small{font-size:12px;color:var(--slate);line-height:1.45}
+.ia-portal #main-content .ia-schedule :is(.ia-sheet-tools,.ia-range,.ia-date-panel) :is(a,button,select,input){
+  appearance:auto;position:static;inset:auto;transform:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  min-height:38px;height:auto;width:auto;white-space:normal;text-align:center;padding:8px 12px!important;margin:0;
+  background:#fff;border:1px solid #d5dfe9;color:#233c58;border-radius:11px;font:700 13px/1.2 Manrope,Arial,sans-serif;
+  text-decoration:none;box-shadow:none;cursor:pointer;letter-spacing:normal
+}
+.ia-portal #main-content .ia-schedule .ia-range a{font:500 24px/1 Arial;width:38px;padding:4px!important}
+.ia-portal #main-content .ia-schedule :is(.ia-sheet-tools,.ia-range,.ia-date-panel) :is(a,button):hover{background:#edf4fb;border-color:#95b1cc}
+.ia-portal #main-content .ia-schedule :is(.ia-views [aria-pressed=true],.ia-date-panel button,[aria-expanded=true],[data-expand-week][aria-pressed=true]){
+  color:#fff!important;background:var(--ink)!important;border-color:var(--ink)!important
+}
+.ia-schedule .ia-views{gap:3px}
+.ia-schedule .ia-range{display:grid;grid-template-columns:38px minmax(0,1fr) 38px;align-items:center;text-align:center;gap:12px}
+.ia-schedule .ia-date-panel{background:var(--soft);border-radius:14px;padding:12px;gap:18px 34px}
+.ia-schedule .ia-date-panel form{align-items:flex-end;padding:0;background:none;border:0;box-shadow:none}
+.ia-schedule .ia-date-panel label{display:grid;gap:4px;font-size:13px;font-weight:650;margin:0}
+.ia-schedule .ia-week,.ia-portal #main-content .co-panel .co-week{
+  display:grid!important;grid-template-columns:repeat(7,minmax(0,1fr))!important;gap:8px;min-width:0!important;overflow:visible!important
+}
+.ia-schedule .ia-col,.ia-portal #main-content .co-week .co-day{min-width:0!important;margin:0;padding:0;overflow-wrap:anywhere;min-height:0;border:1px solid #e3eaf1;border-radius:14px;background:#f8fafc}
+.ia-schedule .ia-col>header{display:flex;flex-wrap:wrap;align-items:center;gap:5px;justify-content:space-between;padding:11px}
+.ia-schedule .ia-col.is-today{background:#fffaf0;border-color:#d6ad61}
+.ia-schedule .ia-col.is-today>header{background:#ffdf9a;border-radius:13px 13px 0 0}
+.ia-schedule .ia-slots{display:grid;gap:6px;padding:6px;align-content:start}
+.ia-portal #main-content .ia-schedule .ia-slots>p{font-size:13px;line-height:1.4;margin:0;color:#516480;padding:7px}
+.ia-portal #main-content .ia-schedule .day-company .ia-slots>p{border-radius:9px;color:#146549;background:#e1f4ec;font-weight:700}
+.ia-schedule .ia-col.is-public-holiday{background:#fff3ec}
+.ia-portal #main-content .ia-schedule .ia-slot{margin:0;padding:0;border:1px solid #dae4ee;border-radius:11px;background:white;box-shadow:none}
+.ia-portal #main-content .ia-schedule .ia-slot summary{
+  display:grid;cursor:pointer;gap:4px;padding:10px 8px;list-style:none;color:var(--ink);border-radius:10px;
+  font:700 13px/1.28 Manrope,Arial,sans-serif;background:#fff
+}
+.ia-schedule .ia-slot summary::-webkit-details-marker{display:none}
+.ia-schedule .ia-slot summary time{font-weight:800;font-size:12px;color:#225c95}
+.ia-schedule .ia-slot summary time::after{content:'+';float:right;font-size:14px}
+.ia-schedule .ia-slot[open] summary time::after{content:'−'}
+.ia-portal #main-content .ia-schedule .ia-slot summary:hover,.ia-portal #main-content .ia-schedule .ia-slot[open] summary{background:#edf4fb}
+.ia-portal #main-content .ia-schedule .ia-slot:has([data-live-state="ongoing"]) summary{color:#fff;background:#233e60}
+.ia-portal #main-content .ia-schedule .ia-slot:has([data-live-state="ongoing"]) summary :is(time,small){color:#ffe0a2}
+.ia-portal #main-content .ia-schedule .ia-slot .portal-course-card{
+  min-width:0!important;border:none!important;box-shadow:none!important;margin:0!important;padding:8px!important;display:flex;flex-direction:column;align-items:stretch;gap:6px
+}
+.ia-schedule[data-view=week] .ia-slot .portal-course-card :is(h3,.portal-course-time){display:none!important}
+.ia-portal #main-content .ia-schedule .ia-slot .portal-course-card :is(a,p,span,div){white-space:normal!important;min-width:0!important;overflow-wrap:anywhere;font-size:12px!important}
+.ia-portal #main-content .ia-schedule .ia-slot .portal-course-card a{width:100%;text-align:center;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;padding:9px 5px!important;height:auto}
+.ia-schedule[data-view=list] .ia-week{grid-template-columns:1fr!important}
+.ia-schedule[data-view=list] .ia-col{display:grid;grid-template-columns:clamp(80px,16vw,160px) minmax(0,1fr);align-items:start}
+.ia-schedule[data-view=list] .ia-slot>summary{display:none!important}
+.ia-schedule[data-view=list] .ia-slots{grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr))}
+.ia-schedule[data-view=list] .ia-col>header,.ia-portal #main-content .co-week .co-day header{border-radius:13px}
+.ia-portal #main-content .co-panel .co-filters{display:flex;flex-flow:row wrap;gap:10px;align-items:flex-end}
+.ia-portal #main-content .co-panel .co-filters :is(label,select,input,button,a){min-width:0;max-width:100%;position:static;white-space:normal}
+.ia-portal #main-content .co-panel .co-filters label:first-child{flex:1 1 270px}
+.ia-portal #main-content .co-panel .co-day :is(time,small,strong,span,p){white-space:normal;overflow-wrap:anywhere;font-size:13px}
+.ia-portal #main-content .co-panel .co-day .co-course{padding:7px;margin:6px}
+.ia-portal.ia-week-expanded #main-content.container{max-width:none!important;padding:10px!important}
+.ia-week-expanded :is(#academy-header,.ia-sheet-head,.footer-signature,.ia-sheet-help),
+.ia-week-expanded #main-content.container :is(.student-portal-nav,.trainer-portal-nav,.ia-help,.trainer-preview-banner){display:none!important}
+@media(max-width:1060px) {
+  .ia-schedule .ia-sheet{padding:10px}
+  .ia-schedule .ia-range{flex:1 1 100%}
+  .ia-schedule .ia-sheet-bar>.ia-sheet-tools{width:100%;justify-content:center}
+  .ia-schedule .ia-week,.ia-portal #main-content .co-panel .co-week{gap:4px}
+  .ia-schedule .ia-slots{padding:3px}
+  .ia-schedule .ia-slot summary time::after{content:none}
+}
+@media(max-width:900px){
+  .ia-schedule .ia-week,.ia-portal #main-content .co-panel .co-week{grid-template-columns:1fr!important;gap:5px}
+  .ia-schedule .ia-col,.ia-portal #main-content .co-panel .co-week .co-day{display:grid;grid-template-columns:clamp(64px,17vw,124px) minmax(0,1fr);align-items:start;gap:1px}
+  .ia-schedule .ia-col>header,.ia-portal #main-content .co-panel .co-day>header{padding:9px 6px;border-radius:13px;display:grid;gap:2px;grid-column:1;grid-row:1/10}
+  .ia-portal #main-content .ia-schedule .ia-col>header h3{font-size:14px!important}
+  .ia-schedule .ia-slots{grid-template-columns:repeat(auto-fit,minmax(min(168px,100%),1fr))}
+  .ia-portal #main-content .ia-schedule .ia-slot summary{padding:7px;gap:3px}
+  .ia-schedule .ia-slot summary time::after{content:'+'}
+  .ia-schedule .ia-slot summary small{display:none}
+  .ia-portal #main-content .ia-schedule .ia-slot[open] summary small{display:block}
+  .ia-portal #main-content .co-panel .co-week .co-day>*:not(header){grid-column:2}
+  .ia-portal #main-content.container:is(main,.candidat){padding:10px 9px 96px!important}
+}
+@media(max-width:620px){
+  .ia-schedule .ia-sheet-tools{gap:5px}
+  .ia-portal #main-content .ia-schedule .ia-range h2{font-size:15px!important}
+  .ia-portal #main-content .ia-schedule .ia-col>header small{display:none}
+  .ia-portal #main-content .ia-schedule .ia-col>header{padding:7px 5px}
+  .ia-portal #main-content .ia-schedule .ia-slots>p{padding:5px}
+  .ia-portal #main-content .ia-schedule .ia-sheet-head>div:first-child{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .ia-portal #main-content .ia-schedule .ia-sheet-head>div:first-child small{font-size:11px}
+  .ia-portal #main-content .ia-schedule .ia-sheet-tools :is(a,button){min-height:34px}
+  .ia-portal #main-content .ia-schedule .ia-slot summary{padding:5px 6px;font-size:12px}
+  .ia-portal #main-content .ia-schedule .ia-col{grid-template-columns:66px minmax(0,1fr)}
+  .ia-portal #main-content .ia-schedule .ia-slots{grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr))}
+  .ia-portal #main-content .ia-schedule{gap:7px}
+  .ia-schedule .ia-sheet{gap:9px;padding:8px}
+  .ia-schedule .ia-range{gap:4px}
+  .ia-portal #main-content .ia-schedule .ia-range small{font-size:11px}
+  .ia-portal #main-content .ia-schedule .ia-sheet-tools :is(a,button){padding:7px 8px!important;font-size:12px}
+  .ia-schedule .ia-sheet-head .ia-sheet-tools{width:100%;flex-wrap:nowrap}
+  .ia-schedule .ia-sheet-head .ia-sheet-tools a{flex:auto}
+  .ia-schedule .ia-sheet-bar>.ia-sheet-tools{display:grid;grid-template-columns:1fr 1fr}
+  .ia-schedule .ia-sheet-tools .ia-views button{flex:1}
+  .ia-portal #main-content .ia-schedule .ia-views button{padding-inline:3px!important}
+  .ia-portal #main-content .ia-schedule .ia-col>header small{font-size:10px}
+  .ia-portal #main-content .ia-schedule .ia-sheet-head h1{font-size:23px!important}
+}
+.ia-portal #main-content .ia-company-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ia-portal #main-content .ia-company-tools>strong{flex:1 1 190px;font-size:17px;overflow-wrap:anywhere}
+.ia-portal #main-content .ia-company-week [hidden]{display:none!important}
+.ia-portal #main-content .ia-company-week summary{cursor:pointer;line-height:1.45}
+.ia-portal #main-content .ia-company-week .ia-company-filter{margin-top:8px;font-size:14px;color:#234e7c;font-weight:650}
+.ia-portal #main-content .ia-company-week .co-filters{margin-block:8px 0}
+.ia-portal #main-content .ia-company-week .co-week-heading{margin:12px auto;gap:8px}
+.ia-portal #main-content .ia-company-week .co-course{display:block}
+.ia-portal #main-content .ia-company-week .co-course summary{display:grid;list-style:none;padding:0}
+.ia-portal #main-content .ia-company-week .co-course summary time::after{content:'+';float:right}
+.ia-portal #main-content .ia-company-week .co-course[open] summary time::after{content:'−'}
+.ia-portal.ia-week-expanded #main-content.container .co-shell :is(.co-heading,.co-tabs,.co-footnote){display:none!important}
+@media(max-width:900px){
+  .ia-portal #main-content .co-panel.ia-company-week{padding:10px}
+  .ia-portal #main-content .co-panel .co-week .co-day>header{grid-row:1/3;min-height:0;padding:7px;gap:2px}
+  .ia-portal #main-content .co-panel .co-week .co-day:has(.co-course)>header{grid-row:1/10}
+  .ia-portal #main-content .co-panel .co-week .co-day>header span{font-size:11px;line-height:1.25}
+  .ia-portal #main-content .co-panel .co-week .co-day>p.co-day-empty{padding:9px 5px;margin:0}
+  .ia-portal #main-content .co-panel .co-week .co-day .co-course{padding:6px;margin:3px}
+  .ia-portal #main-content .co-panel .co-week{gap:4px}
+  .ia-portal #main-content .ia-company-tools .co-button{min-height:34px;padding:8px 12px}
+  .ia-portal #main-content .co-shell{gap:8px}
+  .ia-portal #main-content .co-shell .co-heading{padding:0 6px}
+}
+.ia-portal #main-content .co-panel .co-week .co-day>header{min-height:0}
+.ia-portal #main-content .co-panel .co-week .co-day .co-day-empty{padding:10px 6px;color:#425870}
+.ia-portal #main-content .co-panel .co-week .co-day.company .co-day-empty{font-weight:750;color:#105e4a}
+@media(max-width:900px){
+  .ia-portal #main-content .co-panel .co-week .co-day{grid-template-columns:74px minmax(0,1fr)}
+  .ia-portal #main-content .co-panel .co-week .co-day>header{position:static!important;height:auto;align-self:stretch;align-content:center}
+  .ia-portal #main-content .co-panel .co-week .co-day>header strong{white-space:nowrap}
+  .ia-portal #main-content .co-panel .co-week .co-day .co-day-empty{text-align:left;line-height:1.55}
+}

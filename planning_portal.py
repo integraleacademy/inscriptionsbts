@@ -3,6 +3,7 @@
 A bearer dossier URL never grants timetable access. Every page and PDF resolves
 an existing version-bound login and rebuilds its current promotion scope.
 """
+import campus_rules
 from person_names import person_name
 from contextlib import closing
 from datetime import date, datetime, timedelta
@@ -73,7 +74,7 @@ def _identity_scope(conn, role, identity_id):
         if not promotions:
             row = conn.execute('SELECT statut FROM candidats WHERE id=?', (identity_id,)).fetchone()
             status = (row[0] or '').strip().lower() if row else ''
-            message = ('Ton inscription est confirmée. Aucune promotion active ne correspond encore à ton dossier.'
+            message = ('Ton inscription est confirmée. Ton planning apparaîtra dès que l’école aura indiqué ta classe.'
                        if status in STUDENT_STATUSES else
                        'Confirme ta présence depuis le lien reçu par e-mail pour accéder au planning.'
                        if status == 'reconf_en_cours' else
@@ -103,20 +104,20 @@ def _safe_warnings(course, allowed_promotions):
             message = 'Formateur à confirmer.'
             public_code = 'trainer_unconfirmed'
         elif 'holiday' in code:
-            message = 'Ce cours tombe un jour férié ; une confirmation de l’école est nécessaire.'
+            message = 'Ce cours tombe un jour férié. L’école doit confirmer la date.'
             public_code = 'public_holiday'
         elif 'subject' in code and 'budget' not in code:
             message = 'Matière à confirmer.'
             public_code = 'subject_unconfirmed'
         else:
-            message = 'Informations du cours en cours de confirmation.'
+            message = 'L’école doit encore préciser les détails de ce cours.'
             public_code = 'incomplete'
         if not any(item['message'] == message for item in result):
             result.append({'code': public_code, 'message': message})
     if not course.get('room_id') and not any('room' in item['code'] for item in result):
         result.append({'code': 'room_missing', 'message': 'Salle à confirmer.'})
     if course.get('incomplete') and not course.get('warnings') and not result:
-        result.append({'code': 'incomplete', 'message': 'Informations du cours en cours de confirmation.'})
+        result.append({'code': 'incomplete', 'message': 'L’école doit encore préciser les détails de ce cours.'})
     return result
 
 
@@ -160,14 +161,15 @@ def _courses(conn, role, identity_id, promotions, start, end, now=None):
         if not groups:
             continue
         item = _course_dto(course, groups, role, now)
+        item['tracking'] = campus_rules.tracked(course['date']) and campus_rules.tracked(now.date().isoformat())
         if role == 'student':
             from student_course_details import student_details
-            item.update(student_details(conn, identity_id, course))
+            item.update(student_details(conn, identity_id, course, promotions))
         courses.append(item)
     return courses
 
 
-def _days(conn, promotions, courses, start, end):
+def _days(conn, promotions, courses, start, end, role):
     calendars = [(promotion, *_calendar(conn, promotion['id'])) for promotion in promotions]
     days = []
     cursor = start
@@ -182,12 +184,16 @@ def _days(conn, promotions, courses, start, end):
             kind, day_label = 'school', 'À l’école'
         elif len(states) == 1:
             kind = states[0]['kind']
-            day_label = states[0].get('label') or _DAY_LABELS.get(kind, 'Aucun cours prévu')
+            if role == 'student':
+                kind = campus_rules.alternance_kind(kind,cursor,promotions[0])
+            day_label = 'En entreprise' if kind=='company' else states[0].get('label') or _DAY_LABELS.get(kind, 'Aucun cours prévu')
         elif states and all(state['kind'] == states[0]['kind'] for state in states):
             kind = states[0]['kind']
             day_label = _DAY_LABELS.get(kind, 'Aucun cours prévu')
         else:
             kind, day_label = 'unconfigured', 'Aucun cours prévu'
+        if kind == 'unconfigured' and cursor.weekday()>=5 and promotions:
+            day_label = 'Week-end'
         days.append(dict(date=key, label=_date_label(cursor), date_label=_date_label(cursor), short_label=_date_label(cursor, True),
                          kind=kind, day_label=day_label, public_holiday=bool(name), courses=day_courses))
         cursor += timedelta(days=1)
@@ -200,7 +206,7 @@ def get_portal_week(conn, role, identity_id, day=None):
     end = start + timedelta(days=6)
     scope = _identity_scope(conn, role, identity_id)
     courses = _courses(conn, role, identity_id, scope['promotions'], start, end)
-    days = _days(conn, scope['promotions'], courses, start, end)
+    days = _days(conn, scope['promotions'], courses, start, end, role)
     base = '/formateur/planning' if role == 'trainer' else '/espace/planning'
     promotions = [dict(id=item['id'], name=item['nom'], bts=item['bts']) for item in scope['promotions']]
     total = sum(course['duration_minutes'] for course in courses)
@@ -246,7 +252,7 @@ def get_portal_today(conn, role, identity_id):
     courses = _courses(conn, role, identity_id, scope['promotions'], start, end, now)
     todays = [course for course in courses if course['date'] == today.isoformat()]
     upcoming = [course for course in courses if course['date'] > today.isoformat()][:3]
-    week = _days(conn, scope['promotions'], courses, start, start + timedelta(days=6) if role == 'student' else today)
+    week = _days(conn, scope['promotions'], courses, start, start + timedelta(days=6) if role == 'student' else today, role)
     day = week[(today - start).days]
     return dict(role=role, today=today.isoformat(), today_label=_date_label(today),
                 planning_url='/formateur/planning' if role == 'trainer' else '/espace/planning',

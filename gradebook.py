@@ -46,6 +46,40 @@ def migrate_homework_scope(conn, homework_id):
                  (course['date'] if course else row['due_date'], homework_id))
 
 
+def teaching_rights(conn, trainer_id):
+    """Match the actual annual allocations, never the whole diploma catalogue."""
+    return [dict(row) for row in conn.execute("""
+        SELECT DISTINCT l.subject_id AS id, cat.name, a.promotion_id, y.start_date, y.end_date
+        FROM planning_subjects a
+        JOIN trainers t ON t.id=a.trainer_id AND t.active=1
+        JOIN promotions p ON p.id=a.promotion_id AND p.active=1
+        JOIN trainer_promotions tp ON tp.trainer_id=a.trainer_id AND tp.promotion_id=p.id
+        JOIN planning_subject_catalog_links l ON l.planning_subject_id=a.id
+        JOIN planning_subject_catalog cat ON cat.id=l.subject_id
+        JOIN planning_subject_diplomas d ON d.subject_id=l.subject_id AND d.diploma_code=p.bts
+        JOIN planning_subject_periods sp ON sp.subject_id=a.id
+        JOIN planning_periods y ON y.id=sp.period_id AND y.promotion_id=p.id
+        WHERE a.trainer_id=? AND y.start_date>=p.date_debut AND y.end_date<=p.date_fin
+        ORDER BY cat.name, y.start_date""",(trainer_id,))]
+
+
+def check_subjects(conn, trainer_id, groups, day, *, course=False):
+    """An assignment to a class or a substitute lesson alone does not grant grading rights."""
+    rights = teaching_rights(conn, trainer_id)
+    if not groups or not day:
+        raise PlanningError('Aucune matière affectée à cette date.', status=403)
+    for group in groups:
+        sid, pid = group['subject_id'], group['promotion_id']
+        if course:
+            row = conn.execute("""SELECT l.subject_id FROM planning_subject_catalog_links l
+                JOIN planning_subjects a ON a.id=l.planning_subject_id
+                WHERE a.id=? AND a.trainer_id=? AND a.promotion_id=?""",(sid,trainer_id,pid)).fetchone()
+            sid = row[0] if row else None
+        if not any(r['id']==sid and r['promotion_id']==pid and r['start_date']<=day<=r['end_date']
+                   for r in rights):
+            raise PlanningError('Vous ne pouvez noter que vos matières pour cette promotion à la date choisie.', status=403)
+
+
 def groups_for(conn, homework_id, role, identity_id):
     allowed = {p['id'] for p in _identity_scope(conn, role, identity_id)['promotions']}
     return [dict(row) for row in conn.execute('''SELECT g.promotion_id,g.subject_id,p.nom,p.bts,s.name
@@ -61,6 +95,12 @@ def access(conn, homework_id, role, identity_id):
     groups = groups_for(conn, homework_id, role, identity_id)
     if not groups:
         raise PlanningError('Évaluation introuvable dans votre espace.', status=404)
+    if role=='trainer':
+        # No partial edits on a shared assignment after any of its grants is revoked.
+        count = conn.execute('SELECT COUNT(*) FROM teaching_homework_groups WHERE homework_id=?',(homework_id,)).fetchone()[0]
+        if count != len(groups):
+            raise PlanningError('Une affectation a changé. Contactez l’école.', status=403)
+        check_subjects(conn,identity_id,groups,row['evaluation_date'])
     return dict(row, groups=groups, subject_name=' · '.join(dict.fromkeys(g['name'] for g in groups)),
                 promotion_names=' · '.join(dict.fromkeys(g['nom'] for g in groups)))
 
@@ -106,8 +146,9 @@ def save(conn, trainer_id, data):
             raise ValueError()
     except (TypeError, ValueError):
         raise PlanningError('Choisissez une date valide pour le devoir ou l’évaluation.') from None
+    check_subjects(conn, trainer_id, groups, evaluation_date)
     metadata = dict(data, due_date=evaluation_date if kind == 'evaluation' else data.get('due_date'))
-    course = dict(id=old['course_id'] if old else '', date='1900-01-01', groups=groups)
+    course = dict(id=old['course_id'] if old else '', date='1900-01-01', groups=groups, from_gradebook=True)
     homework_id = t.save_homework(conn, course, trainer_id, metadata)
     if not old:
         conn.executemany('INSERT INTO teaching_homework_groups VALUES(?,?,?)',
@@ -127,9 +168,10 @@ def register_gradebook(app, *, connect, person, guard, check_csrf, csrf, secure,
         who, identity_id = person(role)
         with closing(connect()) as conn:
             scope = _identity_scope(conn, role, identity_id)
-            subjects = subject_catalog.subjects(conn) if role == 'trainer' else []
-            codes = {p['bts'] for p in scope['promotions']}
-            subjects = [dict(id=s['id'], name=s['name'], diploma_codes=s['diploma_codes']) for s in subjects if codes.intersection(s['diploma_codes'])]
+            subjects = teaching_rights(conn,identity_id) if role=='trainer' else []
+            if role=='trainer':
+                eligible = {entry['promotion_id'] for entry in subjects}
+                scope['promotions'] = [p for p in scope['promotions'] if p['id'] in eligible]
             rows = conn.execute('SELECT id FROM teaching_homework WHERE trainer_id=? ORDER BY evaluation_date DESC,created_at DESC', (identity_id,)) if role == 'trainer' else conn.execute('SELECT id FROM teaching_homework WHERE published=1 ORDER BY evaluation_date DESC,created_at DESC')
             items = []
             for row in rows.fetchall():

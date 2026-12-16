@@ -14,7 +14,9 @@ from test_company_portal import env as company_env, admin, logged as company_log
 
 
 @pytest.fixture
-def env(company_env, tmp_path):
+def env(company_env, tmp_path, monkeypatch):
+    from datetime import date
+    monkeypatch.setattr(workspace,'today',lambda:date(2027,5,10))
     app, db, mails = company_env
     with db() as conn:
         candidate_access._schema(conn)
@@ -66,16 +68,16 @@ def review(env,decision='accepted',comment='Justificatif vérifié.'):
 
 def test_list_has_all_periods_only_own_events_and_one_menu(env):
     with env[1]() as conn:
-        conn.execute("INSERT INTO student_attendance VALUES('old','s1','2025-01-02',510,520,'late','unjustified',1,0,'now','now')")
+        conn.execute("INSERT INTO student_attendance VALUES('old','s1','2027-01-02',510,520,'late','unjustified',1,0,'now','now')")
     reply=student(env).get('/espace/absences')
     assert reply.status_code==200
     assert '/espace/absences/a1' in reply.text and '/espace/absences/old' in reply.text
     assert '/espace/absences/a2' not in reply.text
     assert reply.text.count('aria-label="Navigation de l’espace étudiant"')==1
     assert 'Choisir un espace' not in reply.text
-    assert '05/01/2025' not in reply.text
-    assert '02/01/2025' in reply.text
-    assert '/espace/absences/old' not in student(env).get('/espace/absences?month=2026-10').text
+    assert '05/01/2027' not in reply.text
+    assert '02/01/2027' in reply.text
+    assert '/espace/absences/old' not in student(env).get('/espace/absences?month=2027-04').text
     assert student(env).get('/espace/absences?month=2026-13').status_code==400
     assert 'no-store' in reply.headers['Cache-Control']
 
@@ -100,7 +102,7 @@ def test_submit_pending_review_and_student_company_projection(env):
     assert 'data-absence-form' not in done.text
     with env[1]() as conn:
         assert conn.execute("SELECT justification FROM student_attendance WHERE id='a1'").fetchone()[0]=='justified'
-    company=company_logged(env).get('/entreprise?tab=attendance&month=2026-10')
+    company=company_logged(env).get('/entreprise?tab=attendance&month=2027-04')
     assert 'Justifié' in company.text
     for private in ('arret.pdf','Document couvrant','illness','Justificatif vérifié'):
         assert private not in company.text
@@ -190,7 +192,7 @@ def test_admin_correction_reopens_review_and_prevents_reassignment(env):
     assert send(student(env)).status_code==303;assert review(env).status_code==303
     with env[1]() as conn:
         event=dict(conn.execute("SELECT * FROM student_attendance WHERE id='a1'").fetchone())
-    data=dict(csrf_token='admin-csrf',record_id='a1',version=event['version'],candidate_id='s2',date='2026-10-20',start='09:00',end='10:30',kind='absence',justification='justified')
+    data=dict(csrf_token='admin-csrf',record_id='a1',version=event['version'],candidate_id='s2',date='2027-04-20',start='09:00',end='10:30',kind='absence',justification='justified')
     assert admin(env).post('/admin/assiduite',data=data).status_code==400
     data['candidate_id']='s1'
     assert admin(env).post('/admin/assiduite',data=data).status_code==303
@@ -266,3 +268,18 @@ def test_total_document_limit_and_deleted_absence(env,monkeypatch):
     assert client.get('/espace/absences/a1').status_code==404
     assert client.get('/espace/absences/documents/'+doc).status_code==404
     assert '/espace/absences/a1' not in client.get('/espace/absences').text
+def test_old_absences_stay_private_and_unchanged_after_launch(env,monkeypatch):
+    from datetime import date
+    with env[1]() as conn:
+        conn.execute("INSERT INTO student_attendance VALUES('archived','s1','2026-12-31',510,520,'late','unjustified',1,0,'now','now')")
+        conn.execute("UPDATE company_students SET start_date='2026-09-01'")
+    c = student(env)
+    assert c.get('/espace/absences/archived').status_code==404
+    assert 'archived' not in c.get('/espace/absences').text
+    assert '2026-12-31' not in company_logged(env).get('/entreprise/absences.csv?month=2026-12').text
+    monkeypatch.setattr(workspace,'today',lambda:date(2026,12,31))
+    html = c.get('/espace/absences').text
+    assert '1er janvier 2027' in html and 'sw-attendance-stats' not in html
+    assert c.get('/espace/absences/a1').status_code==404
+    with env[1]() as conn:
+        assert conn.execute("SELECT deleted FROM student_attendance WHERE id='archived'").fetchone()[0]==0
