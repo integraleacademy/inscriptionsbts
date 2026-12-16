@@ -220,11 +220,14 @@ def test_zoom_is_per_course_and_presence_is_never_assumed(campus):
         course=dict(conn.execute("SELECT * FROM planning_courses WHERE id='course'").fetchone())
         assert student_details(conn,'onsite',course)['zoom_url']==''
         assert student_details(conn,'remote',course)['zoom_url']==course['zoom_url']
+        assert student_details(conn,'remote',course)['attendance_status']=='not_applicable'
+        course['date']='2027-04-26'
+        conn.execute("UPDATE planning_courses SET date='2027-04-26' WHERE id='course'")
         assert student_details(conn,'remote',course)['attendance_status']=='unrecorded'
         conn.execute("INSERT INTO teaching_rollcalls VALUES('course',1,'now','now','t1')")
         conn.execute("INSERT INTO teaching_attendance VALUES('course','remote','present',0,NULL,NULL)")
         assert student_details(conn,'remote',course)['attendance_label']=='Présent'
-        conn.execute("INSERT INTO student_attendance(id,candidate_id,date,start_min,end_min,kind,justification,created_at,updated_at) VALUES('a','remote','2026-10-26',540,660,'absence','pending','now','now')")
+        conn.execute("INSERT INTO student_attendance(id,candidate_id,date,start_min,end_min,kind,justification,created_at,updated_at) VALUES('a','remote','2027-04-26',540,660,'absence','pending','now','now')")
         assert student_details(conn,'remote',course)['attendance_label']=='Absent'
 
 
@@ -249,7 +252,7 @@ def test_student_pages_never_expose_onsite_zoom(campus):
             assert page.status_code==200
             if cid=='onsite': assert 'school.zoom.us' not in page.text
             elif '/pedagogie' not in path: assert 'school.zoom.us' in page.text
-            assert 'Appel non renseigné' in page.text
+            assert 'Appel non renseigné' not in page.text
         assert student.get('/espace/absences/guide').status_code==200
     anonymous=application.app.test_client()
     assert anonymous.get('/espace/absences/guide').status_code==302

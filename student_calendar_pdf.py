@@ -19,12 +19,11 @@ LEFT, RIGHT = 26, WIDTH - 26
 NAVY, INK, SOFT, BLUE = '#11294B', '#152F4C', '#445F79', '#134F94'
 STYLES = {
     'school': ('Centre de formation', '#174F90', '#FFFFFF'),
-    'company': ('Entreprise', '#D6F1E8', '#095C4A'),
+    'company': ('En entreprise', '#D6F1E8', '#095C4A'),
     'weekend': ('Week-end', '#E9EEF3', '#50687D'),
     'public_holiday': ('Férié en semaine', '#FFE2A8', '#77420B'),
     'holiday': ('Vacances', '#CFEAF9', '#245375'),
     'closed': ('Fermeture', '#F6DBD8', '#803938'),
-    'unconfigured': ('À confirmer', '#F3ECFC', '#684990'),
     'outside': ('Hors période', '#F8F9FB', '#8392A3'),
 }
 ASSETS = Path(__file__).parent / 'assets'
@@ -168,7 +167,7 @@ class Sheet:
                 self.text(x+cell/2, top+height/2-2.7, 'LMMJVSD'[day.weekday()], 6.7, fg, kind == 'school', 'center')
                 self.text(x+cell/2, top+height/2+6.6, number, 8.5, fg, kind in ('school','company','public_holiday'), 'center')
             ranges = _ranges(kinds)
-            label = ' / '.join(ranges) or ('À confirmer' if 'unconfigured' in kinds else '—')
+            label = ' / '.join(ranges) or '—'
             lines = [label]
             if pdfmetrics.stringWidth(label, BOLD, 8.6) > summary_width-6:
                 split = (len(ranges)+1)//2
@@ -187,12 +186,10 @@ class Sheet:
         self.text(LEFT, 528, f'Début du cycle de la promotion le {_long(calendar.start)}.', 9.4)
         self.text(LEFT, 541, f'Fin du cycle le {_long(calendar.end)}.', 9.4)
         x = 426
-        incomplete = 'unconfigured' in page.days.values()
-        notice = calendar.note if calendar.missing_years or incomplete else ''
-        self.text(x, 512, 'Dates à confirmer' if notice else 'Périodes de formation', 10.8, NAVY, True)
+        notice = calendar.note
+        self.text(x, 512, 'Calendrier de la promotion' if notice else 'Périodes de formation', 10.8, NAVY, True)
         self.text(x, 528, notice or 'Pour les examens, les dates de ta convocation font foi.', 9.4, limit=RIGHT-x)
-        self.text(x, 541, 'Les jours en violet restent à confirmer.' if incomplete and calendar.missing_years
-                  else 'Consulte ton planning hebdomadaire pour les horaires de cours.', 9.4, limit=RIGHT-x)
+        self.text(x, 541, 'Consulte ton planning de la semaine pour connaître les horaires de cours.', 9.4, limit=RIGHT-x)
         self.box(LEFT, 554, RIGHT-LEFT, .6, '#B1C4D7')
         self.text(LEFT, 572, 'INTÉGRALE ACADEMY' + ('    /    RNCP ' + placement.rncp if placement.rncp else ''), 8.5, NAVY, True)
         self.text(WIDTH/2, 572, 'Ce calendrier prévisionnel ne justifie pas les heures réalisées.', 8.6, SOFT, align='center')

@@ -1,7 +1,9 @@
 <section class="ia-home ia-company">
+  {% set show_attendance=tracking_open and tracked_month %}
   <div class="ia-box">
+    {% if show_attendance %}
     <div class="ia-row"><h2>Assiduité en formation</h2>
-      <form class="ia-month" method="get"><input type="hidden" name="tab" value="students"><input type="month" name="month" min="1900-01" max="2200-12" value="{{ month }}" aria-label="Mois du relevé" required><button class="ia-btn">Afficher</button></form>
+      <form class="ia-month" method="get"><input type="hidden" name="tab" value="students"><input type="month" name="month" min="2027-01" max="2200-12" value="{{ month }}" aria-label="Mois du relevé" required><button class="ia-btn">Afficher</button></form>
     </div>
     <div class="ia-stats">
       <a href="{{ company_home }}?tab=attendance&amp;month={{ month }}"><span>Absences</span><strong>{{ summary.absences }}</strong></a>
@@ -9,8 +11,11 @@
       <a href="{{ company_home }}?tab=attendance&amp;month={{ month }}"><span>Retards</span><strong>{{ summary.late_minutes }} min</strong></a>
       <a href="{{ company_home }}?tab=attendance&amp;month={{ month }}"><span>Justificatifs en attente</span><strong>{{ summary.pending }}</strong></a>
     </div>
-    <div class="ia-row"><small>Seuls les événements saisis par l’école pendant le rattachement sont comptabilisés.</small>
+    <div class="ia-row"><small>Ce relevé indique les absences et les retards de vos alternants pendant les cours.</small>
       <a class="ia-link" href="{{ attendance_csv_url }}?month={{ month }}">{{ icon('download') }} Exporter le relevé CSV</a></div>
+    {% else %}<h2>Absences et retards</h2><p>Le suivi des heures de formation commence le 1er janvier 2027.</p>
+      {% if tracking_open %}<a class="ia-link" href="{{ company_home }}?tab=students">Voir le mois en cours</a>{% endif %}
+    {% endif %}
   </div>
   <div class="ia-row"><h2>Mes alternants <span class="ia-number" data-company-total aria-live="polite">{{ students|length }}</span></h2>
   <label class="ia-search">{{ icon('search') }}<input type="search" data-company-search placeholder="Nom, BTS, tuteur…" autocomplete="off" aria-label="Rechercher un alternant"></label></div>
@@ -18,14 +23,14 @@
     {% for s in students %}
     <article class="ia-box" data-company-row="{{ person_name(s.nom,s.prenom) }} {{ s.bts }} {{ s.promotion_name or '' }} {{ s.tutor or '' }}">
       <div class="ia-row"><div class="ia-person"><span class="ia-initials">{{ person_initials(s.nom,s.prenom) }}</span><span><b>{{ person_name(s.nom,s.prenom) }}</b><small>{{ s.promotion_name or program_name(s.bts) ~ ' · Promotion à confirmer' }}</small></span></div>
-        <span class="ia-chip{% if s.day_type not in ['En formation','En entreprise'] %} ia-neutral{% endif %}">{{ icon('calendar') }} {{ s.day_type }} aujourd’hui</span></div>
+        <span class="ia-chip{% if s.day_type not in ['En formation','En entreprise'] %} ia-neutral{% endif %}">{{ icon('calendar') }} {{ s.day_type }}{{ '' if s.day_type in ['Planning à confirmer','Planning à venir','Week-end'] else ' aujourd’hui' }}</span></div>
       <div class="ia-data">{{ study_mode(s.mode) }}{% if s.tutor %} · Tuteur ou tutrice {{ s.tutor }}{% endif %}
-      <small>Rattachement du {{ s.start_date[8:10] }}/{{ s.start_date[5:7] }}/{{ s.start_date[:4] }}{% if s.end_date %} au {{ s.end_date[8:10] }}/{{ s.end_date[5:7] }}/{{ s.end_date[:4] }}{% else %} · fin non renseignée{% endif %}</small></div>
-      {% if s.counts.absent or s.counts.late %}<p>{{ s.counts.absent//60 }} h {{ '%02d'|format(s.counts.absent%60) }} d’absence · {{ s.counts.late }} min de retard{% if s.counts.pending %} · {{ s.counts.pending }} en attente{% endif %}</p>
-      {% else %}<p>Aucun événement enregistré pour ce mois.</p>{% endif %}
+      <small>Du {{ s.start_date[8:10] }}/{{ s.start_date[5:7] }}/{{ s.start_date[:4] }}{% if s.end_date %} au {{ s.end_date[8:10] }}/{{ s.end_date[5:7] }}/{{ s.end_date[:4] }}{% else %} · fin non renseignée{% endif %}</small></div>
+      {% if show_attendance %}{% if s.counts.absent or s.counts.late %}<p>{{ s.counts.absent//60 }} h {{ '%02d'|format(s.counts.absent%60) }} d’absence · {{ s.counts.late }} min de retard{% if s.counts.pending %} · {{ s.counts.pending }} en attente{% endif %}</p>
+      {% else %}<p>Aucune absence et aucun retard ce mois-ci.</p>{% endif %}{% endif %}
       <div class="ia-actions">
         <a class="ia-btn ia-primary" href="{{ company_home }}?tab=planning&amp;student={{ s.id }}">{{ icon('calendar') }} Voir le planning</a>
-        <a class="ia-btn" href="{{ company_home }}?tab=attendance&amp;student={{ s.id }}&amp;month={{ month }}">Absences et retards</a>
+        {% if show_attendance %}<a class="ia-btn" href="{{ company_home }}?tab=attendance&amp;student={{ s.id }}&amp;month={{ month }}">Absences et retards</a>{% endif %}
         <a class="ia-link" href="{{ planning_pdf_url }}?student={{ s.id }}">{{ icon('download') }} Semaine en PDF</a>
       </div>
     </article>

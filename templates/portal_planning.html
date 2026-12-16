@@ -5,27 +5,62 @@
 {% block content %}
 {% set schedule = portal_planning %}
 {% set is_teacher = schedule.role == 'trainer' %}
-<div class="portal-planning-app" data-portal-planning data-view="week">
-  <header class="portal-planning-heading"><div><p class="portal-planning-kicker">INTÉGRALE ACADEMY · {{ 'ÉQUIPE PÉDAGOGIQUE' if is_teacher else 'ESPACE ÉTUDIANT' }}</p><h1>Mon <em>planning.</em></h1><p>{{ 'Vos interventions, vos promotions et vos salles, au même endroit.' if is_teacher else 'Tous tes cours, tes horaires et tes salles, au même endroit.' }}</p>{% if schedule.promotion_label %}<span class="portal-planning-promotion">{{ icon('book') }} {{ schedule.promotion_label }}</span>{% endif %}</div><div class="portal-heading-side">
-    <div class="sw-planning-files">
-      {% if not is_teacher and schedule.calendar %}
-      <a class="portal-planning-button primary" href="{{ url_for('student_calendar_document', download=1) }}">{{ icon('download') }} Calendrier d’alternance · PDF</a>
-      {% if schedule.calendar.note %}<small>{{ schedule.calendar.note }}</small>{% endif %}
-      {% endif %}
-      {% if schedule.pdf_url %}<a class="portal-planning-button" href="{{ g.student_preview_prefix }}{{ schedule.pdf_url }}" target="_blank" rel="noopener">{{ icon('file') }} {{ 'Ouvrir le PDF' if is_teacher else 'Planning de la semaine · PDF' }}</a>{% endif %}
+<div class="ia-schedule" data-portal-planning data-view="week">
+  <header class="ia-sheet-head">
+    <div><h1>Mon planning</h1>{% if schedule.promotion_label %}<small>{{ schedule.promotion_label }}</small>{% endif %}</div>
+    <div class="ia-sheet-tools">
+      {% if not is_teacher and schedule.calendar %}<a href="{{ url_for('student_calendar_document', download=1) }}">{{ icon('download') }} Calendrier d’alternance · PDF</a>{% endif %}
+      {% if schedule.pdf_url %}<a href="{{ g.student_preview_prefix }}{{ schedule.pdf_url }}" target="_blank" rel="noopener">{{ icon('file') }} {{ 'Ouvrir le PDF' if is_teacher else 'Planning de la semaine · PDF' }}</a>{% endif %}
     </div>
-    <div class="portal-week-summary"><span>{{ icon('clock') }}</span><div><b>{{ schedule.summary.courses }} cours</b><small>{% set total_minutes = schedule.summary.minutes|int %}{{ total_minutes // 60 }} h{% if total_minutes % 60 %} {{ '%02d'|format(total_minutes % 60) }}{% endif %} cette semaine</small></div></div></div></header>
-  <section class="portal-planning-calendar" aria-labelledby="portal-week-title">
-    <div class="portal-planning-toolbar"><div class="portal-week-navigation"><a class="portal-icon-button" href="{{ g.student_preview_prefix }}{{ schedule.previous_url }}" aria-label="Semaine précédente">‹</a><div><p class="portal-planning-kicker">{{ 'VOTRE SEMAINE' if is_teacher else 'TA SEMAINE' }}</p><h2 id="portal-week-title">{{ schedule.week_label }}</h2></div><a class="portal-icon-button" href="{{ g.student_preview_prefix }}{{ schedule.next_url }}" aria-label="Semaine suivante">›</a></div><div class="portal-planning-tools"><a class="portal-planning-button" href="{{ g.student_preview_prefix }}{{ schedule.today_url }}">Aujourd’hui</a><form method="get" action="{{ g.student_preview_prefix }}{{ schedule.planning_url }}/mois" class="portal-month-jump"><label for="portal-month">Mois<select name="month" id="portal-month">{% for month in ['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'] %}<option value="{{ '%02d'|format(loop.index) }}"{% if loop.index == schedule.date_input[5:7]|int %} selected{% endif %}>{{ month }}</option>{% endfor %}</select></label><label for="portal-year">Année<select name="year" id="portal-year">{% for year in range(1900,2201) %}<option value="{{ year }}"{% if year == schedule.date_input[:4]|int %} selected{% endif %}>{{ year }}</option>{% endfor %}</select></label><button class="portal-planning-button primary" type="submit">Afficher</button></form><details class="portal-precise-date"><summary>Choisir une date précise</summary><form method="get" action="{{ g.student_preview_prefix }}{{ schedule.planning_url }}" class="portal-date-jump"><label for="portal-date">Date<input id="portal-date" type="date" name="date" min="1900-01-01" max="2200-12-31" value="{{ schedule.date_input }}" required></label><button class="portal-planning-button" type="submit">Aller</button></form></details></div></div>
-    <div class="portal-calendar-caption"><p>{{ icon('clock') }} Horaires affichés en heure de Paris</p><div class="portal-view-switch" data-portal-view-switch role="group" aria-label="Affichage du planning" hidden><button type="button" data-planning-view="week" aria-pressed="true">Semaine</button><button type="button" data-planning-view="list" aria-pressed="false">Liste</button></div><div class="portal-planning-legend"><span><i class="holiday"></i>Jour férié</span><span><i class="incomplete"></i>À confirmer</span></div></div>
-    {% if schedule.empty_message and not schedule.courses %}<div class="portal-planning-empty" role="status"><span>{{ icon('book') }}</span><p>{{ schedule.empty_message }}</p></div>{% endif %}
-    <div class="portal-week-scroll"><div class="portal-week-grid">
-      {% for day in schedule.days %}<section class="portal-planning-day{% if day.date == schedule.today %} is-today{% endif %}{% if day.public_holiday or day.kind == 'public_holiday' %} is-public-holiday{% endif %} day-{{ day.kind }}" aria-label="{{ day.label }}">
-        <header class="portal-day-heading"><div><h3>{{ day.short_label|default(day.label) }}</h3>{% if day.date == schedule.today %}<span class="portal-today-tag">Aujourd’hui</span>{% endif %}</div>{% if day.day_label %}<p>{{ day.day_label }}</p>{% endif %}</header>
-        <div class="portal-day-courses">{% for course in day.courses %}{{ portal_course(course, schedule.role) }}{% else %}<p class="portal-day-empty">{% if day.public_holiday or day.kind == 'public_holiday' %}Jour férié{% elif day.kind == 'company' %}En entreprise{% elif day.kind == 'holiday' %}Vacances{% elif day.kind == 'closed' %}Pas de cours{% else %}Aucun cours programmé{% endif %}</p>{% endfor %}</div>
-      </section>{% endfor %}
-    </div></div>
+  </header>
+  {% if schedule.calendar and schedule.calendar.note %}<small>{{ schedule.calendar.note }}</small>{% endif %}
+  <section class="ia-sheet" aria-labelledby="portal-week-title">
+    <div class="ia-sheet-bar">
+      <div class="ia-range">
+        <a href="{{ g.student_preview_prefix }}{{ schedule.previous_url }}" aria-label="Semaine précédente">‹</a>
+        <div><h2 id="portal-week-title">{{ schedule.week_label }}</h2>
+          <small>{{ schedule.summary.courses }} cours · {% set total_minutes = schedule.summary.minutes|int %}{{ total_minutes // 60 }} h{% if total_minutes % 60 %} {{ '%02d'|format(total_minutes % 60) }}{% endif %} cette semaine · Heure de Paris</small></div>
+        <a href="{{ g.student_preview_prefix }}{{ schedule.next_url }}" aria-label="Semaine suivante">›</a>
+      </div>
+      <div class="ia-sheet-tools">
+        <a href="{{ g.student_preview_prefix }}{{ schedule.today_url }}">Aujourd’hui</a>
+        <button type="button" class="ia-pick" data-pick-date aria-controls="ia-date-panel" aria-expanded="false" hidden>{{ icon('calendar') }} Choisir une date</button>
+        <div class="ia-views" data-portal-view-switch role="group" aria-label="Affichage du planning" hidden>
+          <button type="button" data-planning-view="week" aria-pressed="true">Semaine</button>
+          <button type="button" data-planning-view="list" aria-pressed="false">Liste</button>
+        </div>
+        <button type="button" data-expand-week aria-pressed="false" hidden>Agrandir</button>
+      </div>
+    </div>
+    <div class="ia-date-panel" id="ia-date-panel">
+      <form method="get" action="{{ g.student_preview_prefix }}{{ schedule.planning_url }}/mois" class="ia-month-form"><label for="portal-month">Mois<select name="month" id="portal-month">{% for month in ['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'] %}<option value="{{ '%02d'|format(loop.index) }}"{% if loop.index == schedule.date_input[5:7]|int %} selected{% endif %}>{{ month }}</option>{% endfor %}</select></label><label for="portal-year">Année<select name="year" id="portal-year">{% for year in range(1900,2201) %}<option value="{{ year }}"{% if year == schedule.date_input[:4]|int %} selected{% endif %}>{{ year }}</option>{% endfor %}</select></label><button  type="submit">Afficher</button></form>
+      <form method="get" action="{{ g.student_preview_prefix }}{{ schedule.planning_url }}" class="ia-date-form"><label for="portal-date">Choisir une date précise<input id="portal-date" type="date" name="date" min="1900-01-01" max="2200-12-31" value="{{ schedule.date_input }}" required></label><button  type="submit">Aller</button></form>
+    </div>
+    {% if schedule.empty_message and not schedule.courses %}<p role="status">{{ schedule.empty_message }}</p>{% endif %}
+    <div class="ia-week">
+      {% for day in schedule.days %}
+      <section class="ia-col day-{{ day.kind }}{% if day.date==schedule.today %} is-today{% endif %}{% if day.public_holiday %} is-public-holiday{% endif %}" aria-label="{{ day.label }}">
+        <header><h3>{{ day.short_label|default(day.label) }}</h3>
+          {% if day.date==schedule.today %}<small>Aujourd’hui</small>{% endif %}
+        </header>
+        <div class="ia-slots">
+          {% for course in day.courses %}
+          <details class="ia-slot{% if course.kind=='event' %} ia-event{% endif %}">
+            <summary>
+              <time>{{ course.start }} – {{ course.end }}</time>
+              <strong>{{ course.display_subject_name or course.subject_name or course.title or 'Cours' }}</strong>
+              {% if is_teacher and course.promotion_names %}<small>{{ course.promotion_names|join(' · ') }}</small>{% endif %}
+              {% if course.zoom_url or course.room_name %}<small>{{ 'Zoom' if course.zoom_url else course.room_name }}</small>{% endif %}
+            </summary>
+            {{ portal_course(course,schedule.role) }}
+          </details>
+          {% else %}<p>{{ day.day_label if day.kind not in ('school','unconfigured') else 'Horaires à venir' if day.kind=='school' and not is_teacher else 'Pas de cours' }}</p>
+          {% endfor %}
+        </div>
+      </section>
+      {% endfor %}
+    </div>
+    {% if schedule.courses %}<small class="ia-sheet-help">{{ 'Cliquez' if is_teacher else 'Clique' }} sur un cours pour voir les détails.</small>{% endif %}
   </section>
-  <p class="portal-planning-footer">{{ icon('shield') }} {{ 'Seuls les cours qui vous sont affectés apparaissent dans ce planning.' if is_teacher else 'Ce planning correspond à la promotion à laquelle tu es affecté.' }} Les modifications de l’équipe pédagogique sont visibles dès l’actualisation de la page.</p>
 </div>
 {% endblock %}

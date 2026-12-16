@@ -141,6 +141,8 @@ def test_wallet_bundle_has_two_individually_signed_faces_with_distinct_stable_id
     bundle_path = PASS + 'es'
     page = BeautifulSoup(documents.get(PAGE).data, 'html.parser')
     assert page.select_one(f'a[href="{bundle_path}"] img')
+    home=BeautifulSoup(documents.get('/espace/mon-dossier',follow_redirects=True).data,'html.parser')
+    assert home.select_one(f'a[href="{bundle_path}"] img[src$="ajouter-a-cartes-apple.svg"]')
     paths = {side: page.select_one(f'#student-card-{side} a[href$=".pkpass"]')['href'] for side in ('recto', 'verso')}
     response = documents.get(bundle_path)
     assert response.status_code == 200 and response.mimetype == 'application/vnd.apple.pkpasses'

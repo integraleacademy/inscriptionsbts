@@ -3,6 +3,7 @@
 All money is represented as integer cents. Unknowns remain unknown. A planning
 match is never an authorization to pay, nor proof of the trainer's attendance.
 """
+import campus_rules
 from collections import Counter
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
@@ -269,8 +270,12 @@ def reconcile(data, context, basis):
                     used.update(c['id'] for c in selected)
                 if any(c['incomplete'] for c in selected):
                     flag('incomplete_planning', 'Au moins une séance est incomplète dans le planning.')
-                if any(not c['rollcall_at'] and not c['journal_at'] for c in selected):
-                    flag('delivery_unconfirmed', 'Ni appel finalisé ni cahier de texte renseigné pour certaines séances. Réalisation à confirmer, sans conclure à une absence.')
+                unconfirmed = [c for c in selected if not c['rollcall_at'] and not c['journal_at']]
+                if unconfirmed:
+                    reason = ('Certaines séances sont antérieures au début du suivi des présences. Vérifiez leur réalisation auprès de l’école.'
+                              if all(not campus_rules.tracked(c['date']) for c in unconfirmed)
+                              else 'L’appel et le cahier de texte ne sont pas renseignés pour certaines séances. Vérifiez que ces cours ont bien eu lieu.')
+                    flag('delivery_unconfirmed', reason)
                 rates = {c['rate_cents'] for c in selected}
                 if None not in rates:
                     theoretical = rounded(sum(Decimal(c['minutes']) * c['rate_cents'] / 60 for c in selected))

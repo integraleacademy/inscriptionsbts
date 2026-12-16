@@ -24,6 +24,8 @@ def open_from_sheet(client, cid):
 @pytest.fixture
 def school(client, monkeypatch):
     monkeypatch.setattr(application.app, 'secret_key', 'student-preview-tests-only')
+    from datetime import date
+    monkeypatch.setattr('student_workspace.today',lambda:date(2027,1,6))
     seed(2026, 'alice')
     seed(2026, 'bob')
     with application.db() as conn:
@@ -34,7 +36,7 @@ def school(client, monkeypatch):
             conn.execute('INSERT INTO companies(id,name,contact,email,created_at,updated_at) VALUES(?,?,?,?,?,?)',
                          (cid, 'Entreprise ' + cid, 'Tuteur', cid + '@entreprise.test', 'now', 'now'))
             conn.execute('INSERT INTO company_students VALUES(?,?,?,?,?,?)', (cid, cid, '2026-10-01', None, 'Tuteur', 'now'))
-            conn.execute("INSERT INTO student_attendance VALUES(?,?, '2026-10-05',540,600,'absence','pending',1,0,'now','now')",
+            conn.execute("INSERT INTO student_attendance VALUES(?,?, '2027-01-05',540,600,'absence','pending',1,0,'now','now')",
                          (f'absence-{cid}', cid))
     return client
 

@@ -13,11 +13,11 @@ from test_student_workspace import env, company_env, student, admin, pdf, send, 
 def batch_env(env):
     with env[1]() as conn:
         for event,day,begin,end,kind,status in (
-            ('b1','2026-10-21',510,600,'absence','pending'),
-            ('b2','2026-10-21',780,900,'absence','unjustified'),
-            ('b3','2026-11-02',510,525,'late','pending'),
-            ('done','2026-10-22',510,600,'absence','justified'),
-            ('gone','2026-10-23',510,600,'absence','pending'),
+            ('b1','2027-04-21',510,600,'absence','pending'),
+            ('b2','2027-04-21',780,900,'absence','unjustified'),
+            ('b3','2027-05-02',510,525,'late','pending'),
+            ('done','2027-04-22',510,600,'absence','justified'),
+            ('gone','2027-04-23',510,600,'absence','pending'),
         ):
             conn.execute("INSERT INTO student_attendance VALUES(?,'s1',?,?,?,?,?,1,?,'now','now')",
                          (event,day,begin,end,kind,status,int(event=='gone')))
@@ -73,7 +73,7 @@ def test_one_request_one_file_all_periods_and_one_admin_decision(batch_env):
     for event in ('a1','b1','b2','b3'):
         page=client.get('/espace/absences/'+event)
         assert page.status_code==200 and '4 événements de cette demande' in page.text
-        assert '20/10/2026' in page.text and '02/11/2026' in page.text
+        assert '20/04/2027' in page.text and '02/05/2027' in page.text
         assert 'periode.pdf' in page.text and 'En cours de traitement' in page.text
     queue=admin(batch_env).get('/admin/assiduite/justificatifs')
     assert queue.text.count('Examiner →')==1
@@ -162,7 +162,7 @@ def test_correction_on_non_anchor_reopens_entire_request(batch_env):
     with batch_env[1]() as conn:
         event=dict(conn.execute("SELECT * FROM student_attendance WHERE id='b2'").fetchone())
     values=dict(csrf_token='admin-csrf',record_id='b2',version=event['version'],candidate_id='s1',
-                date='2026-10-21',start='13:00',end='15:30',kind='absence',justification='justified')
+                date='2027-04-21',start='13:00',end='15:30',kind='absence',justification='justified')
     assert admin(batch_env).post('/admin/assiduite',data=values).status_code==303
     with batch_env[1]() as conn:
         assert all(e['justification']=='pending' for e in workspace.linked_events(conn,request_record(batch_env)['id']))

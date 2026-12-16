@@ -1,4 +1,5 @@
 """Private student attendance, evidence review, and linked employer information."""
+import campus_rules
 from contextlib import closing
 from datetime import datetime
 from functools import wraps
@@ -63,7 +64,7 @@ def ensure_workspace_schema(conn):
 def linked_events(conn, request_id):
     return [dict(row) for row in conn.execute('''SELECT a.* FROM absence_request_events l
         JOIN student_attendance a ON a.id=l.attendance_id AND a.candidate_id=l.candidate_id
-        WHERE l.request_id=? AND a.deleted=0 ORDER BY a.date,a.start_min,a.id''', (request_id,))]
+        WHERE l.request_id=? AND a.deleted=0 AND a.date>=? ORDER BY a.date,a.start_min,a.id''', (request_id,campus_rules.TRACKING_START))]
 
 
 def event_submission(conn, event):
@@ -131,11 +132,13 @@ def attendance_scope(identity):
 
 
 def student_events(conn, identity):
+    if not campus_rules.tracked(today().isoformat()):
+        return []
     scope, key = attendance_scope(identity)
     rows = []
     for row in conn.execute(f'''SELECT a.*,c.bts FROM student_attendance a
         JOIN candidats c ON c.id=a.candidate_id
-        WHERE a.candidate_id IN ({scope}) AND a.deleted=0 ORDER BY a.date DESC,a.start_min DESC,a.id''', (key,)):
+        WHERE a.candidate_id IN ({scope}) AND a.deleted=0 AND a.date>=? ORDER BY a.date DESC,a.start_min DESC,a.id''', (key,campus_rules.TRACKING_START)):
         item = dict(row)
         submission = event_submission(conn, item)
         item['state'], item['state_label'] = state_for(item, submission)
@@ -262,7 +265,9 @@ def register_student_workspace(app, db_connect, uploads_dir, require_admin):
             abort(403, 'Reconnecte-toi à ton espace étudiant.')
 
     def event_for(conn, event_id, identity=None):
-        event = conn.execute('SELECT * FROM student_attendance WHERE id=? AND deleted=0', (event_id,)).fetchone()
+        if not campus_rules.tracked(today().isoformat()):
+            abort(404)
+        event = conn.execute('SELECT * FROM student_attendance WHERE id=? AND deleted=0 AND date>=?', (event_id,campus_rules.TRACKING_START)).fetchone()
         if not event:
             abort(404)
         if identity:
@@ -392,11 +397,13 @@ def register_student_workspace(app, db_connect, uploads_dir, require_admin):
             abort(400)
         visible = [r for r in rows if (not month or r['date'].startswith(month)) and (not state or r['state']==state)]
         return page('student_absences.html', title='Mes absences · Espace étudiant', rows=visible, total=len(rows),
-                    summary=summary, month=month, selected_state=state, can_group=any(r['can_group'] for r in rows))
+                    summary=summary, month=month, tracking_open=campus_rules.tracked(today().isoformat()), selected_state=state, can_group=any(r['can_group'] for r in rows))
 
     @app.route('/espace/absences/justifier', methods=['GET','POST'])
     @student_required
     def student_absence_bulk(identity):
+        if not campus_rules.tracked(today().isoformat()):
+            return redirect(url_for('student_absences'),code=303)
         error, written = '', []
         selected = list(dict.fromkeys(request.form.getlist('events'))) if request.method == 'POST' else []
         with closing(connect()) as conn:
@@ -485,7 +492,7 @@ def register_student_workspace(app, db_connect, uploads_dir, require_admin):
                 a.kind,c.nom,c.prenom,c.mode,c.bts FROM absence_requests r
                 JOIN absence_request_events l ON l.request_id=r.id
                 JOIN student_attendance a ON a.id=l.attendance_id AND a.candidate_id=l.candidate_id AND a.deleted=0
-                JOIN candidats c ON c.id=r.candidate_id GROUP BY r.id ORDER BY r.submitted_at DESC''')]
+                JOIN candidats c ON c.id=r.candidate_id WHERE a.date>=? GROUP BY r.id ORDER BY r.submitted_at DESC''',(campus_rules.TRACKING_START,))]
         counts = {key:sum(r['status']==key for r in rows) for key in STATES}
         return page('admin_absence_requests.html', title='Justificatifs étudiants · Administration',
                     rows=[r for r in rows if status=='all' or r['status']==status], counts=counts, selected_status=status)

@@ -41,7 +41,7 @@
     $('ta-selection-count').textContent = count ? count + ' jour' + (count > 1 ? 's' : '') + ' sélectionné' + (count > 1 ? 's' : '') : 'Aucun jour sélectionné';
     $('ta-selection-hint').textContent = action === 'unavailable'
       ? 'Les cours déjà programmés vous seront signalés avant toute suppression.'
-      : 'Seuls vos blocages personnels seront retirés. Les cours supprimés ne sont pas recréés.';
+      : 'Les cours déjà supprimés devront être reprogrammés par l’école.';
     $('ta-save').disabled = busy || !count;
     $('ta-clear').disabled = busy || !count;
     $('ta-previous').disabled = busy || !!count || Number(data.year) <= 1900;
@@ -61,8 +61,8 @@
       button.disabled = !selectable(dayMap.get(button.dataset.taDate));
     });
     $('ta-instructions').textContent = action === 'unavailable'
-      ? 'Cliquez sur les jours où vous êtes indisponible, ou faites glisser pour en sélectionner plusieurs. Vos choix seront appliqués après enregistrement.'
-      : 'Sélectionnez vos jours d’indisponibilité pour les libérer. Les blocages de l’équipe pédagogique resteront en place.';
+      ? 'Cliquez sur une date ou faites glisser la souris pour choisir plusieurs jours, puis cliquez sur « Enregistrer mes dates ».'
+      : 'Sélectionnez les jours où vous pouvez de nouveau donner cours. Seule l’école peut modifier les dates qu’elle a bloquées.';
   }
 
   function render() {
@@ -115,7 +115,7 @@
         button.classList.toggle('is-today', date === data.today);
         if (date === data.today) button.setAttribute('aria-current', 'date');
         const details = [label(date)];
-        if (date < (data.today || '1900-01-01')) details.push('Date passée : déclaration indisponible');
+        if (date < (data.today || '1900-01-01')) details.push('Cette date est passée.');
         if (day.public_holiday) details.push('Jour férié : ' + day.public_holiday);
         if (day.own_unavailable) details.push('Votre indisponibilité');
         if (day.admin_unavailable) details.push(day.partial ? 'Indisponibilité partielle indiquée par l’équipe' : 'Indisponibilité indiquée par l’équipe');
@@ -217,14 +217,14 @@
     const destructive = courses.length > 0;
     dialog.classList.toggle('is-routine', !destructive);
     $('ta-confirm-eyebrow').textContent = destructive ? 'DES COURS SONT DÉJÀ PROGRAMMÉS' : 'VÉRIFIONS ENSEMBLE';
-    $('ta-confirm-title').textContent = destructive ? 'Attention à vos cours prévus.' : (action === 'available' ? 'Vous êtes de nouveau disponible.' : 'Ces dates sont pour vous.');
+    $('ta-confirm-title').textContent = destructive ? 'Des cours vont être supprimés.' : (action === 'available' ? 'Vous êtes de nouveau disponible à ces dates ?' : 'Confirmer ces jours d’indisponibilité ?');
     const daysWithCourses = [...new Set(courses.map(course => course.date))].sort();
     const courseDates = daysWithCourses.slice(0, 3).map(date => shortFormatter.format(dateObject(date))).join(', ');
     $('ta-confirm-description').textContent = destructive
       ? 'Vous avez déjà des cours programmés le ' + courseDates + (daysWithCourses.length > 3 ? ' et à d’autres dates sélectionnées' : '') + '. Confirmez-vous cette indisponibilité ? Les cours ci-dessous seront supprimés de tous les plannings.'
       : action === 'available'
-        ? 'Votre indisponibilité personnelle sera retirée sur ces dates. Les cours précédemment supprimés ne seront pas recréés.'
-        : 'Ces jours seront bloqués pour vos prochaines interventions. Aucun cours programmé ne sera supprimé.';
+        ? 'L’école pourra vous proposer des cours à ces dates. Les cours déjà supprimés ne seront pas rétablis automatiquement.'
+        : 'L’école verra que vous ne pouvez pas donner cours ces jours-là. Aucun cours n’est prévu à ces dates.';
     const dates = Array.isArray(result.dates) ? result.dates : [...selection].sort();
     $('ta-confirm-summary').textContent = dates.length + ' jour' + (dates.length > 1 ? 's' : '') + ' · ' + dates.map(date => shortFormatter.format(dateObject(date))).join(' · ');
     const list = $('ta-conflict-courses'); list.replaceChildren();
@@ -340,7 +340,7 @@
   window.addEventListener('academy:planning-changed', event => {
     event.preventDefault();
     if (!selection.size && !busy && !isOpen()) loadYear(data.year, true);
-    else notice('Le planning a été modifié. Votre sélection est conservée ; la liste des cours sera vérifiée à nouveau avant enregistrement.');
+    else notice('Le planning a été modifié. Vos dates restent sélectionnées. Nous vérifierons les cours avant d’enregistrer.');
   });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) loadYear(data.year, true); });
   render();

@@ -35,6 +35,22 @@
     if (contact && one('.ia-adviser')) contact.open = false;
   }
 
+  const expand = one('[data-company-expand]');
+  if (expand) {
+    expand.hidden = false;
+    const setLarge = large => {
+      document.body.classList.toggle('ia-week-expanded', large);
+      expand.setAttribute('aria-pressed',String(large));
+      expand.textContent = large ? 'Réduire' : 'Agrandir';
+      if (large) window.scrollTo(0,0);
+    };
+    expand.addEventListener('click',()=>setLarge(!document.body.classList.contains('ia-week-expanded')));
+    document.addEventListener('keydown',e=>{
+      if (e.key==='Escape' && document.body.classList.contains('ia-week-expanded')) {
+        setLarge(false); expand.focus();
+      }
+    });
+  }
   const search = one('[data-company-search]');
   if (search) {
     const simplify = value => value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
@@ -73,7 +89,10 @@
         if (status.textContent !== label) status.textContent = label;
         lesson.classList.toggle('ia-feature', next === lesson);
         const zoom = one('[data-zoom]',lesson);
-        if (zoom) zoom.hidden = ended;
+        if (zoom) {
+          zoom.hidden = ended;
+          if (zoom.nextElementSibling?.matches('small')) zoom.nextElementSibling.hidden = ended;
+        }
       }
     }
     for (const lesson of all('[data-teacher-lesson]')) {
@@ -132,7 +151,7 @@
     if (!tasks.length) {
       const clear = document.createElement('p');
       clear.className = 'ia-clear';
-      clear.textContent = 'Aucune action en attente';
+      clear.textContent = 'Tout est à jour.';
       todo.append(clear);
     }
     tasks.forEach((task,index) => {

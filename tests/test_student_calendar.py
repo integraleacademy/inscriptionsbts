@@ -64,7 +64,7 @@ def test_document_and_week_links_download_current_online_dates_only(assigned):
     first, second = read(response)
     for page in (first, second):
         assert 'Alice DUPONT' in page and 'BTS MOS' in page and 'Entreprise test' in page
-        assert 'À confirmer' in page and 'Calendrier prévisionnel' in page
+        assert 'À confirmer' not in page and 'En entreprise' in page and 'Calendrier prévisionnel' in page
         for word in ('MARTIN','private note','Personne privée','example.test','Tutor','01/11/2026','secret'):
             assert word not in page
     assert '2026 – 2027' in first and '14–18 / 22–24' in first
@@ -86,7 +86,7 @@ def test_public_holidays_leap_days_and_shared_lessons_without_private_content(as
                 conn.execute("INSERT INTO planning_course_groups VALUES(?,'alice','s')", (key,))
         first, second = student_calendar(conn, 'alice').pages
         assert first.days[date(2027,3,1)] == 'school'
-        assert first.days[date(2027,3,2)] == first.days[date(2027,3,3)] == 'unconfigured'
+        assert first.days[date(2027,3,2)] == first.days[date(2027,3,3)] == 'company'
         assert second.days[date(2027,9,10)] == 'company'
         assert second.days[date(2027,9,25)] == 'weekend'
         assert second.days[date(2027,11,11)] == 'public_holiday'
@@ -134,7 +134,7 @@ def test_closed_year_is_distinct_from_missing_dates(assigned):
         conn.execute("""INSERT INTO planning_calendar_rules VALUES
                      ('end','alice','2027-09-01','2028-07-01','[0,1,2,3,4]','closed','private note')""")
     first, second = read(assigned.get(URL))
-    assert 'À confirmer' in first and 'Fermeture' in second and 'À confirmer' not in second
+    assert 'À confirmer' not in first and 'En entreprise' in first and 'Fermeture' in second and 'À confirmer' not in second
     assert 'Calendrier non renseigné' not in first
 
 

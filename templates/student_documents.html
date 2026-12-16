@@ -30,6 +30,7 @@
       <h2 id="card-heading">Ma carte d’étudiant des métiers</h2>
       {% if card_error %}
       <p class="sw-school-document-notice">{{ card_error }}</p>
+      <p>Tu pourras l’ajouter à Cartes Apple dès qu’elle sera prête.</p>
       {% else %}
       <p>Du {{ card.start.strftime('%d/%m/%Y') }} au {{ card.end.strftime('%d/%m/%Y') }}{% if card.signed %} · Copie signée{% endif %}</p>
       <div class="sw-card-tools">
@@ -43,6 +44,8 @@
       <p class="sw-card-instruction">Le bouton ajoute les deux faces de ta carte du ministère. Pour agrandir une face depuis Cartes, ouvre les détails de la carte, puis « Carte en grand ».</p>
       {% elif wallet_error %}
       <p class="sw-school-document-notice" role="status">{{ wallet_error }}</p>
+      {% else %}
+      <p class="sw-school-document-notice">L’ajout à Cartes Apple est momentanément indisponible. Tu peux présenter ta carte en grand ou télécharger le PDF.</p>
       {% endif %}
       <div class="sw-card-faces">
         {% for face, label in [('recto', 'Recto'), ('verso', 'Verso')] %}

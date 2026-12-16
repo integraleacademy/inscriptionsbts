@@ -1,0 +1,185 @@
+{% extends 'base.html' %}
+{% from 'ui_icons.html' import icon %}
+{% block page_styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/admin-reports.css') }}?v=1">{% endblock %}
+{% macro export_link(file, label, cid=None, primary=False) %}
+  <a class="rc-btn{% if primary %} rc-primary{% endif %}" data-export
+     href="{{ url_for('admin_grade_export', document=file, promotion=promotion.id, semestre=term.number, etudiant=cid) }}">{{ icon('download') }}{{ label }}</a>
+{% endmacro %}
+{% macro hidden_fields(action) %}
+  <input type="hidden" name="csrf_token" value="{{ campus_csrf() }}">
+  <input type="hidden" name="action" value="{{ action }}">
+  <input type="hidden" name="debut" value="{{ term.start }}">
+  <input type="hidden" name="fin" value="{{ term.end }}">
+{% endmacro %}
+{% macro average(value) %}{{ grade_number(value) }}{% if value is not none %}<small> / 20</small>{% endif %}{% endmacro %}
+{% block content %}
+<div class="rc">
+  <header class="rc-line rc-head">
+    <div>
+      {% if student %}<a class="rc-link" href="{{ url_for('admin_reports', promotion=promotion.id, semestre=term.number) }}">{{ icon('arrow-left') }} Toute la promotion</a>
+      {% else %}<p class="rc-eyebrow">Suivi pédagogique</p>{% endif %}
+      <h1>{{ student.name if student else 'Notes et bulletins' }}</h1>
+      {% if student %}<p>Relevé de notes · {{ promotion.nom }}</p>{% endif %}
+    </div>
+    {% if student %}
+    <div class="rc-actions">
+      {{ export_link('releve.pdf', 'Relevé de notes PDF', student.id) }}
+      {{ export_link('bulletin.pdf', 'Bulletin PDF' if student.eligible else 'Aperçu du bulletin PDF', student.id, True) }}
+    </div>
+    {% elif report and report.eligible %}
+    <div class="rc-batch">
+      {{ export_link('promotion.zip', 'Télécharger les bulletins (' ~ report.eligible ~ ')', primary=True) }}
+      <p>Un PDF par étudiant dans un fichier ZIP.</p>
+    </div>
+    {% endif %}
+  </header>
+
+  {% if promotion %}
+  <div class="rc-panel rc-filters">
+    {% if student %}
+      <form method="get" class="rc-chooser">
+        <input type="hidden" name="promotion" value="{{ promotion.id }}">
+        <input type="hidden" name="semestre" value="{{ term.number }}">
+        <label>Étudiant<select name="etudiant">{% for s in report.students %}
+          <option value="{{ s.id }}" {% if s.id == student.id %}selected{% endif %}>{{ s.name }}</option>
+        {% endfor %}</select></label>
+        <button class="rc-btn" type="submit">Voir</button>
+      </form>
+    {% else %}
+      <form method="get" class="rc-chooser">
+        <label>Promotion<select name="promotion">{% for p in promotions %}
+          <option value="{{ p.id }}" {% if p.id == promotion.id %}selected{% endif %}>{{ p.nom }}</option>
+        {% endfor %}</select></label>
+        <button class="rc-btn" type="submit">Voir</button>
+      </form>
+    {% endif %}
+    {% if term %}
+    <nav class="rc-terms" aria-label="Choisir le semestre">
+      {% for t in terms %}
+        <a href="{{ url_for('admin_reports', promotion=promotion.id, semestre=t.number, etudiant=student.id if student else None) }}"
+           {% if t == term %}aria-current="page"{% endif %}>Semestre {{ t.number }}<small>{{ t.year_label }}</small></a>
+      {% endfor %}
+    </nav>
+    <div class="rc-dates">
+      <span>{{ icon('calendar') }} Du {{ term.start|dmy }} au {{ term.end|dmy }}</span>
+      {% if not student %}
+      <details>
+        <summary>Modifier les dates</summary>
+        <form method="post" action="{{ url_for('admin_reports', promotion=promotion.id, semestre=term.number) }}">
+          {{ hidden_fields('dates') }}
+          <label>Fin du semestre {{ term.number if term.number % 2 else term.number - 1 }} incluse
+            <input name="date_fin" type="date" min="{{ term.year_start }}" max="{{ term.last_cutoff }}" value="{{ term.cutoff }}" required>
+          </label>
+          <p>Le semestre suivant commence le lendemain. Ce réglage s’applique à toute la promotion pour {{ term.year_label }}. Il ne modifie ni les notes ni le planning.</p>
+          <button type="submit" class="rc-btn rc-primary">Enregistrer les dates</button>
+        </form>
+      </details>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  {% if not term %}
+    <section class="rc-panel rc-empty"><h2>{{ 'Dates de formation à compléter' if promotion else 'Aucune promotion active' }}</h2>
+      <p>Renseignez la période de formation dans <a href="/admin/promotions">Promotions</a> pour afficher les semestres.</p></section>
+  {% else %}
+  <section class="rc-summary" aria-label="Résultats du semestre">
+    {% if student %}
+    <div><p>Moyenne générale</p><strong>{{ average(student.average) }}</strong></div>
+    <div><p>Notes prises en compte</p><strong>{{ student.count }}</strong></div>
+    {% else %}
+    <div><p>Étudiants</p><strong>{{ report.students|length }}</strong></div>
+    <div><p>Bulletins avec résultats</p><strong>{{ report.eligible }}<small> sur {{ report.students|length }}</small></strong></div>
+    {% endif %}
+    <div><p>Évaluations publiées</p><strong>{{ report.assignment_count }}</strong></div>
+    <div><p>Moyenne de la classe</p><strong>{{ average(report.average) }}</strong></div>
+  </section>
+  {% if report.draft_count %}
+    <p class="rc-warning">{{ report.draft_count }} évaluation{{ 's' if report.draft_count > 1 }} en brouillon. Seuls les résultats publiés par les formateurs figurent dans les relevés et bulletins.</p>
+  {% endif %}
+  {% if not student %}
+    <section class="rc-panel rc-directory">
+      <div class="rc-line">
+        <h2>Relevés de notes</h2>
+        <label class="rc-search" hidden>{{ icon('search') }}<input type="search" aria-label="Rechercher un étudiant" placeholder="Rechercher un étudiant" autocomplete="off"></label>
+      </div>
+      {% if not report.students %}
+        <div class="rc-empty"><h3>Aucun étudiant inscrit dans cette promotion.</h3><a class="rc-link" href="{{ url_for('admin_enrollments', promotion=promotion.id) }}">Vérifier les inscriptions {{ icon('arrow') }}</a></div>
+      {% else %}
+        {% if not report.eligible %}
+          <p class="rc-info">Aucun résultat publié pour ce semestre. Ouvrez un relevé pour préparer les appréciations ou téléchargez un aperçu du bulletin.</p>
+        {% elif report.eligible < report.students|length %}
+          <p class="rc-info">Le fichier ZIP contient uniquement les bulletins avec au moins une note, une absence à une évaluation ou une dispense.</p>
+        {% endif %}
+        <table class="rc-table">
+          <thead><tr><th>Étudiant</th><th>Notes</th><th>Moyenne</th><th>Appréciation générale</th><th><span class="sr-only">Documents</span></th></tr></thead>
+          <tbody>
+          {% for s in report.students %}
+            {% set detail = url_for('admin_reports', promotion=promotion.id, semestre=term.number, etudiant=s.id) %}
+            <tr data-student="{{ s.name }}">
+              <th scope="row"><a href="{{ detail }}">{{ s.name }}</a></th>
+              <td data-label="Notes">{{ s.count }}</td>
+              <td data-label="Moyenne"><b>{{ average(s.average) }}</b></td>
+              <td data-label="Appréciation"><span class="rc-pill {{ 'rc-done' if s.overall }}">{{ 'Renseignée' if s.overall else 'Non renseignée' }}</span></td>
+              <td><div class="rc-actions">
+                <a class="rc-link" href="{{ detail }}" aria-label="Voir le relevé de {{ s.name }}">Voir le relevé {{ icon('arrow') }}</a>
+                {{ export_link('bulletin.pdf', 'Bulletin PDF' if s.eligible else 'Aperçu PDF', s.id) }}
+              </div></td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        <p id="rc-no-match" class="rc-empty" hidden>Aucun étudiant ne correspond à cette recherche.</p>
+      {% endif %}
+    </section>
+  {% else %}
+    {% if not student.eligible %}<p class="rc-info">Aucun résultat publié pour cet étudiant. L’aperçu permet de vérifier le bulletin avant la saisie des notes.</p>{% endif %}
+    <form method="post" id="rc-comments" action="{{ url_for('admin_reports', promotion=promotion.id, semestre=term.number, etudiant=student.id) }}">
+      {{ hidden_fields('appreciations') }}
+      <input type="hidden" name="version" value="{{ student.version }}">
+      <div class="rc-line rc-subject-head">
+        <h2>Résultats par matière</h2>
+        <div class="rc-actions">
+          <a class="rc-link" href="#bilan">{{ icon('edit') }} Appréciation générale</a>
+          <a class="rc-link" href="{{ url_for('admin_candidate_sheet', cid=student.id) }}#pedagogie">Fiche de l’étudiant {{ icon('arrow') }}</a>
+        </div>
+      </div>
+      {% for row in student.subjects %}
+        <details class="rc-panel rc-subject" {% if row.grades or row.comment %}open{% endif %}>
+          <summary>
+            <span>{{ row.subject.name }}<small>{{ row.subject.trainers or 'Aucun formateur renseigné' }}</small></span>
+            <span>{{ average(row.average) }}<small>Classe · {{ grade_number(row.subject.average) }}</small></span>
+            {{ icon('chevron-down') }}
+          </summary>
+          {% for g in row.grades %}
+          <div class="rc-grade">
+            <div><b>{{ g.title }}</b><p>{{ g.day|dmy }}{% if g.trainer %} · {{ g.trainer }}{% endif %} · Coef. {{ g.coef_label }}</p></div>
+            <b>{{ g.label }}</b>
+            {% if g.comment %}<p class="rc-comment">{{ g.comment }}</p>{% endif %}
+          </div>
+          {% else %}<p class="rc-muted">Aucune évaluation publiée pour cette matière.</p>{% endfor %}
+          <label class="rc-field">Appréciation du bulletin · {{ row.subject.name }}
+            <textarea name="matiere_{{ row.subject.id }}" maxlength="500" rows="2" placeholder="Appréciation du semestre pour cette matière (facultatif)">{{ row.comment }}</textarea>
+          </label>
+        </details>
+      {% else %}<p class="rc-info">Aucune matière au planning ni évaluation publiée sur cette période.</p>{% endfor %}
+      <section id="bilan" class="rc-panel rc-general">
+        <div class="rc-line">
+          <h2><label for="rc-overall">Appréciation générale du bulletin</label></h2>
+          <button class="rc-btn rc-primary" type="submit">Enregistrer les appréciations</button>
+        </div>
+        <textarea id="rc-overall" name="generale" rows="3" maxlength="1200" placeholder="Bilan du semestre, progrès et conseils pour la suite…">{{ student.overall }}</textarea>
+        <p>Les appréciations que vous saisissez ici figurent sur le bulletin PDF. Les commentaires des formateurs restent sur le relevé détaillé.</p>
+      </section>
+      <div class="rc-save" hidden><span role="status">Modifications en attente</span>
+        <button class="rc-btn" type="reset">Annuler</button>
+        <button class="rc-btn rc-primary" type="submit">Enregistrer les appréciations</button>
+      </div>
+    </form>
+  {% endif %}
+    <p class="rc-method">Chaque note publiée est ramenée sur 20 et pondérée par son coefficient. Les absences, les dispenses et les travaux non notés ne comptent pas dans la moyenne. La moyenne de classe tient compte des étudiants ayant au moins une note.</p>
+  {% endif %}
+</div>
+<script src="{{ url_for('static', filename='js/admin-reports.js') }}?v=1" defer></script>
+{% endblock %}

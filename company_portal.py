@@ -4,6 +4,7 @@ Companies only receive a projection of their linked students, within the link's
 period. No application documents, personal notes or medical reasons are exposed.
 Every route/export rechecks grants and account version. Admin writes are atomic.
 """
+import campus_rules
 from person_names import person_name
 from calendar import monthrange
 from contextlib import closing
@@ -144,10 +145,11 @@ def scoped_week(conn, student, day):
         return day >= student['start_date'] and (not student['end_date'] or day <= student['end_date'])
     for course in week['courses']:
         course.pop('zoom_url', None)
+        course.pop('zoom_code', None)
     week['courses'] = [c for c in week['courses'] if allowed(c['date'])]
     for day in week['days']:
         if not allowed(day['date']):
-            day.update(courses=[], kind='unconfigured', day_label='Hors période de rattachement', public_holiday=False)
+            day.update(courses=[], kind='unconfigured', day_label='Hors période d’alternance', public_holiday=False)
     minutes = sum(c['duration_minutes'] for c in week['courses'])
     week['summary'] = dict(courses=len(week['courses']), hours=minutes/60, minutes=minutes)
     week['heading'] = 'Planning de ' + person_name(student['nom'],student['prenom'])
@@ -155,10 +157,12 @@ def scoped_week(conn, student, day):
 
 
 def attendance_rows(conn, start, end, students=None):
+    if not campus_rules.tracked(today().isoformat()):
+        return []
     query = '''SELECT a.id,a.candidate_id,a.date,a.start_min,a.end_min,a.kind,a.justification,a.version,
         c.nom,c.prenom,c.mode,c.bts FROM student_attendance a JOIN candidats c ON c.id=a.candidate_id
         WHERE a.deleted=0 AND a.date BETWEEN ? AND ?'''
-    args = [start, end]
+    args = [max(start, campus_rules.TRACKING_START), end]
     if students is not None:
         if not students:
             return []
@@ -730,7 +734,7 @@ def register_company_portal(app, db_connect, send_mail, require_admin, upload_di
                     company_preview=preview, company_home=url_for('company_dashboard', **request.view_args),
                     planning_pdf_url=url_for('company_planning_pdf', **request.view_args),
                     attendance_csv_url=url_for('company_attendance_csv', **request.view_args),
-                    selected_student=selected_student, active_tab=tab, week=week, rows=rows, summary=summary, month=month, day_label=today().strftime("%d/%m/%Y"),
+                    selected_student=selected_student, active_tab=tab, week=week, rows=rows, summary=summary, month=month, tracking_open=campus_rules.tracked(today().isoformat()), tracked_month=campus_rules.tracked(end), day_label=today().strftime("%d/%m/%Y"),
                     previous=(selected_day-timedelta(days=7)).isoformat(), following=(selected_day+timedelta(days=7)).isoformat())
 
     @app.route('/admin/assiduite', methods=['GET', 'POST'])
@@ -753,6 +757,8 @@ def register_company_portal(app, db_connect, send_mail, require_admin, upload_di
                     if not candidate or (candidate['statut'] or '').strip().lower() not in STATUSES:
                         raise ValueError('Sélectionnez un étudiant confirmé.')
                     day = _requested_day(request.form.get('date')).isoformat()
+                    if not campus_rules.tracked(day):
+                        raise ValueError('Le suivi des absences et retards débute le 1er janvier 2027.')
                     if day > today().isoformat():
                         raise ValueError('Une absence constatée ne peut pas être saisie dans le futur.')
                     def minute(key):
@@ -767,7 +773,7 @@ def register_company_portal(app, db_connect, send_mail, require_admin, upload_di
                     record_id = request.form.get('record_id') or secrets.token_urlsafe(24)
                     current = conn.execute('SELECT * FROM student_attendance WHERE id=? AND deleted=0', (record_id,)).fetchone()
                     if request.form.get('record_id'):
-                        if not current:
+                        if not current or not campus_rules.tracked(current['date']):
                             abort(404)
                         version_check(current)
                     overlap = conn.execute('SELECT id FROM student_attendance WHERE candidate_id=? AND date=? AND deleted=0 AND id<>? AND start_min<? AND end_min>?', (cid, day, record_id, finish, begin)).fetchone()
@@ -804,7 +810,7 @@ def register_company_portal(app, db_connect, send_mail, require_admin, upload_di
                 pending_evidence = conn.execute("""SELECT COUNT(DISTINCT r.id) FROM absence_requests r
                     JOIN absence_request_events l ON l.request_id=r.id
                     JOIN student_attendance a ON a.id=l.attendance_id AND a.candidate_id=l.candidate_id
-                    WHERE a.deleted=0 AND r.status='pending'""").fetchone()[0]
+                    WHERE a.deleted=0 AND a.date>=? AND r.status='pending'""",(campus_rules.TRACKING_START,)).fetchone()[0]
         return page('company_attendance.html', title='Absences et retards · Administration', students=students, rows=rows, month=month, selected=selected,
                     edit=edit, error=error, today=today().isoformat(), kinds=KINDS, justifications=JUSTIFICATIONS, pending_evidence=pending_evidence), 400 if error else 200
 
@@ -816,7 +822,7 @@ def register_company_portal(app, db_connect, send_mail, require_admin, upload_di
             conn.commit()
             conn.execute('BEGIN IMMEDIATE')
             row = conn.execute('SELECT * FROM student_attendance WHERE id=? AND deleted=0', (record_id,)).fetchone()
-            if not row:
+            if not row or not campus_rules.tracked(row['date']):
                 abort(404)
             version_check(row)
             conn.execute('UPDATE student_attendance SET deleted=1,version=version+1,updated_at=? WHERE id=?', (now_iso(), record_id))

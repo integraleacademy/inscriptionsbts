@@ -1,0 +1,57 @@
+html:has(#ia-welcome[open]){overflow:hidden}
+.ia-portal button.ia-replay:not([hidden]){display:block;color:#465e79;background:transparent;padding:10px 18px;font:650 13px/1.5 Manrope,sans-serif;cursor:pointer;margin:12px auto;border:0;box-shadow:none}
+.ia-portal #ia-welcome:not([open]){display:none!important}
+#ia-welcome::backdrop{background:#07162e}
+.ia-portal #ia-welcome[open]{
+  position:fixed;inset:0;display:grid;place-items:center;isolation:isolate;width:100%;height:100%;
+  max-width:none;max-height:none;box-sizing:border-box;margin:0;padding:0;overflow:hidden;border:0;border-radius:0;color:#fff;
+  background:radial-gradient(ellipse at 60% 100%,#1d4565 0%,transparent 60%),
+    radial-gradient(ellipse at 10% 12%,#18304f 0%,transparent 58%),linear-gradient(145deg,#060e21,#0c2040);
+}
+.ia-portal #ia-welcome canvas{position:absolute;inset:0;height:100%;width:100%;pointer-events:none;z-index:-1}
+#ia-welcome .ia-mast{position:absolute;inset:clamp(18px,4vh,42px) 5vw auto;display:flex;align-items:center;justify-content:space-between}
+#ia-welcome .ia-mast img{width:clamp(146px,18vw,246px);height:auto}
+.ia-portal #ia-welcome button{
+  display:inline-flex;align-items:center;justify-content:center;gap:14px;cursor:pointer;border:1px solid #ffffff44;
+  border-radius:40px;padding:12px 20px;line-height:1;font:650 14px/1 Manrope,Arial,sans-serif;
+  color:white;background:#0c1d394d;width:auto;height:auto;box-shadow:none;letter-spacing:normal
+}
+.ia-portal #ia-welcome button span{font-size:21px}
+.ia-portal #ia-welcome button:focus-visible{outline:2px solid white!important;outline-offset:3px}
+#ia-welcome .ia-salute{position:relative;text-align:center;padding:0 12px;max-width:100%;box-sizing:border-box}
+#ia-welcome .ia-salute svg{
+  width:clamp(54px,9vh,106px);height:auto;fill:#ffd884;stroke:#ffe09b;stroke-width:1.6;
+  stroke-dasharray:1;filter:drop-shadow(0 0 14px #f6c36164);
+  animation:ia-bird 3.65s both cubic-bezier(.36,.1,.35,1)
+}
+@keyframes ia-bird{
+  0%{stroke-dashoffset:1;fill-opacity:0;transform:translate(-45px,22px) scale(.8)}
+  25%{stroke-dashoffset:0;fill-opacity:1;transform:translate(0)}
+  72%{transform:translate(0,-8px) rotate(4deg);opacity:1}
+  100%{transform:translate(35vw,-34vh) scale(.38) rotate(-8deg);opacity:0}
+}
+.ia-portal #ia-welcome .ia-salute h2{margin:0!important;padding:0;color:white!important;font:500 clamp(20px,2.4vw,36px)/1.3 Manrope,Arial,sans-serif!important;letter-spacing:-.03em;text-transform:none;text-align:center}
+.ia-portal #ia-welcome .ia-salute h2 em{
+  display:block;font:italic 500 clamp(56px,min(18vw,18vh),174px)/1.12 Georgia,serif;
+  color:#ffdf98;letter-spacing:-.055em;padding:0 .2em .05em .11em;background:linear-gradient(150deg,#fff1bf,#edba59 51%,#ffe8ac);
+  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+  animation:ia-writing 1.15s .16s ease-out both
+}
+@keyframes ia-writing{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+.ia-portal #ia-welcome h2 span{display:block;animation:ia-rise .7s .58s both}
+.ia-portal #ia-welcome .ia-salute button{padding:16px 23px;margin-top:clamp(22px,6vh,60px);background:#ffdc8d;border-color:#ffeab9;color:#10233e;box-shadow:0 8px 34px #ffcd6720;animation:ia-rise .55s .86s both}
+.ia-portal #ia-welcome button:hover{background:#fff1cf;color:#192f4b}
+@keyframes ia-rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+.ia-portal #ia-welcome.ia-leaving,.ia-portal #ia-welcome.ia-leaving::backdrop{animation:ia-exit .35s ease-in both}
+@keyframes ia-exit{to{opacity:0}}
+@media(max-height:500px){
+  #ia-welcome .ia-mast{inset:10px 4vw auto}
+  #ia-welcome .ia-mast img{width:134px}
+  #ia-welcome .ia-salute svg{width:40px}
+  .ia-portal #ia-welcome .ia-salute h2 em{font-size:15vh}
+  .ia-portal #ia-welcome .ia-salute button{margin-top:12px}
+}
+@media(prefers-reduced-motion:reduce){
+  .ia-portal #ia-welcome *{animation:none!important}
+  #ia-welcome canvas{display:none}
+}

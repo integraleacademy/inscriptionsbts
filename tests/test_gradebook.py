@@ -9,7 +9,7 @@ from test_planning_portal_security import portal_db
 
 def create(client, **overrides):
     data = dict(version=0,kind='evaluation',promotion_id='p1',subject_id='s1',
-        title='Évaluation indépendante',instructions='Une étude de cas.',evaluation_date='2025-04-12',
+        title='Évaluation indépendante',instructions='Une étude de cas.',evaluation_date='2027-04-12',
         scale=20,coefficient=1,published=False)
     data.update(overrides)
     return client.post('/formateur/devoirs-notes/enregistrer',json=data,headers={'X-CSRF-Token':'csrf'})
@@ -27,7 +27,7 @@ def grades(client, item, **overrides):
     return client.post('/formateur/devoirs-notes/'+item['id']+'/notes',json=data,headers={'X-CSRF-Token':'csrf'})
 
 
-def test_evaluation_without_any_lesson_or_timetable_allocation(env):
+def test_evaluation_without_lesson_requires_timetable_allocation(env):
     client = logged(env)
     with env[1]() as conn:
         t.schema(conn)
@@ -35,10 +35,15 @@ def test_evaluation_without_any_lesson_or_timetable_allocation(env):
         conn.execute('DELETE FROM planning_courses')
         conn.execute("INSERT INTO planning_subject_catalog VALUES('catalog-only','Matière sans cours','matiere sans cours','#223344',1)")
         conn.execute("INSERT INTO planning_subject_diplomas VALUES('catalog-only','MCO','{}')")
-    response = create(client,subject_id='catalog-only')
+    assert create(client,subject_id='catalog-only').status_code==403
+    assert {s['id'] for s in page_state(client,'trainer')['subjects']}=={'s1'}
+    assert create(client,subject_id='s3').status_code==403
+    assert create(client,subject_id='s2',promotion_id='p2').status_code==403
+    assert create(client,evaluation_date='2025-04-12').status_code==403
+    response = create(client)
     assert response.status_code == 200
     item = response.json['item']
-    assert item['course_id'] == '' and item['evaluation_date'] == '2025-04-12'
+    assert item['course_id'] == '' and item['evaluation_date'] == '2027-04-12'
     assert {s['id'] for s in item['students']} == {'c1','c5'}
     assert grades(client,item).status_code == 200
     assert grades(client,item).status_code == 409
@@ -137,10 +142,38 @@ def test_grade_validation_is_atomic_and_versions_are_checked(env):
 
 def test_dated_homework_and_course_page_separation(env):
     client=logged(env)
-    assert create(client,kind='homework',due_date='2025-05-01',published=True).status_code==200
+    assert create(client,kind='homework',due_date='2027-05-01',published=True).status_code==200
     assert create(client,kind='homework',due_date='').status_code==400
     assert create(client,evaluation_date='bogus').status_code==400
     html=client.get('/formateur/cours/own').text
     assert 'id="panel-devoirs"' not in html and 'id="teach-homework-form"' not in html
     assert '/formateur/devoirs-notes' in html
     assert html.count('class="trainer-portal-nav"')==1
+def test_reassigned_subject_blocks_existing_grade_and_course_writes(env):
+    owner = logged(env)
+    standalone = create(owner).json['item']
+    course = homework(owner).json['homework'][0]
+    with env[1]() as conn:
+        conn.execute("UPDATE planning_subjects SET trainer_id='t2' WHERE id='s1'")
+    assert grades(owner, standalone).status_code == 403
+    assert post(owner,'notes',dict(id=course['id'],version=1,students=[])).status_code == 403
+    assert homework(owner).status_code == 403
+    assert page_state(owner,'trainer')['items'] == []
+    with env[1]() as conn:
+        assert not conn.execute('SELECT * FROM teaching_grades').fetchone()
+
+
+def test_grades_are_limited_to_the_assigned_intake_of_an_imported_second_year(env):
+    client = logged(env)
+    with env[1]() as conn:
+        conn.execute("""UPDATE promotions SET nom='BTS MCO 2ème année 2025-2027',niveau=2
+                        WHERE id='p1'""")
+        conn.execute("UPDATE candidats SET rentree_annee=2025 WHERE id='c1'")
+    item = create(client, evaluation_date='2026-11-24').json['item']
+    assert [s['id'] for s in item['students']] == ['c1']
+    wrong = [dict(id='c5',status='graded',score=18)]
+    assert grades(client, item, students=wrong).status_code == 409
+    assert grades(client, item).status_code == 200
+    with env[1]() as conn:
+        conn.execute("DELETE FROM student_promotions WHERE candidate_id='c1'")
+    assert client.get('/formateur/devoirs-notes/'+item['id']+'/state').json['item']['students'] == []

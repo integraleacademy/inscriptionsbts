@@ -358,3 +358,15 @@ body.academy-ui.ia-portal {
   .ia-portal #main-content .ia-days [aria-current] small{font-size:0}
   .ia-portal #main-content .ia-days [aria-current] small:after{font-size:11px;content:"Auj."}
 }
+.ia-portal .ia-greeting{display:flex;align-items:center;gap:16px}
+.ia-portal #main-content .ia-greeting .ia-initials{display:inline-flex;align-items:center;justify-content:center;width:68px;height:68px;border:3px solid white;box-shadow:0 0 0 2px #dbb66a;background:#223c59;color:#ffdc94;font-size:20px;flex:none;margin:2px}
+.ia-portal #main-content .ia-greeting .ia-initials img{inset:0;object-position:50% 30%;border-radius:50%}
+.ia-portal .ia-greeting .photo-unavailable img{display:none}
+.ia-portal .ia-stats.ia-pair-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+.ia-portal #main-content .ia-quick .sw-wallet-badge{align-items:center;justify-content:center;width:100%;height:auto}
+.ia-portal #main-content .sw-wallet-badge img{width:143px;height:auto;max-width:100%;border-radius:0}
+.ia-portal .ia-room b{white-space:nowrap;letter-spacing:.07em}
+@media(max-width:540px){
+  .ia-portal .ia-greeting{gap:12px}
+  .ia-portal #main-content .ia-greeting .ia-initials{width:50px;height:50px;font-size:16px}
+}

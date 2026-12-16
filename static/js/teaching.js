@@ -31,7 +31,7 @@
     });
   });
   const initial = location.hash.slice(1);
-  tab(tabs.some(t => t.dataset.tab === initial) ? initial : teacher ? 'appel' : 'cahier');
+  tab(tabs.some(t => t.dataset.tab === initial) ? initial : tabs[0].dataset.tab);
   if (!teacher) return;
 
   root.querySelectorAll('form').forEach(form => {
@@ -59,6 +59,7 @@
   }
   function syncClock(answer) { if (answer.window) { state.window = answer.window; clockOffset = Date.parse(answer.window.server_now) - Date.now(); } }
   function updateWindow() {
+    if (!state.course.tracking) return;
     const now = Date.now() + clockOffset, start = Date.parse(state.window.start_at), end = Date.parse(state.window.end_at);
     const open = now >= start && now < end;
     $('teach-attendance-fields').disabled = !open || busy;
@@ -68,6 +69,7 @@
       : now < start ? 'L’appel ouvrira au début du cours, le ' + state.course.date.split('-').reverse().join('/') + ' à ' + state.course.start + ' (heure de Paris).'
       : 'L’appel est fermé depuis ' + state.course.end + '. Pour une correction après le cours, contactez l’équipe pédagogique.';
   }
+  if (state.course.tracking) {
   updateWindow(); setInterval(updateWindow, 1000);
   // Resync without replacing any draft. Server enforcement remains authoritative.
   setInterval(async () => {
@@ -125,6 +127,7 @@
   });
   $('teach-dismiss-ai').addEventListener('click', () => { $('teach-ai-draft').hidden = true; });
 
+  }
   function el(tag, text, className) {
     const node = document.createElement(tag); if (text !== undefined) node.textContent = text; if (className) node.className = className; return node;
   }
