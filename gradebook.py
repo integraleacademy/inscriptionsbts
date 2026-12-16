@@ -107,7 +107,7 @@ def access(conn, homework_id, role, identity_id):
 
 def snapshot(conn, item, role, identity_id, include_roster=False):
     import teaching as t
-    students = t.roster(conn, item)
+    students = t.roster(conn, item, grading=True)
     allowed = {s['id'] for s in students} if role == 'trainer' else {identity_id}
     item['grades'] = [dict(row) for row in conn.execute('''SELECT candidate_id,score,status,comment
         FROM teaching_grades WHERE homework_id=?''', (item['id'],)) if row['candidate_id'] in allowed]

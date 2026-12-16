@@ -176,3 +176,20 @@ def test_current_second_year_and_empty_cohorts(reports):
     with application.db() as conn:
         conn.execute("UPDATE promotions SET active=0")
     assert 'Aucune promotion active' in c.get(INDEX).text
+
+
+def test_reports_follow_the_validated_intake_of_imported_second_years(reports):
+    c, _, _ = reports
+    with application.db() as conn:
+        conn.execute("""UPDATE promotions SET nom='BTS MCO 2ème année 2025-2027',niveau=2,
+            date_debut='2025-09-01',date_fin='2027-07-01' WHERE id='p1'""")
+        conn.execute("UPDATE candidats SET rentree_annee=2025 WHERE id='onsite'")
+    page = c.get(INDEX+'?promotion=p1').text
+    assert 'aria-current="page">Semestre 3' in page
+    assert 'Camille ALPHA' in page and 'Camille BÊTA' not in page
+    assert '13,00' in page
+    url = INDEX+'/bulletin.pdf'+SHEET.replace('semestre=1','semestre=3')
+    assert 'Camille ALPHA' in pdf_text(c.get(url))
+    assert c.get(url.replace('onsite','remote')).status_code == 404
+    with application.db() as conn:
+        assert conn.execute("SELECT rentree_annee FROM promotions WHERE id='p1'").fetchone()[0] == 2026

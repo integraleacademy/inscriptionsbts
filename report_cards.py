@@ -107,7 +107,7 @@ def mean(values):
 
 def build_report(conn, promotion, term, today):
     pid = promotion['id']
-    roster = teaching.roster(conn, {'groups': [{'promotion_id': pid}]})
+    roster = teaching.roster(conn, {'groups': [{'promotion_id': pid}]}, grading=True)
     subject_names, teachers = {}, defaultdict(set)
     for row in conn.execute('''SELECT s.id,s.name,t.nom,t.prenom FROM planning_subjects p
             JOIN planning_subject_periods y ON y.subject_id=p.id

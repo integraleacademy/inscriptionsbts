@@ -161,3 +161,19 @@ def test_reassigned_subject_blocks_existing_grade_and_course_writes(env):
     assert page_state(owner,'trainer')['items'] == []
     with env[1]() as conn:
         assert not conn.execute('SELECT * FROM teaching_grades').fetchone()
+
+
+def test_grades_are_limited_to_the_assigned_intake_of_an_imported_second_year(env):
+    client = logged(env)
+    with env[1]() as conn:
+        conn.execute("""UPDATE promotions SET nom='BTS MCO 2ème année 2025-2027',niveau=2
+                        WHERE id='p1'""")
+        conn.execute("UPDATE candidats SET rentree_annee=2025 WHERE id='c1'")
+    item = create(client, evaluation_date='2026-11-24').json['item']
+    assert [s['id'] for s in item['students']] == ['c1']
+    wrong = [dict(id='c5',status='graded',score=18)]
+    assert grades(client, item, students=wrong).status_code == 409
+    assert grades(client, item).status_code == 200
+    with env[1]() as conn:
+        conn.execute("DELETE FROM student_promotions WHERE candidate_id='c1'")
+    assert client.get('/formateur/devoirs-notes/'+item['id']+'/state').json['item']['students'] == []

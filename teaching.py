@@ -146,16 +146,29 @@ def course_access(conn, course_id, role, identity_id):
     return course
 
 
-def roster(conn, course):
+def roster(conn, course, *, grading=False):
+    from promotions import placement_year
     groups = [g['promotion_id'] for g in course['groups']]
+    if not groups:
+        return []
     mode = 'c.mode' if 'mode' in {r[1] for r in conn.execute('PRAGMA table_info(candidats)')} else "''"
-    return [dict(row) for row in conn.execute(f'''SELECT c.id,c.nom,c.prenom,{mode} AS mode,p.nom AS promotion_name
+    rows = conn.execute(f'''SELECT c.id,c.nom,c.prenom,{mode} AS mode,p.nom AS promotion_name,
+            p.bts,p.rentree_annee,COALESCE(c.rentree_annee,2026) AS intake
         FROM candidats c JOIN student_promotions sp ON sp.candidate_id=c.id
         JOIN promotions p ON p.id=sp.promotion_id
         WHERE p.active=1 AND upper(trim(c.bts))=p.bts
-        AND COALESCE(c.rentree_annee,2026)=p.rentree_annee
         AND lower(trim(c.statut)) IN (?,?,?) AND p.id IN ('''+','.join('?' for _ in groups)+') ORDER BY c.nom,c.prenom,c.id',
-        (*STATUSES, *groups))]
+        (*STATUSES, *groups))
+    students = []
+    for row in rows:
+        # Imported second-year classes can store the year of the second rentrée.
+        # Grade entry and reports must use the same validated intake as enrollment.
+        year = row['rentree_annee']
+        if grading:
+            year = placement_year(dict(nom=row['promotion_name'], bts=row['bts'], rentree_annee=year))
+        if row['intake'] == year:
+            students.append({key: row[key] for key in ('id', 'nom', 'prenom', 'mode', 'promotion_name')})
+    return students
 
 
 def topics_for(conn, course):
@@ -344,7 +357,7 @@ def save_grades(conn, course, trainer_id, payload):
         check_subjects(conn, trainer_id, course['groups'], course['date'], course=True)
     check_version(payload, hw['version'])
     rows = payload.get('students')
-    allowed = {s['id'] for s in roster(conn, assignment)}
+    allowed = {s['id'] for s in roster(conn, assignment, grading=True)}
     if (not isinstance(rows, list) or len(rows) != len(allowed)
             or any(not isinstance(row, dict) or not isinstance(row.get('id'), str) for row in rows)
             or {r['id'] for r in rows} != allowed):
@@ -368,7 +381,7 @@ def state_for(conn, course, role, identity_id):
     journal['topics'] = json.loads(journal['topics'])
     documents = [dict(row) for row in conn.execute('SELECT id,filename,size,created_at FROM teaching_documents WHERE course_id=? ORDER BY created_at', (course['id'],))]
     homework = [dict(row) for row in conn.execute('SELECT * FROM teaching_homework WHERE course_id=?'+(' AND published=1' if role == 'student' else '')+' ORDER BY due_date,created_at', (course['id'],))]
-    visible_students = {identity_id} if role == 'student' else {s['id'] for s in roster(conn, course)}
+    visible_students = {identity_id} if role == 'student' else {s['id'] for s in roster(conn, course, grading=True)}
     if role == 'trainer':
         from gradebook import access
         authorized = []
