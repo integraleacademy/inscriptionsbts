@@ -30,6 +30,7 @@
   {% elif not campus_native %}
   <a href="/application" class="access-back">Application iPhone et iPad</a>
   {% endif %}
+  {% if show_visit %}<a class="access-back" href="/application/visite/student">Compte de démonstration</a>{% endif %}
   <a href="/" class="access-back">Revenir à l’accueil</a></div>
 </section>
 <script src="{{ url_for('static', filename='js/student-login.js') }}?v=1" defer></script>

@@ -32,6 +32,7 @@
   {% endif %}
   {% if mode != 'login' %}<a class="trainer-back" href="{{ url_for('company_login') }}">Revenir à la connexion</a>{% endif %}
   {% if mode == 'login' %}<a class="trainer-back" href="/application">Accès sur iPhone et iPad</a>{% endif %}
+  {% if show_visit and mode == 'login' %}<a class="trainer-back" href="/application/visite/company">Compte de démonstration</a>{% endif %}
   <a class="trainer-back" href="/">Revenir à l’accueil</a>
   </div>
 </section>
