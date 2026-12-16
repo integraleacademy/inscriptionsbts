@@ -15,7 +15,7 @@ READ_ENDPOINTS = {
     'teaching_index', 'teaching_course', 'teaching_download', 'gradebook_index',
     'student_absences', 'student_absence_guide', 'student_absence_bulk',
     'student_absence_detail', 'absence_document', 'student_company',
-    'student_change_password', 'planning_sync',
+    'student_change_password', 'planning_sync', 'student_news', 'student_appointment',
 }
 
 

@@ -65,8 +65,8 @@ def test_availability_page_has_year_and_month_shortcuts():
     app=Flask(__name__,template_folder=str(root/'templates'))
     app.secret_key='navigation-template-only'
     with app.test_request_context('/formateur/indisponibilites'):
-        html=render_template('trainer_availability.html',availability=dict(year=2027,home_url='/formateur',planning_url='/formateur/planning'),trainer={})
-    assert '<select name="year" id="ta-year-select">' in html
-    assert '<option value="2027" selected>2027</option>' in html
-    assert 'id="ta-month-select"' in html and '>Décembre 2027</option>' in html
+        html=render_template('trainer_availability.html',availability=dict(year=2027,state=dict(year=2027,label='2027–2028',months=['2027-12']),home_url='/formateur',planning_url='/formateur/planning'),trainer={})
+    assert '<select name="school_year" id="ta-year-select">' in html
+    assert '<option value="2027" selected>2027–2028</option>' in html
+    assert 'id="ta-month-select"' in html and '"months": ["2027-12"]' in html
     assert re.search(r'href="/formateur/indisponibilites"[^>]*aria-current="page"',html)

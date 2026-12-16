@@ -1,9 +1,25 @@
+{% set prefix = g.student_preview_prefix or '' %}
+{% set here = 'home' if request.endpoint in ['espace_candidat','student_dashboard'] else 'documents' if portal_path.startswith('/espace/documents') else 'planning' if portal_path.startswith('/espace/planning') else 'courses' if portal_path.startswith(('/espace/pedagogie','/espace/cours/')) else 'grades' if portal_path.startswith('/espace/devoirs-notes') else 'absences' if portal_path.startswith('/espace/absences') else 'company' if portal_path == '/espace/entreprise' else 'account' %}
+{% macro tab(path,label,symbol,key) %}
+<a href="{{ prefix }}/espace/{{ path }}" class="student-portal-tab ia-tab-{{ key }}{% if here==key %} is-active{% endif %}" {% if here==key %}aria-current="page"{% endif %}>{{ icon(symbol) }}<span>{{ label }}</span>{% if key=="documents" %}<span class="ia-mobile-label">Docs</span>{% endif %}</a>
+{% endmacro %}
 <nav class="student-portal-nav" aria-label="Navigation de l’espace étudiant">
-{% set links = [('/espace/mon-dossier','Accueil','home','home'),('/espace/documents','Mes documents','file','documents'),('/espace/planning','Mon planning','clock','planning'),('/espace/pedagogie','Mes cours','book','courses'),('/espace/devoirs-notes','Devoirs et notes','file','grades'),('/espace/absences','Mes absences','check','absences'),('/espace/entreprise','Mon entreprise','briefcase','company'),('/espace/mot-de-passe','Mon compte','person','account')] %}
-{% for href,label,symbol,key in links %}
-{% set active = (key == 'home' and request.endpoint in ['espace_candidat','student_dashboard']) or (key == 'documents' and portal_path.startswith('/espace/documents')) or (key == 'planning' and portal_path.startswith('/espace/planning')) or (key == 'courses' and (portal_path.startswith('/espace/pedagogie') or portal_path.startswith('/espace/cours/'))) or (key == 'grades' and portal_path.startswith('/espace/devoirs-notes')) or (key == 'absences' and portal_path.startswith('/espace/absences')) or (key == 'company' and portal_path == '/espace/entreprise') or (key == 'account' and portal_path == '/espace/mot-de-passe') %}
-<a href="{{ g.student_preview_prefix }}{{ href }}" class="student-portal-tab{% if active %} is-active{% endif %}"{% if active %} aria-current="page"{% endif %}>{{ icon(symbol) }}<span>{{ label }}</span></a>
-{% endfor %}
-{% if g.student_preview %}<a class="student-portal-tab" href="{{ url_for('admin_candidate_sheet', cid=g.student_preview.candidate_id) }}">{{ icon('arrow') }}<span>Retour à la fiche</span></a>
-{% else %}<form action="/espace/deconnexion" method="post"><input type="hidden" name="csrf_token" value="{{ student_csrf_token }}"><button type="submit" class="student-portal-tab" title="Me déconnecter">{{ icon('arrow') }}<span>Déconnexion</span></button></form>{% endif %}
+  {{ tab('mon-dossier','Accueil','home','home') }}
+  {{ tab('documents','Documents','file','documents') }}
+  {{ tab('planning','Planning','calendar','planning') }}
+  {{ tab('pedagogie','Cours','book','courses') }}
+  <details class="ia-more{% if here not in ['home','documents','planning','courses'] %} is-active{% endif %}" data-dropdown>
+    <summary>{{ icon('more') }}<span>Plus</span></summary>
+    <div class="ia-pop">
+      {{ tab('devoirs-notes','Devoirs et notes','chart','grades') }}
+      {{ tab('absences','Absences et retards','check','absences') }}
+      {{ tab('entreprise','Mon entreprise','briefcase','company') }}
+      {{ tab('mot-de-passe','Mon compte','settings','account') }}
+      {% if g.student_preview %}<a class="student-portal-tab" href="{{ url_for('admin_candidate_sheet',cid=g.student_preview.candidate_id) }}">{{ icon('arrow-left') }}Retour à la fiche</a>
+      {% else %}
+        <button type="button" class="student-portal-tab" data-install>{{ icon('download') }}Installer l’application</button><small hidden data-install-help></small>
+        <form action="/espace/deconnexion" method="post"><input type="hidden" name="csrf_token" value="{{ student_csrf_token }}"><button type="submit" class="student-portal-tab">{{ icon('arrow') }}Déconnexion</button></form>
+      {% endif %}
+    </div>
+  </details>
 </nav>

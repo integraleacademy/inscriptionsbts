@@ -1188,6 +1188,10 @@ from teaching import register_teaching
 register_teaching(app, db, lambda: UPLOAD_DIR, require_admin)
 from student_workspace import register_student_workspace, student_home_summary
 register_student_workspace(app, db, lambda: UPLOAD_DIR, require_admin)
+import student_hub
+student_hub.register_student_hub(app, db)
+from student_pwa import register_student_pwa
+register_student_pwa(app, db)
 from campus_admin import register_campus_admin, sheet_context, enrollment_return_url, ENROLLED
 register_campus_admin(app, db, require_admin)
 from school_messaging import register_school_messaging
@@ -3074,6 +3078,8 @@ def render_candidate_portal(conn, row, slug=None, admissions_preview=False):
         capture_planning_revision('student', 'today', row['id'])
         portal_today = get_portal_today(conn, 'student', row['id'])
         student_overview = student_home_summary(conn, identity)
+        student_hub.decorate_week(portal_today)
+        student_overview.update(student_hub.overview(conn, row, student_overview.pop('events'), details=True))
     elif journey['enrolled']:
         if admissions_preview:
             student_url = url_for('admin_espace_candidat', cid=row['id'])
@@ -3751,6 +3757,7 @@ if __name__ == "__main__":
         app.extensions['admission_commission_start']()
         app.extensions['bts_brochures_start']()
         app.extensions['teaching_start_reminders']()
+        app.extensions['student_push_start']()
         app.extensions['akto_start']()
         app.extensions['opco_start']()
         app.extensions['cyclades_start']()

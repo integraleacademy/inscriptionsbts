@@ -1,0 +1,241 @@
+"""The three dashboards use only the authenticated person's grants and evidence."""
+from datetime import datetime, timedelta, date
+from io import BytesIO
+from types import SimpleNamespace
+
+from bs4 import BeautifulSoup
+from PIL import Image
+import pytest
+
+import candidate_calendly
+import planning_portal as pp
+import portal_roles
+import student_pwa
+import teaching
+import company_portal
+from test_admissions_2027 import application, auth, client
+from test_student_calendar import assigned, documents
+from test_company_portal import env, logged
+from test_trainer_home_photos import trainer_home, campus
+from trainer_access import _schema as trainer_schema
+
+NOW = datetime(2026,12,16,8,55,tzinfo=pp.PARIS)
+HOME = '/espace/mon-dossier'
+NEWS = '/espace/tableau/alertes'
+PUSH = '/espace/tableau/rappels'
+DEVICE = 'https://web.push.apple.com/Qm9uam91ci1maWN0aWYtc2V1bGVtZW50'
+
+
+@pytest.fixture
+def hub(assigned, monkeypatch):
+    monkeypatch.setattr(pp,'_now_paris',lambda:NOW)
+    monkeypatch.setattr(application.app,'secret_key','test-only-replaced-session')
+    monkeypatch.setenv('STUDENT_PUSH_DISABLED','1')
+    with assigned.session_transaction() as state:
+        state['_student_auth'] = dict(account_id='alice',candidate_id='alice',version=1,expires_at=4000000000)
+        state['_candidate_access_csrf'] = 'hub-csrf'
+    with application.db() as conn:
+        trainer_schema(conn)
+        teaching.schema(conn)
+        conn.execute("INSERT INTO trainers(id,nom,prenom,email,created_at,updated_at) VALUES('t1','PROF','Alex','prof@example.test','now','now')")
+        conn.execute("INSERT INTO planning_subjects VALUES('s1','alice','Anglais','t1','#123456',20)")
+        conn.execute("UPDATE candidats SET mode='distanciel' WHERE id='alice'")
+        conn.execute("INSERT INTO planning_subject_catalog(id,name,name_key,color) VALUES('english','Anglais','anglaisfixture','#123456')")
+        conn.execute("INSERT INTO planning_subject_catalog_links VALUES('s1','english')")
+        for cid,day,title in [('before',14,'Préparation examen'),('unverified',15,'Cours'),('now',16,'Anglais'),('later',17,'Examen blanc')]:
+            conn.execute("""INSERT INTO planning_courses(id,promotion_id,subject_id,trainer_id,date,start_min,end_min,title,created_at,updated_at,zoom_url)
+                    VALUES(?,'alice','s1','t1',?,540,660,?,'now','now','https://school.zoom.us/j/123')""",
+                    (cid,f'2026-12-{day}',title))
+            conn.execute("INSERT INTO planning_course_groups VALUES(?,'alice','s1')",(cid,))
+        conn.execute("INSERT INTO teaching_rollcalls VALUES('before',1,'2026-12-14','now','t1')")
+        conn.execute("INSERT INTO teaching_attendance VALUES('before','alice','late',15,NULL,NULL)")
+        conn.execute("INSERT INTO teaching_attendance VALUES('unverified','alice','present',0,NULL,NULL)")
+        conn.execute("INSERT INTO student_attendance VALUES('late','alice','2026-12-14',540,555,'late','pending',1,0,'2026-12-14','2026-12-14')")
+        conn.execute("INSERT INTO student_attendance VALUES('a','alice','2026-12-14',550,560,'absence','pending',1,0,'2026-12-14','2026-12-14')")
+        conn.execute("INSERT INTO student_attendance VALUES('other','bob','2026-12-14',540,555,'absence','pending',1,0,'now','now')")
+        for hid,group,score,scale,weight,published in [
+            ('anglais','alice',8,10,3,1),('oral','alice',12,20,1,1),
+            ('brouillon','alice',0,10,1,0),('secret','bob',0,20,1,1),('dissertation','alice',None,20,1,1)]:
+            conn.execute("""INSERT INTO teaching_homework(id,course_id,title,instructions,due_date,scale,coefficient,
+                    published,created_at,updated_at,trainer_id,scope_migrated,evaluation_date)
+                    VALUES(?,'',?,'','2026-12-18',?,?,?,'2026-12-14','2026-12-14','t1',1,'2026-12-14')""",
+                    (hid,hid,scale,weight,published))
+            conn.execute("INSERT INTO teaching_homework_groups VALUES(?,?,'english')",(hid,group))
+            if score is not None:
+                conn.execute("INSERT INTO teaching_grades VALUES(?,'alice',?,'graded','','2026-12-14')",(hid,score))
+    return assigned
+
+
+def post(c,path,**data):
+    return c.post(path,json=data,headers={'X-CSRF-Token':'hub-csrf'})
+
+
+def test_overview_excludes_drafts_and_unverified_hours(hub):
+    page = BeautifulSoup(hub.get(HOME,follow_redirects=True).text,'html.parser')
+    assert len(page.select('[data-day]'))==7
+    assert page.select_one('[data-panel]:not([hidden]) [data-zoom]')['href']=='https://school.zoom.us/j/123'
+    stats = [el.get_text(strip=True) for el in page.select('.ia-stats strong')]
+    assert stats[:3]==['83,3 %','15 / 20','1 h 40']
+    assert 'J−1' in page.get_text()
+    assert len(page.select('[data-todo] a'))==3
+    assert page.select_one('.ia-adviser [data-book]')['href'].endswith('/aurelie-integraleacademy/bts')
+    assert 'secret' not in page.select_one('.ia-home').get_text()
+    assert 'brouillon' not in page.select_one('.ia-home').get_text()
+    response = hub.get(NEWS)
+    assert 'no-store' in response.headers['Cache-Control']
+    assert 'secret' not in response.text and 'other' not in response.text
+    assert len([a for a in response.json['alerts'] if a['title']=='Note publiée'])==2
+    assert {t['title'] for t in response.json['tasks']}=={'Justifier mon retard','Justifier mon absence','dissertation'}
+    assert hub.get('/espace/devoirs-notes').status_code==200
+    assert hub.get('/espace/absences/a').status_code==200
+    summary = BeautifulSoup(hub.get('/espace/absences').text,'html.parser')
+    assert '1Absences à justifier' in summary.select_one('.sw-attendance-stats').get_text(strip=True)
+
+
+def test_read_marks_and_schedule_changes_are_private(hub):
+    assert hub.post(NEWS,json={}).status_code==403
+    assert hub.get(NEWS+'?candidate_id=bob').status_code==403
+    first = post(hub,NEWS).json
+    assert not any(a['title']=='Planning modifié' for a in first['alerts'])
+    assert all(a['unread'] for a in first['alerts'])
+    post(hub,NEWS,read=[a['id'] for a in first['alerts']])
+    assert not any(a['unread'] for a in hub.get(NEWS).json['alerts'])
+    with application.db() as conn:
+        conn.execute("UPDATE planning_courses SET start_min=545 WHERE id='later'")
+    updated = post(hub,NEWS).json
+    assert [a['title'] for a in updated['alerts'] if a['unread']]==['Planning modifié']
+    change = next(a for a in updated['alerts'] if a['unread'])
+    assert change['href']=='/espace/planning?date=2026-12-17'
+    post(hub,NEWS,read=[change['id']])
+    assert not any(a['unread'] for a in post(hub,NEWS).json['alerts'])
+    with application.db() as conn:
+        conn.execute("UPDATE student_accounts SET version=2 WHERE id='alice'")
+    assert hub.get(NEWS).status_code==403
+
+
+def test_preview_is_read_only_without_device_controls(hub):
+    auth(hub)
+    prefix = '/consultation-etudiant/alice'
+    assert hub.get(prefix+NEWS).status_code==200
+    assert hub.post(prefix+NEWS,json={}).status_code in (403,404,405)
+    assert hub.get(prefix+PUSH).status_code in (403,404,405)
+    page = BeautifulSoup(hub.get(prefix+HOME).text,'html.parser')
+    assert not page.select('[data-push], [data-install], [data-hub][data-csrf]')
+    assert all(a['href'].startswith(prefix) for a in page.select('[data-todo] a'))
+    with application.db() as conn:
+        assert not conn.execute("SELECT name FROM sqlite_master WHERE name='student_schedule_watch'").fetchone()
+
+
+def test_only_next_appointment_with_aurelie(hub,monkeypatch):
+    data = dict(host_scope='aurelie',coverage='ready',results=[dict(events=[
+        dict(start='2034-01-03T08:30:00Z',title='private'),dict(start='2034-01-01T10:00:00Z',canceled=True)])])
+    monkeypatch.setattr(candidate_calendly,'lookup',lambda people:data)
+    url = '/espace/tableau/rendez-vous'
+    assert hub.get(url).json==dict(state='upcoming',date='03/01/2034 · 09 h 30')
+    data['host_scope']='team'
+    assert hub.get(url).json==dict(state='unavailable')
+
+
+def test_pwa_has_no_student_data_or_page_cache(hub):
+    anon=application.app.test_client()
+    manifest=anon.get('/espace/academy.webmanifest')
+    assert manifest.mimetype=='application/manifest+json' and 'alice' not in manifest.text
+    for size in (192,512):
+        assert Image.open(BytesIO(anon.get(f'/espace/icone-{size}.png').data)).size==(size,size)
+    script=anon.get('/espace/campus-sw.js')
+    assert 'showNotification' in script.text and 'caches.' not in script.text
+    assert anon.get(PUSH).status_code==403
+    assert hub.post(PUSH,json=dict(action='subscribe',endpoint=DEVICE)).status_code==403
+    for endpoint in ['https://example.test/other','https://web.push.apple.com.evil.example/'+'x'*32]:
+        assert post(hub,PUSH,action='subscribe',endpoint=endpoint).status_code==400
+
+
+def test_reminders_are_opt_in_deduplicated_and_revoked(hub,monkeypatch):
+    sent=[]
+    monkeypatch.setattr(student_pwa,'deliver',lambda endpoint,key,ttl:sent.append((endpoint,ttl)) or 201)
+    key=student_pwa.signing_key(application.app)
+    monkeypatch.setattr(student_pwa,'time',SimpleNamespace(time=lambda: NOW.timestamp()))
+    def tick(now=NOW):
+        student_pwa.reminders(application.db,key,now)
+    tick()
+    assert not sent
+    assert post(hub,PUSH,action='subscribe',endpoint=DEVICE).json['active']
+    tick(NOW-timedelta(minutes=6))
+    assert not sent
+    tick()
+    tick()
+    assert sent==[(DEVICE,300)]
+    with application.db() as conn:
+        conn.execute("DELETE FROM student_promotions WHERE candidate_id='alice'")
+    tick(NOW+timedelta(days=1))
+    assert sent==[(DEVICE,300)]
+    assert not post(hub,PUSH,action='remove',endpoint=DEVICE).json['active']
+    post(hub,PUSH,action='subscribe',endpoint=DEVICE)
+    assert hub.post('/espace/deconnexion',data={'csrf_token':'hub-csrf'}).status_code==302
+    with application.db() as conn:
+        assert not conn.execute('SELECT 1 FROM student_push_devices').fetchone()
+
+
+def test_trainer_sees_current_call_and_only_own_missing_journals(trainer_home,monkeypatch):
+    c,_=trainer_home
+    now = datetime(2026,10,26,10,30,tzinfo=pp.PARIS)
+    monkeypatch.setattr(pp,'_now_paris',lambda:now)
+    monkeypatch.setattr(portal_roles,'_now_paris',lambda:now)
+    page=c.get('/formateur').text
+    assert 'Faire l’appel' in page and 'Aucun cahier en attente' in page
+    assert '/formateur/cours/course#appel' in page and 'zoom.us' not in page
+    now+=timedelta(hours=1)
+    assert 'Faire l’appel' not in c.get('/formateur').text
+    assert 'Aucun cahier en attente' not in c.get('/formateur').text
+    with application.db() as conn:
+        conn.execute("INSERT INTO teaching_journals VALUES('course','Synthèse','[]',1,'now','t1')")
+    assert 'Aucun cahier en attente' in c.get('/formateur').text
+
+
+def test_employer_enrollment_and_month_filter(env,monkeypatch):
+    monkeypatch.setattr(company_portal,'today',lambda:date(2026,10,20))
+    c=logged(env)
+    first=c.get('/entreprise?month=2026-10').text
+    assert 'En formation aujourd’hui' in first and '1 h 30' in first
+    assert 'Tuteur 2' not in first and 'secret-' not in first
+    assert '1 h 30' not in c.get('/entreprise?month=2026-11').text
+    assert c.get('/entreprise?tab=attendance&student=s2').status_code in (400,403,404)
+def test_school_news_and_documents_do_not_cross_accounts(hub):
+    import school_messaging
+    with application.db() as conn:
+        school_messaging.schema(conn)
+        for cid,status,course in [('alice','sent','before'),('bob','sent','private'),('alice','pending','secret')]:
+            conn.execute("""INSERT INTO school_messages(id,channel,subject,body,html,created_at,owner)
+                VALUES(?,'email',?,'texte','',?,'test')""",(course,course,NOW.timestamp()))
+            conn.execute("""INSERT INTO school_message_recipients(message_id,recipient,name,kind,status,updated_at,candidate_id)
+                VALUES(?,'test@example.test','Exemple','Étudiant',?,?,?)""",(course,status,NOW.timestamp(),cid))
+            conn.execute("""INSERT INTO teaching_documents VALUES(?,?,?,'opaque',1,'2026-12-15','t1')""",
+                         (course,course,course+'.pdf'))
+    items=hub.get(NEWS).json['alerts']
+    assert [a['detail'] for a in items if a['title']=='E-mail de l’école']==['before']
+    assert [a['detail'] for a in items if a['title']=='Nouveau support de cours']==['before.pdf']
+    assert 'opaque' not in str(items)
+    with application.db() as conn:
+        conn.execute("DELETE FROM student_promotions WHERE candidate_id='alice'")
+    assert not any(a['title'] in ('Note publiée','Nouveau support de cours') for a in hub.get(NEWS).json['alerts'])
+
+
+def test_push_signature_is_scoped_and_body_empty(monkeypatch):
+    from base64 import urlsafe_b64decode
+    import json
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.asymmetric import ec,utils
+    key=student_pwa.signing_key(SimpleNamespace(secret_key='testing-only'))
+    captured={}
+    def send(url,**options):
+        captured.update(url=url,**options)
+        return SimpleNamespace(status_code=201)
+    monkeypatch.setattr(student_pwa.requests,'post',send)
+    assert student_pwa.deliver(DEVICE,key,120)==201
+    assert captured['data']==b'' and not captured['allow_redirects'] and captured['url']==DEVICE
+    jwt=captured['headers']['Authorization'].split('t=')[1].split(',')[0]
+    meta,payload,sig=jwt.split('.')
+    assert json.loads(urlsafe_b64decode(payload+'=='))['aud']=='https://web.push.apple.com'
+    raw=urlsafe_b64decode(sig+'==')
+    signature=utils.encode_dss_signature(int.from_bytes(raw[:32],'big'),int.from_bytes(raw[32:],'big'))
+    key.public_key().verify(signature,(meta+'.'+payload).encode(),ec.ECDSA(hashes.SHA256()))

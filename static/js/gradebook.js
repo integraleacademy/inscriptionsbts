@@ -66,7 +66,9 @@
         if (grade?.comment) result.append(el('p', grade.comment));
         article.append(result);
       }
+      article.id='travail-'+item.id;
       list.append(article);
+      if (!teacher && location.hash === '#'+article.id) requestAnimationFrame(() => article.scrollIntoView({block:'center'}));
     });
   }
   ['gb-filter-promotion','gb-filter-subject'].forEach(id => $(id).addEventListener('change',render)); $('gb-search').addEventListener('input',render);

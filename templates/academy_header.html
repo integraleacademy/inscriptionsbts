@@ -2,16 +2,26 @@
 <header id="academy-header" class="academy-header{% if is_admin %} workspace-topbar{% endif %}">
   <div class="academy-header-identity">
     {% if is_admin %}<button type="button" class="menu-toggle" aria-controls="workspace-sidebar" aria-expanded="true" aria-label="Réduire le menu" title="Réduire le menu"><svg class="workspace-menu-icon" viewBox="0 0 24 24" aria-hidden="true"><path class="workspace-menu-close" d="M14 6l-6 6 6 6M20 5v14"/><path class="workspace-menu-open" d="M4 6h16M4 12h12M4 18h16"/></svg></button>{% endif %}
-    <a href="{{ g.student_preview_prefix ~ '/espace/mon-dossier' if has_student_navigation else '/' }}" class="academy-header-brand" aria-label="Intégrale Academy — Accueil">{{ academy_logo() }}</a>
+    <a href="{{ g.student_preview_prefix ~ '/espace/mon-dossier' if has_student_navigation else '/formateur' if is_trainer_portal else '/entreprise' if request.endpoint=='company_dashboard' else '/' }}" class="academy-header-brand" aria-label="Intégrale Academy — Accueil">{{ academy_logo() }}</a>
   </div>
   {% if is_admin %}<div class="global-search" data-global-search><label class="sr-only" for="global-search-input">Rechercher un étudiant, un formateur, une entreprise ou une fonction</label><svg class="global-search-symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input id="global-search-input" type="search" autocomplete="off" placeholder="Rechercher partout…" aria-controls="global-search-results" aria-expanded="false"><kbd>⌘ K</kbd><div id="global-search-results" class="global-search-results" hidden><p data-search-status role="status"></p><div data-search-items></div></div></div>{% endif %}
+  {% if has_student_navigation %}
+  <div class="ia-tools" data-hub data-prefix="{{ g.student_preview_prefix or '' }}" {% if not g.student_preview %}data-csrf="{{ student_csrf_token }}"{% endif %}>
+    <details class="ia-bell" data-dropdown><summary aria-label="Notifications">{{ icon('bell') }}<b data-count {% if not student_overview or not student_overview.unread %}hidden{% endif %}>{{ student_overview.unread if student_overview else '' }}</b></summary>
+    <div class="ia-pop"><div class="ia-row"><strong>Notifications</strong>{% if not g.student_preview %}<button type="button" class="ia-link" data-read hidden>Tout marquer comme lu</button>{% endif %}</div>
+    <div data-notices aria-live="polite">Chargement…</div>
+    {% if not g.student_preview %}<button type="button" class="ia-btn" data-push hidden>Activer les rappels de cours</button><small data-push-state role="status"></small>{% endif %}
+    </div></details>
+    <a class="ia-profile" href="{{ g.student_preview_prefix }}/espace/mon-dossier#profil" aria-label="Mon dossier">{{ icon('person') }}</a>
+  </div>
+  {% endif %}
   <div class="academy-header-actions">
     {% if is_admin %}<a class="academy-preview-link" href="/candidature?preview=1" target="_blank" rel="noopener">Aperçu du formulaire de candidature ↗</a>{% endif %}
     {% if admissions_preview %}<a class="academy-preview-link" href="{{ url_for('admin_candidate_sheet', cid=row.id) }}">Revenir à la fiche candidat</a>
     {% elif g.student_preview %}<span class="sw-kicker">Consultation · {{ person_name(g.student_preview.nom, g.student_preview.prenom) }}</span>
     {% elif has_student_navigation %}<span class="sw-kicker">ESPACE ÉTUDIANT</span>{% else %}
     <details class="academy-account" data-account-menu>
-      <summary class="academy-account-toggle" aria-controls="academy-account-panel">{{ icon('person') }}<span>Connexion</span><span class="academy-account-chevron" aria-hidden="true"></span></summary>
+      <summary class="academy-account-toggle" aria-controls="academy-account-panel">{{ icon('person') }}<span>{{ 'Espace formateur' if is_trainer_portal else 'Espace entreprise' if request.endpoint=='company_dashboard' else 'Connexion' }}</span><span class="academy-account-chevron" aria-hidden="true"></span></summary>
       <nav id="academy-account-panel" class="academy-account-panel" aria-label="Choisir un espace">
         <p>CHOISISSEZ VOTRE ESPACE</p>
         {% for href,label,description,symbol in [('/espace/connexion','Espace étudiant','Mon dossier et ma scolarité','person'),('/formateur/connexion','Espace formateur','Mes cours et mes étudiants','book'),('/entreprise/connexion','Espace entreprise','Mes alternants et leur suivi','briefcase'),('/login','Espace équipe','La gestion des BTS','briefcase')] %}

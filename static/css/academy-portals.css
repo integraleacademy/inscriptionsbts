@@ -1,0 +1,360 @@
+/* Shared shell for authenticated campus pages */
+body.academy-ui.ia-portal {
+  --ink:#192f4b; --slate:#52667c; --edge:#dde4eb; --soft:#eff4f9; --gold:#ffda8a;
+  --green:#116649; --mint:#e1f6ed; --gap:20px; --pad:24px;
+  background:#f4f6f9!important; color:var(--ink); margin:0;
+}
+.ia-portal #main-content.container:is(main,.candidat) {
+  display:block;box-sizing:border-box;width:100%!important;max-width:1352px!important;
+  padding:20px clamp(18px,4vw,56px) 56px!important;margin:0 auto!important;
+  background:transparent!important;box-shadow:none!important;border:none!important
+}
+.ia-portal :is(.ia-home,.ia-pop,.ia-tools,.ia-more,.ia-help,.ia-notice,.ia-search),
+.ia-portal :is(.ia-home,.ia-pop,.ia-tools,.ia-more,.ia-help) * {box-sizing:border-box;min-width:0}
+.ia-portal :is(.ia-home,.ia-tools,.ia-pop,.ia-more,.ia-help) [hidden]{display:none!important}
+.ia-portal :is(.ia-home,.ia-pop,.ia-more,.ia-tools,.ia-help) .ui-icon{
+  width:19px;height:19px;flex-shrink:0;vertical-align:middle;stroke-width:1.85
+}
+.ia-portal :focus-visible{outline:3px solid #3884ca!important;outline-offset:3px}
+.ia-portal :is([id],a,button){scroll-margin-block:94px}
+.ia-portal #academy-header{
+  padding:12px max(calc((100vw - 1240px)/2),4vw);
+  min-height:74px;background:#1f354f;gap:18px
+}
+.ia-portal #academy-header .ia-tools {display:flex;align-items:center;gap:12px;order:3}
+.ia-portal #academy-header .sw-kicker {color:#ebf1fa;font-weight:650;font-size:12px;letter-spacing:.07em;margin:0}
+.ia-portal #academy-header .academy-header-actions{max-width:50%}
+.ia-portal #academy-header .sw-kicker{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ia-portal .ia-bell,.ia-portal .ia-more {position:relative}
+.ia-portal .ia-tools :is(.ia-bell>summary,.ia-profile) {
+  position:relative;display:grid;place-items:center;background:#ffffff0d;color:white;
+  width:42px;height:42px;border-radius:50%;border:1px solid #ffffff36;cursor:pointer
+}
+.ia-portal .ia-tools .ia-profile{color:var(--gold)}
+.ia-portal .ia-tools :is(.ia-bell>summary,.ia-profile):hover{background:#ffffff20}
+.ia-portal .ia-tools [data-count]{position:absolute;top:-6px;right:-5px;padding:2px 5px;
+  font:800 11px/15px 'DM Sans',sans-serif;min-width:19px;text-align:center;
+  border-radius:20px;background:var(--gold);color:#182d44;box-shadow:0 0 0 2px #20354f}
+.ia-portal [data-dropdown]>summary{list-style:none}
+.ia-portal [data-dropdown]>summary::-webkit-details-marker,.ia-portal #profil>summary::-webkit-details-marker{display:none}
+.ia-portal .ia-pop {
+  position:absolute;right:0;top:calc(100% + 12px);z-index:101;
+  background:white;padding:10px;border:1px solid var(--edge);
+  box-shadow:0 16px 42px #162b4626;border-radius:18px;width:min(295px,92vw);
+  font:500 14px/1.5 'DM Sans',Arial,sans-serif;color:var(--ink);text-align:left;
+  max-height:72vh;max-height:72dvh;overflow:auto;overscroll-behavior:contain
+}
+.ia-portal .ia-pop form{margin:0;padding:0;background:transparent;box-shadow:none;border:0}
+.ia-portal .ia-bell .ia-pop{padding:18px;width:min(405px,94vw);right:-52px}
+.ia-portal .ia-bell .ia-row{padding-bottom:10px;border-bottom:1px solid var(--edge)}
+.ia-portal .ia-bell strong{font-size:17px}
+.ia-portal [data-notices]{max-height:43vh;overflow:auto;padding:6px 0}
+.ia-portal [data-push]{width:100%;margin-top:8px}
+.ia-portal .ia-pop small:not(:empty){display:block;font-size:13px;color:var(--slate);line-height:1.45;margin-top:5px}
+.ia-portal .ia-pop [data-install-help]{padding:10px;background:var(--soft);border-radius:8px}
+.ia-portal #main-content.container :is(.student-portal-nav,.trainer-portal-nav,.co-tabs) {
+  display:flex!important;align-items:stretch;gap:6px;position:sticky;top:8px;z-index:55;
+  background:#fff;margin:0 0 24px!important;padding:5px;width:100%;max-width:none;
+  box-sizing:border-box;border:1px solid var(--edge);border-radius:16px;overflow:visible;
+  box-shadow:0 3px 10px #16294105;font-family:'DM Sans',Arial,sans-serif
+}
+.ia-portal #main-content :is(.student-portal-nav,.trainer-portal-nav,.co-tabs)>*{flex:1 1 0;min-width:0;margin:0}
+.ia-portal #main-content :is(.student-portal-tab,.trainer-portal-tab,.ia-more>summary,.co-tabs a) {
+  display:flex;align-items:center;justify-content:center;min-height:44px;padding:9px;gap:9px;
+  box-sizing:border-box;border:0!important;box-shadow:none!important;background:transparent!important;
+  color:var(--slate)!important;font:700 14px/1.35 'DM Sans',Arial,sans-serif;
+  text-decoration:none;border-radius:11px;cursor:pointer;white-space:normal;letter-spacing:normal
+}
+.ia-portal #main-content :is(.student-portal-tab,.trainer-portal-tab,.ia-more>summary,.co-tabs a) .ui-icon{
+  flex-shrink:0;width:19px;height:19px;color:inherit
+}
+.ia-portal #main-content :is(.student-portal-tab,.trainer-portal-tab,.ia-more>summary,.co-tabs a):hover,
+.ia-portal #main-content .ia-more[open]>summary{background:var(--soft)!important;color:var(--ink)!important}
+.ia-portal #main-content :is(.student-portal-tab.is-active,.trainer-portal-tab.is-active,.ia-more.is-active>summary,.co-tabs a[aria-current]){
+  color:#fff!important;background:var(--ink)!important
+}
+.ia-portal #main-content :is(.is-active,.co-tabs a[aria-current]) .ui-icon{color:var(--gold)}
+.ia-portal #main-content .ia-more .ia-pop .student-portal-tab{width:100%;justify-content:flex-start;padding:12px 14px;text-align:left}
+.ia-portal #main-content .ia-tab-documents{order:1}
+.ia-portal #main-content .ia-more{order:2}
+.ia-portal #main-content .ia-mobile-label{display:none}
+
+/* Overview and actions */
+.ia-portal #main-content :is(.ia-home,.trainer-dashboard,.co-shell){
+  display:grid;grid-template-columns:minmax(0,1fr);gap:var(--gap);margin:0;padding:0;
+  width:100%;max-width:none;background:none;box-shadow:none;border:0;
+  font:500 15px/1.5 'DM Sans',Arial,sans-serif;color:var(--ink);overflow-wrap:anywhere
+}
+.ia-portal #main-content .co-shell .co-tabs{margin-bottom:0!important}
+.ia-portal :is(.ia-welcome,.ia-row,.ia-actions,.ia-person,.ia-time,.ia-month,.ia-search,.ia-clear) {
+  display:flex;align-items:center;gap:12px;flex-wrap:wrap
+}
+.ia-portal :is(.ia-row,.ia-welcome){justify-content:space-between}
+.ia-portal .ia-welcome{padding:3px 2px 6px}
+.ia-portal #main-content .ia-home :is(h1,h2,h3,p,form,article),
+.ia-portal #main-content :is(.co-heading h1,.co-heading p) {
+  margin:0;padding:0;border:none;background:none;box-shadow:none;
+  text-transform:none;color:var(--ink);text-align:left
+}
+.ia-portal #main-content .ia-home :is(h1,h2,h3),.ia-portal #main-content .co-heading h1{
+  font-family:Manrope,'DM Sans',Arial,sans-serif;font-weight:800;line-height:1.22;
+  letter-spacing:-.035em;text-wrap:pretty
+}
+.ia-portal #main-content :is(.ia-home .ia-welcome,.co-heading) h1{font-size:clamp(29px,3vw,39px)!important}
+.ia-portal #main-content .ia-welcome h1 span{color:#bd8a2f}
+.ia-portal #main-content .ia-home h2{font-size:21px!important;display:flex;align-items:center;gap:10px}
+.ia-portal #main-content .ia-home h3{font-size:18px}
+.ia-portal #main-content .ia-home p,.ia-portal #main-content .co-heading p {
+  margin-top:6px;color:var(--slate);font:500 15px/1.5 'DM Sans',Arial,sans-serif;letter-spacing:0
+}
+.ia-portal .ia-home small,.ia-portal .ia-pop small{color:var(--slate);display:block;font-size:13px;line-height:1.45;font-weight:500;letter-spacing:0}
+.ia-portal .ia-home b{font-weight:750}
+.ia-portal .ia-layout,.ia-portal .ia-pair,.ia-portal .ia-students{display:grid;gap:var(--gap);grid-template-columns:minmax(0,1.65fr) minmax(340px,1fr)}
+.ia-portal .ia-pair,.ia-portal .ia-students{grid-template-columns:repeat(2,minmax(0,1fr))}
+.ia-portal .ia-students article:only-child{grid-column:1/-1}
+.ia-portal .ia-aside{display:grid;gap:var(--gap);align-content:start}
+.ia-portal #main-content :is(.ia-home .ia-box,.trainer-roster-card,.trainer-groups-card,.co-panel) {
+  display:block;background:white;padding:var(--pad);margin:0;min-width:0;width:100%;max-width:none;
+  border:1px solid var(--edge);border-radius:20px;box-shadow:0 4px 14px #25375905
+}
+.ia-portal .ia-box>h2:first-child,.ia-portal .ia-box>.ia-row:first-child{margin-bottom:14px!important}
+.ia-portal .ia-box>details{border-top:1px solid var(--edge);margin-top:12px;padding-top:12px}
+.ia-portal .ia-home summary{font-weight:700;cursor:pointer;color:var(--ink);font-size:14px}
+.ia-portal .ia-box>details summary{padding:5px 0}
+.ia-portal .ia-actions{gap:10px;margin-top:16px}
+.ia-portal #main-content .ia-link,.ia-portal #academy-header .ia-link,
+.ia-portal #main-content .ia-btn,.ia-portal #academy-header .ia-btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:42px;padding:10px 15px;
+  font:700 14px/1.3 'DM Sans',Arial,sans-serif;letter-spacing:0;cursor:pointer;text-decoration:none;
+  color:var(--ink);background:#fff;border:1px solid #d6dfe8;border-radius:11px;box-shadow:none;text-transform:none;
+  transition:background .16s ease,color .16s ease
+}
+.ia-portal #main-content .ia-link,.ia-portal #academy-header .ia-link{
+  min-height:30px;padding:0;border:none;color:#245688;background:transparent;font-size:13px
+}
+.ia-portal #main-content .ia-link:hover,.ia-portal #academy-header .ia-link:hover{text-decoration:underline;text-underline-offset:3px}
+.ia-portal #main-content .ia-btn:hover,.ia-portal #academy-header .ia-btn:hover {background:#f0f5fa}
+.ia-portal #main-content .ia-primary,.ia-portal #main-content .co-button.primary{background:var(--ink);border-color:var(--ink);color:#fff}
+.ia-portal #main-content .ia-primary:hover{background:#314e71}
+.ia-portal #main-content .ia-gold{background:var(--gold);border-color:var(--gold);color:#172e47}
+.ia-portal #main-content .ia-gold:hover{background:#ffe5ac}
+.ia-portal #main-content .ia-chip,.ia-portal .ia-tile,.ia-portal .ia-number,.ia-portal .ia-initials{
+  display:inline-flex;flex-shrink:0;justify-content:center;align-items:center;gap:7px;min-height:32px;
+  padding:7px 12px;border-radius:24px;font:700 13px/1.3 'DM Sans',Arial,sans-serif;
+  color:var(--green);background:var(--mint);text-decoration:none
+}
+.ia-portal .ia-tile,.ia-portal .ia-number,.ia-portal .ia-initials{min-width:30px;min-height:28px;padding:5px 9px;background:var(--soft);color:#30547b}
+.ia-portal .ia-tile{width:40px;height:40px;border-radius:12px}
+.ia-portal #main-content .ia-amber{color:#865208;background:#fff2d6}
+.ia-portal #main-content .ia-neutral{color:var(--slate);background:var(--soft)}
+.ia-portal .ia-initials{width:46px;height:46px;border-radius:50%;position:relative;overflow:hidden;font-size:15px}
+.ia-portal .ia-initials img{position:absolute;width:100%;height:100%;object-fit:cover}
+.ia-portal #main-content .ia-clear{color:var(--green);font-size:14px;gap:8px}
+.ia-portal #main-content .ia-item,.ia-portal #academy-header .ia-item{
+  display:flex;gap:13px;align-items:center;text-align:left;overflow-wrap:anywhere;
+  padding:13px 0;border:0;background:none;color:var(--ink);font-size:14px;line-height:1.4;
+  text-decoration:none;box-shadow:none;margin:0
+}
+.ia-portal :is(.ia-item,.ia-person) small{margin-top:3px}
+.ia-portal .ia-item>.ui-icon:last-child{margin-left:auto;color:#6b8199;width:17px}
+.ia-portal #main-content .ia-item+.ia-item,.ia-portal #academy-header .ia-item+.ia-item{border-top:1px solid #e8edf2}
+.ia-portal #main-content .ia-item:hover b,.ia-portal #academy-header .ia-item:hover b,.ia-portal .ia-upcoming a:hover b{text-decoration:underline;text-underline-offset:3px}
+.ia-portal #academy-header .ia-item.unread:before{content:'';flex:none;width:9px;height:9px;border-radius:50%;background:#286ab3}
+.ia-portal .ia-person{flex-wrap:nowrap}
+.ia-portal .ia-person img{border-radius:50%;object-fit:cover}
+.ia-portal .ia-person b{font-size:16px}
+.ia-portal .ia-adviser .ia-actions .ia-btn{flex:1 1 auto}
+.ia-portal .ia-adviser .ia-primary{margin-top:10px;width:100%}
+.ia-portal [data-rdv]{color:#145944;background:var(--mint);font-size:14px;border-radius:8px;margin-top:14px;padding:10px}
+.ia-portal .ia-help{margin-top:16px}
+.ia-portal #profil summary{display:flex;align-items:center;font-size:18px;gap:12px;list-style:none}
+.ia-portal #profil summary .ui-icon {margin-left:auto}
+.ia-portal #profil[open] summary .ui-icon{transform:rotate(180deg)}
+.ia-portal #main-content .ia-box>p+.ia-link{margin-top:10px}
+/* Week strip and course timeline */
+.ia-portal .ia-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px;margin:17px 0}
+.ia-portal #main-content .ia-days button {
+  display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;
+  min-height:84px;padding:8px 0;font:650 13px/1.3 'DM Sans',Arial,sans-serif;
+  text-transform:capitalize;letter-spacing:0;border:1px solid transparent;
+  background:#f4f7fa;color:var(--slate);border-radius:13px;box-shadow:none;cursor:pointer
+}
+.ia-portal #main-content .ia-days b{font:800 21px/1.3 Manrope,Arial,sans-serif;color:var(--ink)}
+.ia-portal #main-content .ia-days small{font-size:11px;max-width:100%;font-weight:600}
+.ia-portal #main-content .ia-days button:is(:hover,[aria-current]){border-color:#617b9a}
+.ia-portal #main-content .ia-days button[aria-pressed=true]{color:white;background:#2c496b;border-color:#2c496b}
+.ia-portal #main-content .ia-days button[aria-pressed=true] b{color:#fff}
+.ia-portal #main-content .ia-days button[aria-pressed=true] small{color:var(--gold)}
+.ia-portal #main-content .ia-agenda .ia-lesson{padding:18px 4px 12px;border-top:1px solid var(--edge);margin-top:8px}
+.ia-portal #main-content .ia-agenda .ia-feature{
+  position:relative;isolation:isolate;overflow:hidden;padding:clamp(18px,2.1vw,30px);
+  border-radius:17px;border:none;background:linear-gradient(112deg,#192f4b 5%,#2b4969 78%,#375a7d);
+  color:#fff;margin:12px 0 0
+}
+.ia-portal .ia-feature:before{content:'';position:absolute;inset:0;pointer-events:none;z-index:-1;
+  background:repeating-radial-gradient(ellipse 52% 145% at 108% 120%,transparent 0 15px,#ffdc8d45 16px,transparent 17px);
+  mask-image:linear-gradient(106deg,transparent 45%,black 105%)
+}
+.ia-portal .ia-time{gap:7px;font:700 14px/1.3 'DM Sans',sans-serif;font-variant-numeric:tabular-nums}
+.ia-portal .ia-feature .ia-time{color:var(--gold)}
+.ia-portal .ia-time [data-countdown]:not(:empty){border-radius:8px;padding:4px 8px;font-size:12px;background:#ffffff20}
+.ia-portal #main-content .ia-lesson h3{margin-top:7px}
+.ia-portal #main-content .ia-agenda .ia-feature h3{font-size:clamp(21px,2vw,27px);margin-top:13px;color:white}
+.ia-portal #main-content .ia-feature :is(p,small){color:#e1ebf7}
+.ia-portal #main-content .ia-feature .ia-link{color:white}
+.ia-portal #main-content .ia-feature>.ia-btn {margin-top:22px}
+.ia-portal .ia-feature .ia-actions{gap:12px 20px;margin-top:22px}
+.ia-portal .ia-lesson+.ia-lesson:not(.ia-feature){margin-top:12px}
+.ia-portal .ia-upcoming{margin-top:18px}
+.ia-portal .ia-caption{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--slate);font-weight:750}
+.ia-portal #main-content .ia-upcoming a{display:flex;align-items:center;gap:12px;font-size:14px;padding:10px 0;text-decoration:none;color:var(--ink)}
+.ia-portal .ia-upcoming a span{color:var(--slate);font-size:13px}
+.ia-portal .ia-upcoming a+a{border-top:1px solid var(--edge)}
+.ia-portal .ia-upcoming .ui-icon{margin-left:auto}
+.ia-portal .ia-zone{margin-top:12px;font-size:12px}
+.ia-portal .ia-quick,.ia-portal .ia-stats{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(224px,100%),1fr))}
+.ia-portal #main-content .ia-quick .ia-item,.ia-portal .ia-stats>*{
+  border-radius:13px;background:#f5f8fb;border:none;padding:17px;color:var(--ink);text-decoration:none
+}
+.ia-portal .ia-stats{margin:16px 0;grid-template-columns:repeat(4,minmax(0,1fr))}
+.ia-portal .ia-stats>*{display:flex;flex-direction:column;gap:5px;font-size:14px;color:var(--slate)}
+.ia-portal .ia-stats a:hover,.ia-portal #main-content .ia-quick a:hover{background:#ebf1f8}
+.ia-portal .ia-stats strong{font:800 clamp(22px,2vw,29px)/1.3 Manrope,Arial,sans-serif;color:var(--ink);letter-spacing:-.03em}
+.ia-portal .ia-stats progress{max-width:100%;width:100%;height:9px;accent-color:#287e6a}
+.ia-portal .ia-quick .ia-tile{background:white}
+.ia-portal .ia-quick+small{margin-top:12px}
+
+/* Role-specific pages */
+.ia-portal #main-content .trainer-dashboard-summary{display:block;width:100%;margin:0}
+.ia-portal #main-content .trainer-dashboard .trainer-promotion-cards {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(270px,100%),1fr));gap:14px}
+.ia-portal #main-content .trainer-dashboard .trainer-promotion-cards article{padding:20px;background:#f5f8fb;border:0;border-radius:14px}
+.ia-portal #main-content .trainer-dashboard .trainer-button{border-radius:11px;background:var(--ink);color:white;border-color:var(--ink)}
+.ia-portal .ia-company .ia-data{padding:16px 0;border-bottom:1px solid var(--edge);margin-bottom:14px}
+.ia-portal .ia-company .ia-data small{margin-top:5px}
+.ia-portal .ia-company .ia-actions{gap:9px 14px}
+.ia-portal .ia-search,.ia-portal .ia-month input{padding:10px 14px;border:1px solid #d5dee8;border-radius:11px;background:white;color:var(--ink);font:600 14px/1.4 'DM Sans',sans-serif}
+.ia-portal .ia-search{flex-wrap:nowrap}
+.ia-portal #main-content .ia-search input{font:inherit;width:100%;height:auto;padding:0;min-height:0;border:0;box-shadow:none;outline-offset:6px;margin:0}
+.ia-portal #main-content .co-heading{margin:0;padding:4px;background:none;border:0}
+.ia-portal #main-content .co-heading .co-kicker{display:block;margin-bottom:8px;color:#516c8a;letter-spacing:.08em}
+.ia-portal #main-content .co-day,.ia-portal #main-content .co-filters>*{min-width:0}
+.ia-portal #main-content .co-week{grid-template-columns:repeat(7,minmax(0,1fr))}
+.ia-portal #main-content .co-stats>div{background:var(--soft);border:0;border-radius:14px}
+.ia-portal #main-content .co-stats strong{color:var(--ink)}
+.ia-portal #main-content .co-button{border-radius:11px}
+@media(max-width:1050px){
+  body.academy-ui.ia-portal{--gap:16px;--pad:18px}
+  .ia-portal #main-content .co-week{grid-template-columns:repeat(auto-fit,minmax(175px,1fr))}
+  .ia-portal .ia-days{gap:4px}
+  .ia-portal #main-content .ia-days small{font-size:10px}
+  .ia-portal .ia-layout{grid-template-columns:minmax(0,1.5fr) minmax(299px,1fr)}
+  .ia-portal .ia-quick{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ia-portal .ia-quick .ia-item:nth-child(3):last-child{grid-column:1/-1}
+}
+@media(max-width:910px){
+  .ia-portal .ia-layout,.ia-portal .ia-students{grid-template-columns:minmax(0,1fr)}
+  .ia-portal .ia-aside{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ia-portal #main-content :is(.trainer-portal-tab,.student-portal-tab,.ia-more>summary){font-size:13px;padding:7px;gap:5px}
+}
+@media(max-width:760px){
+  body.academy-ui.ia-portal{--gap:14px;--pad:17px}
+  .ia-portal #main-content.container:is(main,.candidat){padding:18px 14px calc(105px + env(safe-area-inset-bottom))!important}
+  .ia-portal #academy-header{min-height:63px;padding:10px 16px;gap:9px}
+  .ia-portal #academy-header .ia-tools{gap:9px;margin-left:auto}
+  .ia-portal #academy-header .academy-header-actions:has(.sw-kicker){display:none}
+  .ia-portal #academy-header .ia-bell .ia-pop{position:fixed;inset:72px 10px auto;width:auto}
+  .ia-portal #main-content.container :is(.student-portal-nav,.trainer-portal-nav,.co-tabs) {
+    position:fixed;inset:auto 0 0;gap:1px;padding:6px 5px calc(6px + env(safe-area-inset-bottom));
+    margin:0!important;border-radius:0;border:0;border-top:1px solid var(--edge);
+    background:#fff;box-shadow:0 -4px 25px #182f4910;z-index:90
+  }
+  .ia-portal #main-content.container :is(.student-portal-nav,.trainer-portal-nav,.co-tabs)>:is(a,details>summary),
+  .ia-portal #main-content.container .ia-more>summary{
+    font:700 clamp(10px,2.9vw,12px)/1.15 'DM Sans',sans-serif;flex-direction:column;
+    text-align:center;min-height:54px;padding:5px 1px;gap:5px;letter-spacing:0
+  }
+  .ia-portal #main-content :is(.student-portal-nav,.trainer-portal-nav,.co-tabs)>a .ui-icon,
+  .ia-portal #main-content .ia-more>summary .ui-icon{width:21px;height:21px}
+  .ia-portal #main-content :is(.student-portal-nav,.trainer-portal-nav)>a:has(.ia-mobile-label)>span:first-of-type{display:none}
+  .ia-portal #main-content .ia-mobile-label{display:block}
+  .ia-portal #main-content .ia-more .ia-pop{bottom:calc(100% + 15px);right:3px;top:auto;width:min(350px,94vw);max-height:68dvh}
+  .ia-portal .ia-welcome{padding-block:3px;gap:9px}
+  .ia-portal #main-content .ia-welcome p{font-size:14px}
+  .ia-portal #main-content .ia-home .ia-box{border-radius:17px}
+  .ia-portal .ia-pair,.ia-portal .ia-aside{grid-template-columns:minmax(0,1fr)}
+  .ia-portal .ia-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  .ia-portal .ia-stats>*{padding:14px;font-size:13px}
+  .ia-portal #main-content .ia-home h2{font-size:19px!important}
+  .ia-portal #main-content .ia-home .ia-actions>.ia-btn{min-height:44px}
+  .ia-portal .ia-upcoming a{display:grid!important;grid-template-columns:1fr auto;gap:4px!important}
+  .ia-portal .ia-upcoming .ui-icon{grid-row:1/3;grid-column:2}
+  .ia-portal .ia-feature .ia-actions{margin-top:16px;gap:8px 14px}
+  .ia-portal #main-content .ia-company .ia-month input{max-width:65%;min-height:44px}
+  .ia-portal #main-content .co-heading{align-items:flex-start;gap:12px;flex-wrap:wrap}
+  .ia-portal .ia-search,.ia-portal .ia-month{width:100%}
+  .ia-portal #main-content .ia-search input{font-size:16px}
+}
+@media(max-width:560px){
+  .ia-portal #main-content .ia-days button{min-height:68px;gap:2px;font-size:11px;padding:7px 0;border-radius:10px}
+  .ia-portal #main-content .ia-days small{font-size:0}
+  .ia-portal #main-content .ia-days small:after{content:attr(data-short);font-size:10px;display:block}
+  .ia-portal #main-content .ia-days b{font-size:18px}
+  .ia-portal .ia-days{gap:3px;margin:13px -4px}
+  .ia-portal .ia-quick{grid-template-columns:1fr;gap:8px}
+  .ia-portal #main-content .ia-quick .ia-item{padding:12px 14px}
+  .ia-portal #main-content .ia-feature .ia-actions .ia-btn{width:100%}
+  .ia-portal .ia-agenda .ia-actions{justify-content:center}
+  .ia-portal #main-content .ia-feature h3{font-size:21px}
+  .ia-portal .ia-adviser .ia-actions .ia-btn{padding:10px}
+  .ia-portal .ia-row{gap:6px 10px}
+  .ia-portal .ia-agenda .ia-time{font-size:13px}
+  .ia-portal #main-content .ia-agenda .ia-row h2{font-size:17px!important}
+  .ia-portal .ia-teacher .ia-welcome form{width:auto}
+}
+@media(prefers-reduced-motion:reduce){
+  .ia-portal *{animation:none!important;transition:none!important}
+}
+/* Consistent line height for the employer's filter controls and search field. */
+.ia-portal #main-content .ia-company .ia-month,
+.ia-portal #main-content .ia-company .ia-search{display:flex;flex-direction:row;align-items:center;margin:0;gap:10px;flex-wrap:nowrap}
+.ia-portal #main-content .ia-month input{width:auto;margin:0;min-height:42px}
+.ia-portal #main-content .ia-company .ia-search{min-width:min(100%,255px);text-align:left}
+.ia-portal #main-content .co-tabs a .ui-icon{display:inline-block}
+.ia-portal #main-content .ia-company .ia-stats{margin-block:18px}
+.ia-portal #main-content .ia-company .ia-stats>*{background:linear-gradient(115deg,#203753,#2b4a6c);color:white}
+.ia-portal #main-content .ia-company .ia-stats a:hover{background:#324f75}
+.ia-portal #main-content .ia-company .ia-stats strong{color:var(--gold);margin-top:auto}
+.ia-portal #main-content .trainer-dashboard :is(.trainer-section-title h2,.trainer-roster-heading h2,.trainer-promotion-cards h3){color:var(--ink);letter-spacing:-.03em}
+.ia-portal #main-content .trainer-dashboard .trainer-section-title>span{background:var(--soft);color:#34557c}
+.ia-portal #main-content .trainer-promotion-roster-title h3{color:var(--ink)}
+.ia-portal #main-content .ia-tile.ia-amber{color:#865208}
+.ia-portal #main-content .ia-company .ia-person{max-width:100%}
+.ia-portal #main-content .ia-company .ia-chip{max-width:100%;flex-shrink:1}
+@media(max-width:760px){
+  .ia-portal #main-content .ia-company .ia-month input{flex:1}
+  .ia-portal #main-content .ia-company .ia-search{justify-content:flex-start}
+  .ia-portal #main-content .ia-company .ia-actions .ia-btn{width:100%}
+  .ia-portal #main-content .ia-company .ia-actions .ia-link{margin-inline:auto}
+}
+@media(max-width:380px){
+  .ia-portal #main-content .ia-company .ia-month{flex-wrap:wrap}
+  .ia-portal #main-content .ia-company .ia-month input{padding:10px 6px}
+  .ia-portal #main-content .ia-stats strong{font-size:20px}
+  .ia-portal #main-content .ia-company .ia-month button{padding-inline:10px}
+}
+.ia-portal #main-content .ia-days small{text-transform:none}
+.ia-portal #main-content .ia-more .ia-pop .student-portal-tab{flex-direction:row}
+.ia-portal #main-content .ia-feature .study-badge{margin-top:8px}
+.ia-portal #main-content .ia-home .ia-agenda .ia-time [data-countdown]{text-transform:none}
+.ia-portal #main-content .ia-agenda .ia-lesson:not(.ia-feature) .ia-btn.ia-gold{background:var(--soft);border-color:var(--edge);color:var(--ink)}
+.ia-portal #main-content .ia-agenda .ia-lesson:not(.ia-feature) .ia-btn.ia-gold:hover{background:#e2ebf5}
+.ia-portal #main-content .ia-more [hidden],.ia-portal #main-content .ia-agenda [hidden],
+.ia-portal #main-content .ia-home .ia-adviser [hidden]{display:none!important}
+@media(min-width:761px){
+  .ia-portal #main-content nav.student-portal-nav>a.student-portal-tab{flex-direction:row}
+  .ia-portal #main-content .ia-more>summary{height:100%}
+}
+@media(min-width:561px) and (max-width:660px),(min-width:911px) and (max-width:1100px){
+  .ia-portal #main-content .ia-days [aria-current] small{font-size:0}
+  .ia-portal #main-content .ia-days [aria-current] small:after{font-size:11px;content:"Auj."}
+}

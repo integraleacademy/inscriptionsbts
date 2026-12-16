@@ -689,6 +689,11 @@ def register_company_portal(app, db_connect, send_mail, require_admin, upload_di
                 selected_student = students[0]
                 selected = selected_student['id']
             rows = attendance_rows(conn, start, end, [selected_student] if selected_student else students)
+            if tab=='students' and not request.path.endswith(('.csv','.pdf')):
+                from portal_roles import employer_overview
+                if selected_student:
+                    rows = attendance_rows(conn,start,end,students)
+                employer_overview(conn,students,rows,today())
             week = scoped_week(conn, selected_student, selected_day) if selected_student and (tab=='planning' or request.path.endswith('.pdf')) else None
         if request.path.endswith('.pdf'):
             if not week:
@@ -708,7 +713,7 @@ def register_company_portal(app, db_connect, send_mail, require_admin, upload_di
         summary = dict(absences=sum(r['kind']=='absence' for r in rows), absent_minutes=sum(r['minutes'] for r in rows if r['kind']=='absence'),
                        late_minutes=sum(r['minutes'] for r in rows if r['kind']=='late'), pending=sum(r['justification']=='pending' for r in rows))
         return page('company_dashboard.html', title='Mes alternants · Espace entreprise', company=company, students=students, selected=selected,
-                    selected_student=selected_student, active_tab=tab, week=week, rows=rows, summary=summary, month=month,
+                    selected_student=selected_student, active_tab=tab, week=week, rows=rows, summary=summary, month=month, day_label=today().strftime("%d/%m/%Y"),
                     previous=(selected_day-timedelta(days=7)).isoformat(), following=(selected_day+timedelta(days=7)).isoformat())
 
     @app.route('/admin/assiduite', methods=['GET', 'POST'])

@@ -69,7 +69,16 @@ def _identity_scope(conn, role, identity_id):
     ensure_planning_schema(conn)
     if role == 'student':
         promotions = student_planning_promotions(conn, identity_id)
-        return {'promotions': promotions, 'heading': 'Mon planning', 'empty_message': '' if promotions else 'Ton planning apparaîtra après la confirmation de ton inscription et ton affectation à une promotion.'}
+        message = ''
+        if not promotions:
+            row = conn.execute('SELECT statut FROM candidats WHERE id=?', (identity_id,)).fetchone()
+            status = (row[0] or '').strip().lower() if row else ''
+            message = ('Ton inscription est confirmée. Aucune promotion active ne correspond encore à ton dossier.'
+                       if status in STUDENT_STATUSES else
+                       'Confirme ta présence depuis le lien reçu par e-mail pour accéder au planning.'
+                       if status == 'reconf_en_cours' else
+                       'Ton planning est indisponible. Contacte l’équipe pour vérifier ton dossier.')
+        return {'promotions': promotions, 'heading': 'Mon planning', 'empty_message': message}
     trainer = conn.execute('SELECT id,nom,prenom,active FROM trainers WHERE id=?', (identity_id,)).fetchone()
     if not trainer or not trainer['active']:
         return {'promotions': [], 'heading': 'Mon planning', 'empty_message': 'Votre espace formateur n’est pas actif.'}
@@ -219,14 +228,30 @@ def get_portal_today(conn, role, identity_id):
             except (TypeError, ValueError):
                 pass
         end = min(max([today+timedelta(days=366), *ends]), today+timedelta(days=1096))
-    courses = _courses(conn, role, identity_id, scope['promotions'], today, end, now)
+    start = today
+    if role == 'student':
+        # Load the current week plus the first three future lessons. Avoid
+        # materializing years of room, attendance and Zoom data on every poll.
+        start -= timedelta(days=today.weekday())
+        last = start + timedelta(days=6)
+        for group in scope['promotions']:
+            future = conn.execute("""SELECT c.date FROM planning_courses c
+                WHERE c.date>? AND c.date<=? AND (c.promotion_id=? OR EXISTS (
+                SELECT 1 FROM planning_course_groups g WHERE g.course_id=c.id AND g.promotion_id=?))
+                ORDER BY c.date,c.start_min,c.id LIMIT 3""",
+                (today.isoformat(),end.isoformat(),group['id'],group['id'])).fetchall()
+            if future:
+                last = max(last, date.fromisoformat(future[-1][0]))
+        end = last
+    courses = _courses(conn, role, identity_id, scope['promotions'], start, end, now)
     todays = [course for course in courses if course['date'] == today.isoformat()]
     upcoming = [course for course in courses if course['date'] > today.isoformat()][:3]
-    day = _days(conn, scope['promotions'], todays, today, today)[0]
+    week = _days(conn, scope['promotions'], courses, start, start + timedelta(days=6) if role == 'student' else today)
+    day = week[(today - start).days]
     return dict(role=role, today=today.isoformat(), today_label=_date_label(today),
                 planning_url='/formateur/planning' if role == 'trainer' else '/espace/planning',
                 day_kind=day['kind'], day_label=day['day_label'], public_holiday=day['public_holiday'],
-                courses=todays, next_courses=upcoming, empty_message=scope['empty_message'] or 'Aucun cours prévu aujourd’hui.', requires_login=False)
+                week=week, assigned=bool(scope['promotions']), courses=todays, next_courses=upcoming, empty_message=scope['empty_message'] or 'Aucun cours prévu aujourd’hui.', requires_login=False)
 
 
 def register_planning_portal(app, db_connect):

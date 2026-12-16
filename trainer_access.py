@@ -730,9 +730,11 @@ def register_trainer_access(app, db_connect, send_mail, require_admin, *, upload
                 student['photo_url'] = url_for('trainer_student_photo', candidate_id=candidate_id) if has_photo else ''
             from planning_portal import get_portal_today
             portal_today=get_portal_today(conn,'trainer',trainer['id'])
+            from portal_roles import trainer_overview
+            overview=trainer_overview(conn,trainer['id'],portal_today)
         return page('trainer_dashboard.html',title='Mes étudiants · Espace formateur',trainer=trainer,students=students,
                     assignments=assignments,promotions=assignments,bts_labels=BTS_LABELS,selected_bts=selected_bts,
-                    selected_year=selected_year,selected_promotion=request.args.get('promotion',''),total_students=len(students),portal_today=portal_today)
+                    selected_year=selected_year,selected_promotion=request.args.get('promotion',''),total_students=len(students),portal_today=portal_today,overview=overview)
 
     @app.get('/formateur/etudiants/<candidate_id>/photo')
     def trainer_student_photo(candidate_id):
