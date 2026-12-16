@@ -75,6 +75,14 @@
 .rc-general textarea[readonly] { background:#f7faff; color:var(--crm-navy); }
 .rc #rc-progress { padding:12px 18px; border-radius:12px; }
 .rc #rc-state { min-height:20px; }
+.rc #rc-generate { background:#edf3ff; border-color:#c3d6fd; color:#184aa8; }
+.rc #rc-generate:hover:not(:disabled) { background:#deebff; }
+.rc .rc-btn:disabled { opacity:.62; cursor:default; }
+.rc #rc-proposal,.rc #rc-proposal-status { margin:14px 0 0; }
+.rc #rc-proposal { padding:16px; border:1px solid #c3d6fd; border-radius:12px; background:#f3f7ff; }
+.rc #rc-proposal h3 { font-size:15px; color:#184aa8; }
+.rc #rc-proposal-text { font-size:15px; color:var(--crm-navy); line-height:1.55; margin:7px 0; overflow-wrap:anywhere; }
+.rc #rc-proposal .rc-actions { margin-top:12px; }
 .rc-subject-head { margin:25px 0 14px; }
 .rc-subject { margin:10px 0; padding:0 22px; }
 .rc-subject summary { cursor:pointer; display:grid; grid-template-columns:minmax(0,1fr) auto 18px; gap:18px; align-items:center; padding:16px 0; color:var(--crm-navy); font-size:16px; font-weight:800; overflow-wrap:anywhere; }
@@ -115,6 +123,7 @@
   .rc-actions { justify-content:flex-start; }
 }
 @media(max-width:520px) {
+  .rc-general .rc-actions,.rc-general .rc-actions .rc-btn { width:100%; }
   .rc-terms { grid-template-columns:1fr 1fr; }
   .rc-head .rc-actions,.rc-batch,.rc-batch a,.rc-search { width:100%; }
   .rc-head .rc-actions { display:grid; grid-template-columns:1fr; gap:8px; }

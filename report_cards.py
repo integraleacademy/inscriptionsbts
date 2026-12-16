@@ -203,26 +203,47 @@ def _selected(items, key, value):
     abort(404, 'Cette sélection ne correspond plus à la promotion.')
 
 
-def _save_comments(conn, pid, term, student):
+def _field(name, limit):
+    raw = request.form.get(name)
+    if raw is None or len(raw) > limit or any(ord(c) < 32 and c not in '\r\n\t' for c in raw):
+        abort(400, 'Vérifiez les appréciations et leur longueur.')
+    return raw.strip()
+
+
+def _subject_comments(student):
     if request.form.get('version') != str(student['version']):
         abort(409, 'Les appréciations ont changé. Rechargez le relevé avant de les modifier.')
-
-    def field(name, limit):
-        raw = request.form.get(name)
-        if raw is None or len(raw) > limit or any(ord(c) < 32 and c not in '\r\n\t' for c in raw):
-            abort(400, 'Vérifiez les appréciations et leur longueur.')
-        return raw.strip()
-
     subject_ids = {row['subject']['id'] for row in student['subjects']}
     if subject_ids != {key[8:] for key in request.form if key.startswith('matiere_')}:
         abort(409, 'Les matières ont changé. Rechargez le relevé avant de modifier les appréciations.')
-    subjects = {sid: field('matiere_' + sid, 500) for sid in subject_ids}
-    overall = '' if request.form.get('automatique') == '1' else field('generale', 1200)
+    return {sid: _field('matiere_' + sid, 500) for sid in subject_ids}
+
+
+def _save_comments(conn, pid, term, student, subjects, overall):
     conn.execute('''INSERT INTO report_card_comments
         (promotion_id,year_start,semester,candidate_id,overall,subjects,version) VALUES(?,?,?,?,?,?,1)
         ON CONFLICT(promotion_id,year_start,semester,candidate_id) DO UPDATE SET
         overall=excluded.overall,subjects=excluded.subjects,version=version+1''',
         (pid, term.year_start, term.number, student['id'], overall, json.dumps(subjects)))
+
+
+def _manual_synthesis(app, conn, report, student, accept):
+    subjects = _subject_comments(student)
+    for row in student['subjects']:
+        row['comment'] = subjects[row['subject']['id']]
+    automatic = request.form.get('automatique') == '1'
+    try:
+        text, token = report_appreciations.proposal(
+            app, conn, report, student, token=_field('proposition', 6000) if accept else None,
+            automatic=automatic)
+    except PlanningError as error:
+        return jsonify(error=str(error)), error.status
+    if accept:
+        _save_comments(conn, report['promotion']['id'], report['term'], student, subjects,
+                       '' if automatic else text)
+        conn.commit()
+        return jsonify(saved=True)
+    return jsonify(appreciation=text, proposition=token)
 
 
 def _save_cutoff(conn, pid, term):
@@ -351,11 +372,15 @@ def register_reports(app, db_connect, guard):
                     abort(409, 'Les dates du semestre ont changé. Rechargez la page.')
                 if request.form.get('action') == 'synthese' and student:
                     return _generate(app, conn, report, student)
+                if request.form.get('action') in ('proposer', 'retenir') and student:
+                    return _manual_synthesis(app, conn, report, student, request.form['action']=='retenir')
                 if request.form.get('action') == 'dates':
                     _save_cutoff(conn, pid, term)
                     message = 'Dates des deux semestres enregistrées pour la promotion.'
                 elif request.form.get('action') == 'appreciations' and student:
-                    _save_comments(conn, pid, term, student)
+                    subjects = _subject_comments(student)
+                    overall = '' if request.form.get('automatique') == '1' else _field('generale', 1200)
+                    _save_comments(conn, pid, term, student, subjects, overall)
                     message = 'Appréciations enregistrées pour ' + student['name'] + '.'
                 else:
                     abort(400)

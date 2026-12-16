@@ -24,6 +24,7 @@
   const overall = form?.querySelector('#rc-overall');
   const status = form?.querySelector('#rc-state');
   const save = form?.querySelector('.rc-save');
+  const propose = form?.querySelector('#rc-generate');
   const fields = form ? [...form.querySelectorAll('textarea')] : [];
   const dirty = () => form && (mode.checked !== mode.defaultChecked ||
     fields.some(field => field.value !== field.defaultValue));
@@ -61,6 +62,104 @@
         save.querySelector('[type=submit]').focus();
       });
     }
+
+    // This action also works with a personalised text or new, unsaved subject comments.
+    // It never replaces the current wording until the administrator accepts the suggestion.
+    const subjects = fields.filter(f => f.name.startsWith('matiere_'));
+    const reportUrl = form.getAttribute('action');
+    const preview = form.querySelector('#rc-proposal');
+    const feedback = form.querySelector('#rc-proposal-status');
+    const accept = form.querySelector('#rc-accept');
+    const discard = form.querySelector('#rc-discard');
+    const regularSave = form.querySelector('#bilan [type=submit]');
+    const buttons = [...form.querySelectorAll('button')];
+    let token = '', revision = 0;
+    function notice(text, warning = false) {
+      feedback.hidden = !text;
+      feedback.className = warning ? 'rc-warning' : 'rc-info';
+      feedback.textContent = text;
+    }
+    function clearProposal() {
+      revision++;
+      token = '';
+      preview.hidden = true;
+      regularSave.hidden = false;
+      save.hidden = !dirty();
+      propose.querySelector('span').textContent = 'Générer maintenant';
+      notice('');
+    }
+    function explainChoice() {
+      save.hidden = true;
+      const help = mode.checked ? 'La rédaction automatique restera active.' : 'Le texte sera conservé comme appréciation personnalisée.';
+      preview.querySelector('#rc-proposal-help').textContent =
+        (overall.value.trim() ? 'Si vous acceptez, ce texte remplacera l’appréciation actuelle. ' : '') +
+        (subjects.some(f => f.value !== f.defaultValue) ? 'Les appréciations par matière seront aussi enregistrées. ' : '') + help;
+    }
+    form.addEventListener('input', event => {
+      if (event.target !== mode) clearProposal();
+      else if (token) explainChoice();
+    });
+    form.addEventListener('reset', clearProposal);
+    discard.addEventListener('click', () => { clearProposal(); propose.focus(); });
+
+    async function requestProposal(apply) {
+      if (propose.disabled || (apply && !token)) return;
+      if (propose.dataset.evidence !== '1' && !subjects.some(f => f.value.trim())) {
+        notice('Saisissez une appréciation dans une matière ou publiez une première note pour lancer la rédaction.', true);
+        return;
+      }
+      const current = revision;
+      const body = new URLSearchParams(new FormData(form));
+      body.delete('generale');
+      body.set('action', apply ? 'retenir' : 'proposer');
+      if (apply) body.set('proposition', token);
+      for (const b of buttons) b.disabled = true;
+      if (apply) for (const f of [...fields, mode]) f.disabled = true;
+      notice(apply ? 'Enregistrement en cours…' : 'L’IA rédige une proposition avec les éléments disponibles…');
+      try {
+        const response = await fetch(reportUrl, {method:'POST', body, credentials:'same-origin',
+          headers:{'X-CSRF-Token':body.get('csrf_token'), Accept:'application/json'}, signal:AbortSignal.timeout(35000)});
+        const result = await response.json().catch(() => ({}));
+        if (current !== revision) {
+          notice('Vous avez modifié le bulletin pendant la rédaction. Relancez la génération.', true);
+          return;
+        }
+        if (response.status === 409) {
+          clearProposal();
+          notice(result.error || 'Le bulletin a changé. Rechargez la page avant de continuer.', true);
+          return;
+        }
+        if (!response.ok || (apply ? !result.saved : !result.proposition || !result.appreciation)) {
+          notice(result.error || 'Impossible de traiter la demande. Vérifiez le bulletin et réessayez.', true);
+          return;
+        }
+        if (apply) {
+          submitting = true;
+          window.history.replaceState(null, '', reportUrl + '#bilan');
+          window.location.reload();
+          return;
+        }
+        token = result.proposition;
+        notice('');
+        preview.querySelector('#rc-proposal-text').textContent = result.appreciation;
+        explainChoice();
+        preview.hidden = false;
+        regularSave.hidden = true;
+        propose.querySelector('span').textContent = 'Autre proposition';
+        preview.scrollIntoView({block:'nearest'});
+      } catch {
+        notice(apply ? 'Enregistrement à vérifier. Rechargez le bulletin pour vérifier le texte conservé.' :
+          'La rédaction a échoué. Votre texte est conservé. Réessayez dans quelques instants.', true);
+      } finally {
+        if (!submitting) {
+          for (const b of buttons) b.disabled = false;
+          if (apply) for (const f of [...fields, mode]) f.disabled = false;
+          if (!preview.hidden) accept.focus({preventScroll:true});
+        }
+      }
+    }
+    propose.addEventListener('click', () => requestProposal(false));
+    accept.addEventListener('click', () => requestProposal(true));
   }
 
   const ai = panel.querySelector('#rc-ai');
@@ -104,6 +203,7 @@
   }
   // Limit parallel requests on group downloads. Completed summaries survive a retry.
   async function prepare() {
+    if (propose) propose.disabled = true;
     const queue = jobs.filter(job => !job.dataset.done);
     retry.hidden = true;
     if (skip) skip.hidden = true;
@@ -123,6 +223,7 @@
       }
     }
     await Promise.all([worker(), worker()]);
+    if (propose) propose.disabled = false;
     if (failure) {
       message.textContent = failure;
       progress.hidden = retry.hidden = false;

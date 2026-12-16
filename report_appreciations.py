@@ -7,6 +7,8 @@ import re
 import secrets
 import time
 
+from itsdangerous import BadData, URLSafeTimedSerializer
+
 from planning import PlanningError
 import subject_references
 
@@ -70,6 +72,10 @@ def source(student):
     return json.dumps(data, ensure_ascii=False, allow_nan=False, separators=(',', ':'))
 
 
+def fingerprint(term, data):
+    return hashlib.sha256((term.start + term.end + data).encode()).hexdigest()
+
+
 def attach(conn, report, students):
     term = report['term']
     scope = (report['promotion']['id'], term.year_start, term.number)
@@ -83,7 +89,7 @@ def attach(conn, report, students):
         data = source(student)
         if not data:
             continue
-        digest = hashlib.sha256((term.start + term.end + data).encode()).hexdigest()
+        digest = fingerprint(term, data)
         student['fingerprint'] = digest
         saved = cached.get(student['id'])
         if saved and saved['fingerprint'] == digest:
@@ -101,6 +107,8 @@ def generate(key, data):
             'chronologique. Les moyennes fournies sont déjà pondérées. Ne les recalcule pas et ne cite aucun chiffre. '
             'Fais ressortir une réussite ou une difficulté précise, puis un conseil concret si les éléments le permettent. '
             'Garde les nuances si les avis divergent. Avec une seule note, limite le constat à ce travail. '
+            'Si le bulletin est partiel, limite ton bilan aux éléments disponibles. '
+            'Ne tire aucune conclusion de l’absence de notes ou d’appréciations dans certaines matières. '
             'Sans note chiffrée, appuie-toi uniquement sur les appréciations. Sans commentaire, reste sur les résultats. '
             'N’invente rien sur les efforts, la progression, le comportement ni l’assiduité. Ne mentionne aucune identité, '
             'coordonnée ou information privée. Ne donne ni sanction, ni décision de passage, ni pronostic d’examen. '
@@ -123,6 +131,37 @@ def generate(key, data):
         return text
     except (ValueError, KeyError, TypeError, AttributeError):
         raise PlanningError('L’IA n’a pas pu proposer une appréciation exploitable. Vérifiez les commentaires et réessayez.', status=502) from None
+
+
+def proposal(app, conn, report, student, *, token=None, automatic=False):
+    """Preview on current form data. Only a separate, explicit acceptance can write it."""
+    data = source(student)
+    if not data:
+        raise PlanningError('Saisissez une appréciation dans une matière ou publiez une première note.', status=422)
+    term = report['term']
+    scope = (report['promotion']['id'], term.year_start, term.number, student['id'])
+    digest = fingerprint(term, data)
+    # Bind the proposed text to this student, version and exact evidence, including unsaved edits.
+    context = json.dumps([*scope, student['version'], digest])
+    signer = URLSafeTimedSerializer(app.secret_key, salt='bulletin-proposition-' + hashlib.sha256(context.encode()).hexdigest())
+    if token is None:
+        if not subject_references.key_configured(conn):
+            raise PlanningError('Configurez la connexion à OpenAI dans les paramètres.', status=503)
+        key = subject_references.api_key(app, conn)
+        conn.commit()  # Never block the trainers while waiting for the provider.
+        text = generate(key, data)
+        return text, signer.dumps(text)
+    try:
+        text = signer.loads(token, max_age=7200)
+    except BadData:
+        raise PlanningError('Le bulletin a changé ou la proposition a expiré. Générez une nouvelle appréciation.', status=409) from None
+    if automatic:
+        # A manually requested wording can still follow future changes automatically.
+        conn.execute("""INSERT INTO report_card_ai VALUES(?,?,?,?,?,?,'',0)
+            ON CONFLICT(promotion_id,year_start,semester,candidate_id) DO UPDATE SET
+              fingerprint=excluded.fingerprint,summary=excluded.summary,claim='',started=0""",
+            (*scope, digest, text))
+    return text, token
 
 
 def example(key):

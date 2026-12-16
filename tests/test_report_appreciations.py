@@ -179,3 +179,98 @@ def test_settings_example_is_fixed_and_never_uses_the_roster(ai):
     assert not sent and len(requests)==1
     assert 'Saisie arbitraire' not in requests[0]['input'] and 'Avis individuel' not in requests[0]['input']
     assert jobs(c.get(INDEX+SHEET))['onsite']
+
+
+PROPOSE = dict(DATES, action='proposer', version='0', matiere_s1='', matiere_s2='', automatique='1')
+
+
+def test_manual_generation_with_one_note_and_no_subject_feedback(ai):
+    c, h, sent, requests = ai
+    with application.db() as conn:
+        conn.execute("UPDATE teaching_grades SET comment=''")
+        conn.execute("UPDATE teaching_homework SET published=(id='Oral de janvier')")
+    assert 'Générer maintenant' in c.get(INDEX+SHEET).text
+    job = jobs(c.get(INDEX+SHEET))['onsite']
+    # Even with a cached result the button must produce another proposal.
+    assert c.post(INDEX+SHEET, headers=h, data=job).json['appreciation']=='Bilan fictif 1'
+    assert not jobs(c.get(INDEX+SHEET))
+    preview = c.post(INDEX+SHEET, headers=h, data=PROPOSE)
+    assert preview.status_code == 200 and preview.json['appreciation']=='Bilan fictif 2'
+    assert preview.headers['Cache-Control']=='private, no-store'
+    entries = json.loads(requests[-1]['input'])['matieres']
+    assert len(entries)==1 and entries[0]['evaluations'][0]['note']==0
+    assert not entries[0]['appreciation'] and not sent
+    assert 'Bilan fictif 1' in pdf_text(c.get(INDEX+'/bulletin.pdf'+SHEET))
+    accept = dict(PROPOSE, action='retenir', proposition=preview.json['proposition'])
+    assert c.post(INDEX+SHEET, headers=h, data=accept).json=={'saved':True}
+    assert 'Bilan fictif 2' in pdf_text(c.get(INDEX+'/bulletin.pdf'+SHEET))
+    assert not jobs(c.get(INDEX+SHEET)) and len(requests)==2
+    assert c.post(INDEX+SHEET, headers=h, data=accept).status_code==409
+    with application.db() as conn:
+        conn.execute("UPDATE teaching_homework SET published=1 WHERE id='Devoir initial'")
+    assert jobs(c.get(INDEX+SHEET))['onsite']
+
+
+def test_manual_preview_uses_unsaved_feedback_even_on_a_blank_report(ai):
+    c, h, _, requests = ai
+    with application.db() as conn:
+        conn.execute('UPDATE teaching_homework SET published=0')
+    assert 'Générer maintenant' in c.get(INDEX+SHEET).text
+    assert c.post(INDEX+SHEET, headers=h, data=PROPOSE).status_code==422
+    assert not requests
+    fields = dict(PROPOSE, matiere_s1='Camille, des arguments très précis.', generale='Texte privé')
+    preview = c.post(INDEX+SHEET, headers=h, data=fields)
+    assert preview.json['appreciation']=='Bilan fictif 1'
+    assert not any(word in requests[0]['input'] for word in ('Camille','Texte privé','Confidentiel'))
+    data = json.loads(requests[0]['input'])
+    assert data['moyenne_generale_sur_20'] is None and len(data['matieres'])==1
+    assert 'arguments très précis' in data['matieres'][0]['appreciation']
+    assert data['matieres'][0]['evaluations']==[]
+    with application.db() as conn:
+        assert not conn.execute('SELECT * FROM report_card_comments').fetchall()
+        assert not conn.execute('SELECT * FROM report_card_ai').fetchall()
+    accept = dict(fields, action='retenir', proposition=preview.json['proposition'])
+    assert c.post(INDEX+SHEET, headers=h, data=accept).json=={'saved':True}
+    assert 'Bilan fictif 1' in pdf_text(c.get(INDEX+'/bulletin.pdf'+SHEET))
+    assert len(requests)==1
+    with application.db() as conn:
+        row = conn.execute('SELECT * FROM report_card_comments').fetchone()
+        assert json.loads(row['subjects'])['s1']==fields['matiere_s1'] and not row['overall']
+
+
+def test_explicit_acceptance_only_for_a_personalised_summary(ai):
+    c, h, _, requests = ai
+    assert c.post(INDEX+SHEET, headers=h, data=APPRAISAL).status_code==303
+    fields = dict(APPRAISAL, action='proposer', version='1')
+    preview = c.post(INDEX+SHEET, headers=h, data=fields)
+    assert preview.status_code==200 and 'Bilan positif' not in requests[0]['input']
+    assert 'Bilan positif' in pdf_text(c.get(INDEX+'/bulletin.pdf'+SHEET))
+    accept = dict(fields, action='retenir', proposition=preview.json['proposition'])
+    assert c.post(INDEX+SHEET, headers=h, data=accept).json=={'saved':True}
+    with application.db() as conn:
+        conn.execute('UPDATE teaching_grades SET score=9 WHERE status="graded"')
+    assert not jobs(c.get(INDEX+SHEET)) and len(requests)==1
+    assert 'Bilan fictif 1' in pdf_text(c.get(INDEX+'/bulletin.pdf'+SHEET))
+
+
+def test_manual_proposal_checks_permissions_scope_and_grades_before_saving(ai,monkeypatch):
+    c,h,_,requests=ai
+    assert application.app.test_client().post(INDEX+SHEET,headers=h,data=PROPOSE).status_code==403
+    assert c.post(INDEX+SHEET,data=PROPOSE).status_code==400
+    assert c.post(INDEX+SHEET,headers=h,data=dict(PROPOSE, matiere_unknown='test')).status_code==409
+    assert c.post(INDEX+SHEET,headers=h,data=dict(PROPOSE, matiere_s1='a'*501)).status_code==400
+    assert c.post(INDEX+SHEET,headers=h,data=dict(PROPOSE, version='10')).status_code==409
+    assert not requests
+    def provider(*args, **kwargs):
+        with application.db() as conn:
+            conn.execute("UPDATE teaching_grades SET score=7 WHERE homework_id='Devoir initial'")
+        return answer('Proposition périmée')
+    monkeypatch.setattr(subject_references, 'provider', provider)
+    preview=c.post(INDEX+SHEET,headers=h,data=PROPOSE)
+    accept=dict(PROPOSE, action='retenir', proposition=preview.json['proposition'])
+    assert c.post(INDEX+SHEET,headers=h,data=accept).status_code==409
+    assert c.post(INDEX+SHEET,headers=h,data=dict(accept,proposition='inventé')).status_code==409
+    assert c.post(INDEX+SHEET.replace('onsite','remote'),headers=h,data=accept).status_code==409
+    with application.db() as conn:
+        assert not conn.execute('SELECT * FROM report_card_comments').fetchall()
+        assert not conn.execute('SELECT * FROM report_card_ai').fetchall()

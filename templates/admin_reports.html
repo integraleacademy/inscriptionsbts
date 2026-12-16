@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% from 'ui_icons.html' import icon %}
-{% block page_styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/admin-reports.css') }}?v=2">{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/admin-reports.css') }}?v=3">{% endblock %}
 {% macro export_link(file, label, cid=None, primary=False) %}
   <a class="rc-btn{% if primary %} rc-primary{% endif %}" data-export
      href="{{ url_for('admin_grade_export', document=file, promotion=promotion.id, semestre=term.number, etudiant=cid) }}">{{ icon('download') }}{{ label }}</a>
@@ -199,10 +199,27 @@
       <section id="bilan" class="rc-panel rc-general">
         <div class="rc-line">
           <h2><label for="rc-overall">Appréciation générale du bulletin</label></h2>
-          <button class="rc-btn rc-primary" type="submit">Enregistrer les appréciations</button>
+          <div class="rc-actions">
+            <button type="button" class="rc-btn" id="rc-generate" aria-controls="rc-proposal" aria-describedby="rc-mode-help"
+                    data-evidence="{{ 1 if student.count or student.grades|selectattr('comment')|list else 0 }}" {% if not configured %}disabled{% endif %}>
+              {{ icon('spark') }} <span>Générer maintenant</span>
+            </button>
+            <button class="rc-btn rc-primary" type="submit">Enregistrer les appréciations</button>
+          </div>
         </div>
         <label class="rc-mode"><input id="rc-auto" type="checkbox" name="automatique" value="1" {% if not student.manual %}checked{% endif %}> Rédaction automatique par l’IA</label>
-        <p id="rc-mode-help">L’IA tient compte de toutes les notes publiées, des commentaires sur les devoirs et des appréciations par matière du semestre. Décochez la case pour personnaliser le texte.</p>
+        <p id="rc-mode-help">Une note publiée, un commentaire sur un devoir ou une appréciation dans une seule matière suffit pour générer un texte. Décochez la case pour le personnaliser.</p>
+        {% if not configured %}<p><a href="/admin/parametres#openai">Configurer OpenAI pour générer une appréciation</a></p>{% endif %}
+        <p id="rc-proposal-status" role="status" hidden></p>
+        <div id="rc-proposal" hidden>
+          <h3>Proposition de l’IA</h3>
+          <p id="rc-proposal-text"></p>
+          <p id="rc-proposal-help"></p>
+          <div class="rc-actions">
+            <button type="button" class="rc-btn" id="rc-discard">Ignorer</button>
+            <button type="button" class="rc-btn rc-primary" id="rc-accept">Utiliser et enregistrer</button>
+          </div>
+        </div>
         <textarea id="rc-overall" name="generale" rows="4" maxlength="1200" aria-describedby="rc-mode-help rc-state" placeholder="Bilan du semestre, points forts et conseils pour la suite…">{{ student.overall }}</textarea>
         <p id="rc-state" role="status">{% if student.manual %}Votre texte est conservé même si les notes changent.{% elif student.overall %}L’appréciation est enregistrée. Elle sera actualisée si les résultats ou les appréciations changent.{% elif not student.fingerprint %}L’appréciation sera rédigée dès qu’une note ou une appréciation sera disponible.{% elif configured %}L’IA rédige l’appréciation…{% else %}La connexion à OpenAI est nécessaire pour la rédaction automatique.{% endif %}</p>
       </section>
@@ -215,5 +232,5 @@
     <p class="rc-method">Les notes publiées sont ramenées sur 20. Chaque devoir compte selon son coefficient dans la moyenne de sa matière. La moyenne générale est ensuite calculée avec les coefficients d’examen des matières notées. Les absences, les dispenses et les travaux non notés ne comptent pas. La moyenne de la classe est la moyenne des résultats individuels.</p>
   {% endif %}
 </div>
-<script src="{{ url_for('static', filename='js/admin-reports.js') }}?v=2" defer></script>
+<script src="{{ url_for('static', filename='js/admin-reports.js') }}?v=3" defer></script>
 {% endblock %}
