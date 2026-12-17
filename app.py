@@ -3597,12 +3597,35 @@ def voyage_londres_list():
     denied = _voyage_guard()
     if denied: return denied
     from london_workflow import annotate_participants
+    from london_roster import roster
     with closing(db()) as conn:
+        conn.execute('BEGIN')
         rows=[_voyage_public_row(r) for r in _voyage_rows(conn)]
         annotate_participants(conn,rows)
-    response = jsonify(ok=True, inscriptions=rows)
+        group = roster(conn)
+        for row in rows:
+            row.update(group.pop(row['candidat_id']))
+    response = jsonify(ok=True, inscriptions=rows, suggestions=list(group.values()))
     response.headers['Cache-Control'] = 'private, no-store'
     return response
+
+@app.post("/admin/voyage-londres/api/completer")
+def voyage_londres_complete():
+    denied = _voyage_guard()
+    if denied: return denied
+    if not _voyage_csrf(): return jsonify(ok=False, error="Jeton CSRF invalide"), 400
+    body = request.get_json(silent=True)
+    ids = body.get('ids') if isinstance(body, dict) else None
+    if (not isinstance(ids, list) or not 1 <= len(ids) <= 500
+            or not all(isinstance(cid, str) and 0 < len(cid) <= 128 for cid in ids)
+            or len(set(ids)) != len(ids)):
+        return jsonify(ok=False, error="Sélection d’étudiants invalide."), 400
+    from london_roster import add_missing
+    with closing(db()) as conn:
+        count = add_missing(conn, ids)
+    if count is None:
+        return jsonify(ok=False, error="Les dossiers ont changé. Vérifiez la liste actualisée avant de continuer."), 409
+    return jsonify(ok=True, added=count)
 
 @app.route("/admin/voyage-londres/api/recherche")
 def voyage_londres_search():
@@ -3612,9 +3635,11 @@ def voyage_londres_search():
     if not q: return jsonify(ok=True, personnes=[])
     conn=db(); candidates=[]
     for row in conn.execute("""SELECT c.id,c.nom,c.prenom,c.email,c.mode,v.id inscription_id,v.statut
-      FROM candidats c LEFT JOIN voyage_londres_inscriptions v ON v.candidat_id=c.id ORDER BY c.nom LIMIT 500"""):
-        item=dict(row); hay=re.sub(r"[\s\-]+", "", _normalize((item['nom'] or '')+(item['prenom'] or '')).lower())
-        if q in hay: candidates.append(item)
+      FROM candidats c LEFT JOIN voyage_londres_inscriptions v ON v.candidat_id=c.id
+      WHERE c.bts_duplicate_of IS NULL ORDER BY c.nom,c.prenom"""):
+        item=dict(row)
+        names = [re.sub(r"[\s\-]+", "", _normalize(item[k] or '').lower()) for k in ('nom','prenom')]
+        if q in ''.join(names) or q in ''.join(reversed(names)): candidates.append(item)
         if len(candidates) == 20: break
     conn.close(); return jsonify(ok=True, personnes=candidates)
 
@@ -3826,6 +3851,14 @@ if __name__ == "__main__":
     # Render starts this file with Werkzeug's reloader. Start in the serving
     # child as soon as it boots, so reminders do not depend on website visits.
     if os.environ.get('WERKZEUG_RUN_MAIN') == 'true':
+        # Report group counts at deployment without creating or changing any trip.
+        try:
+            from london_roster import overview
+            with closing(db()) as conn:
+                conn.execute('BEGIN')
+                app.logger.info('Londres 2027 · effectifs %s', json.dumps(overview(conn), ensure_ascii=False))
+        except Exception:
+            app.logger.warning('Londres 2027 · contrôle des effectifs indisponible')
         app.extensions['admission_commission_start']()
         app.extensions['bts_brochures_start']()
         app.extensions['teaching_start_reminders']()

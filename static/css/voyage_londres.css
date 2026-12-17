@@ -45,3 +45,51 @@ body.academy-ui.voyage-londres-page .vl .vl-head p {font-size:14px;color:#d4e5ff
   .vl-summary-name,.vl-summary-actions {grid-column:1/-1}
   .vl-summary-row {gap:10px}
 }
+
+/* London intake and reconciliation */
+.vl .vl-register {margin-top:16px;padding:18px 20px;border:1px solid #dfe6f1;border-radius:16px;background:white}
+.vl .vl-totals,.vl .vl-batch,.vl .vl-confirm {display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.vl .vl-totals h2,.vl #addHeading {margin:0;color:#112e5a;font-size:21px}
+.vl .vl-totals p,.vl .vl-batch p,.vl .vl-enrol p,.vl #groupNote,.vl #addDialog p {font-size:13px;line-height:1.55;color:#465a76;margin:4px 0 0}
+.vl #rosterGroups {display:flex;flex-wrap:wrap;gap:7px;margin-top:14px}
+.vl .vl-group {font:inherit;display:flex;align-items:center;justify-content:space-between;gap:8px;line-height:1.35;font-size:13px;font-weight:600;cursor:pointer;background:#f6f8fc;color:#304669;border:1px solid #e0e7f2;border-radius:9px;padding:8px 11px;text-align:left}
+.vl .vl-group b {color:#153967;font-size:13px;font-variant-numeric:tabular-nums}
+.vl .vl-group.needs-add,.vl .vl-batch {color:#814100;background:#fff7e2;border-color:#f6d695}
+.vl .vl-group:hover {border-color:#3866b0}
+.vl #rosterGroups .vl-group[aria-pressed=true] {background:#143966;color:#fff;border-color:#143966}
+.vl #rosterGroups .vl-group[aria-pressed=true] b {color:#fff}
+.vl .vl-batch,.vl #groupNote {padding:14px 18px;font-size:14px;margin:0;border-top:1px solid #e4e9f1}
+.vl #groupNote {background:#f5f8fe}
+.vl .vl-batch p {color:#72552a}
+.vl .vl-proposal {display:grid;grid-template-columns:1.3fr 1fr auto;align-items:center;gap:16px;border-top:1px solid #e4e9f1;padding:13px 18px;line-height:1.5;font-size:13px;overflow-wrap:anywhere}
+.vl .vl-proposal small,.vl #addList small,.vl-table-company,.vl-company,.vl-exception {display:block;font-size:12px;line-height:1.45;color:#526682}
+.vl .vl-proposal-reason b,.vl .vl-exception {font-weight:700;color:#914600}
+.vl .vl-company {color:#2c4e6d;font-weight:600;margin-top:3px}
+.vl .vl-summary-name {min-width:0}
+.vl .vl-controls #courseFilter {width:118px}
+.vl .vl-controls #participantQuery {max-width:170px}
+.vl #rosterError {background:#ffeded;color:#a02829;padding:12px 16px;border-radius:10px;margin-top:12px}
+.vl #addDialog {box-sizing:border-box;max-width:min(500px,95vw);max-height:88dvh;overflow:auto;border:0;border-radius:16px;padding:24px;color:#213b60;background:#fff;box-shadow:0 12px 45px #14274f44}
+.vl #addDialog::backdrop {background:#112e5a99}
+.vl #addList {margin:15px 0;padding:0;max-height:40dvh;overflow:auto;list-style:none;border-block:1px solid #dae2ef}
+.vl #addList li {font-size:14px;padding:10px 0;overflow-wrap:anywhere}
+.vl #addList li+li {border-top:1px solid #edf1f7}
+.vl .vl-confirm {margin-top:20px;justify-content:flex-end}
+.vl #refreshRoster {padding:6px 0}
+.vl .vl-enrol {margin:24px 0 40px}
+.vl .vl-enrol .search-results {position:relative;width:100%}
+@media (max-width:820px) {
+  .vl .vl-register {padding:15px}
+  .vl #rosterGroups {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .vl .vl-group {font-size:12px;padding:8px;gap:5px}
+  .vl .vl-proposal {grid-template-columns:1fr;gap:8px}
+  .vl .vl-proposal .vl-summary-actions {justify-content:space-between}
+  .vl .vl-totals,.vl .vl-batch {gap:6px}
+  .vl .vl-totals h2 {font-size:18px}
+  .vl .vl-batch .primary-btn {width:100%;margin-top:4px}
+  .vl .vl-controls #participantQuery,.vl .vl-controls #courseFilter {width:100%;max-width:none}
+  .vl .vl-controls {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;gap:10px}
+  .vl .vl-controls label:first-child,.vl .vl-controls #switchView {grid-column:1/-1}
+  .vl .vl-controls label {font-size:12px}
+  .vl #addDialog {padding:17px}
+}

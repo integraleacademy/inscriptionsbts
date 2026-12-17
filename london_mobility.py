@@ -16,6 +16,7 @@ from opco_contracts import records_by_student
 from london_mobility_documents import VERSION, minor_at_signing, pdf_document, word_document
 from london_mobility_signatures import active_signature, register_signatures, signature_context, signature_schema
 
+DEFAULT_MOBILITY_START = '2027-11-08'
 DEFAULT_MOBILITY_END = '2027-11-12'
 FIELDS = (
     ('convention_date', 'Date de la convention', 'date'),
@@ -121,7 +122,7 @@ def current_settings(conn, row):
         values, selected = source_values(conn, row)
         chosen, warning = '', str(error)
     values.update(convention_date=datetime.now(ZoneInfo('Europe/Paris')).date().isoformat(),
-                  mobility_start='2027-11-08', mobility_end=DEFAULT_MOBILITY_END, mobility_cost='1500.00', contract_id=chosen)
+                  mobility_start=DEFAULT_MOBILITY_START, mobility_end=DEFAULT_MOBILITY_END, mobility_cost='1500.00', contract_id=chosen)
     values.update(saved)
     # A formerly attached contract must never be used silently.
     values['contract_id'] = chosen

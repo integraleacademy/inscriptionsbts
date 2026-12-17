@@ -1,24 +1,47 @@
 {% extends "base.html" %}
 {% block body_class %}voyage-londres-page{% endblock %}
 {% block content %}
-<link rel="stylesheet" href="{{ url_for('static',filename='css/voyage_londres.css') }}?v=4">
+<link rel="stylesheet" href="{{ url_for('static',filename='css/voyage_londres.css') }}?v=5">
 <main class="vl" data-csrf="{{ csrf_token }}">
- <header class="vl-head"><div><a href="{{ url_for('admin') }}" class="vl-back">← Retour à l’administration</a><h1>Voyage à Londres</h1><p>Ouvrez un dossier pour suivre les signatures, le financement et le départ.</p></div><div class="vl-flag">🇬🇧</div></header>
+ <header class="vl-head"><div><a href="{{ url_for('admin') }}" class="vl-back">← Retour à l’administration</a><h1>Londres 2027</h1><p>Du 8 au 12 novembre 2027 · BTS en 2ᵉ année à la date du séjour · Présentiel avec entreprise</p></div><div class="vl-flag">🇬🇧</div></header>
  <section class="london-notifications" data-london-notifications data-csrf="{{ campus_csrf() }}" hidden><div><span class="ln-notice-icon" aria-hidden="true">✓</span><h2>Nouvelles conventions signées</h2></div><p>Les signatures de tous les destinataires sont réunies. Les PDF signés sont archivés.</p><ul data-london-notification-list></ul><p data-london-notification-error role="alert" hidden></p></section>
- <details class="vl-enrol"><summary>Inscrire ou réactiver un étudiant</summary><label class="vl-label" for="studentSearch">Rechercher un étudiant</label><div class="vl-search"><span>⌕</span><input id="studentSearch" placeholder="Rechercher par nom ou prénom…" autocomplete="off"><i id="searchLoading"></i></div><div id="searchResults" class="search-results" hidden></div></details>
- <section><div class="section-title"><h2>Suivi des dossiers</h2><button class="link-btn" id="resetFilter">Réinitialiser les filtres</button></div><div id="kpis" class="kpi-grid"></div></section>
- <section class="table-card"><div class="table-tools"><div><h2>Participants</h2><span id="resultCount"></span></div><div class="vl-controls">
-      <label>Rechercher<input type="search" id="participantQuery" placeholder="Nom ou prénom"></label>
-      <label>Filtrer<select id="statusFilter"><option value="all">Tous les dossiers</option></select></label>
-      <label>Trier par <select id="sort"><option value="default">Statut puis nom</option><option value="nom">Nom</option><option value="prenom">Prénom</option><option value="date">Date d’inscription</option></select></label>
+ <div id="rosterError" role="alert" hidden></div>
+ <section class="vl-register" aria-label="Effectif du séjour">
+   <div class="vl-totals">
+     <div><h2 id="rosterTotal" aria-live="polite">Vérification des effectifs…</h2>
+       <p id="rosterDetail">Comparaison avec les inscriptions scolaires, les entreprises et les contrats d’apprentissage.</p>
+     </div>
+     <button type="button" class="link-btn" id="refreshRoster">Actualiser la liste</button>
+   </div>
+   <div id="rosterGroups" role="group" aria-label="Groupes d’étudiants"></div>
+ </section>
+ <section id="progressGroup"><div class="section-title"><h2>Suivi des inscrits</h2><button class="link-btn" id="resetFilter">Effacer les filtres</button></div><div id="kpis" class="kpi-grid"></div></section>
+ <section class="table-card"><div class="table-tools"><div><h2 id="groupName">Groupe 2027</h2><span id="resultCount"></span></div><div class="vl-controls">
+      <label>Rechercher<input type="search" id="participantQuery" placeholder="Nom ou entreprise"></label>
+      <label>BTS<select id="courseFilter"><option value="">Tous</option></select></label>
+      <label id="statusBox">Filtrer<select id="statusFilter"><option value="all">Tous</option></select></label>
+      <label>Trier par <select id="sort"><option value="default">Statut et nom</option><option value="nom">Nom</option><option value="prenom">Prénom</option><option value="date">Date d’inscription</option></select></label>
       <button type="button" class="small-btn" id="switchView" aria-pressed="false">Tableau détaillé</button>
     </div></div>
+    <div class="vl-batch" id="addPanel" hidden><div><b id="addTitle"></b><p>Seuls les dossiers du voyage seront créés. Aucun e-mail ni SMS ne sera envoyé.</p></div>
+      <button type="button" class="primary-btn" id="addSelected">Inscrire</button>
+    </div>
+    <p id="groupNote" hidden></p>
     <div id="studentScope" hidden>Un seul dossier affiché. <button class="link-btn" id="showGroup">Afficher tous les participants</button></div>
+    <div id="pendingRows" hidden></div>
     <div id="participantSummary">Chargement…</div>
     <div class="table-scroll" id="participantDetails" hidden><table><thead><tr><th>Prénom</th><th>Nom</th><th>Mail</th><th>Téléphone</th><th>Convention mobilité</th><th>Prise en charge OPCO</th><th>Billet réservé</th><th>Hébergement réservé</th><th>Passeport</th><th>Formulaire immigration</th><th>Documents</th><th>Actions</th></tr></thead><tbody id="rows"><tr><td colspan="12" class="empty">Chargement…</td></tr></tbody></table></div></section>
+ <details class="vl-enrol"><summary>Inscription manuelle ou réactivation</summary><p>Les inscriptions hors critères restent accessibles séparément et ne sont pas comptées dans le groupe 2027.</p><label class="vl-label" for="studentSearch">Rechercher un étudiant</label><div class="vl-search"><span>⌕</span><input id="studentSearch" placeholder="Rechercher par nom ou prénom…" autocomplete="off"><i id="searchLoading"></i></div><div id="searchResults" class="search-results" hidden></div></details>
+ <dialog id="addDialog" aria-labelledby="addHeading">
+   <h2 id="addHeading">Inscrire au voyage à Londres</h2>
+   <p id="addInfo"></p><ul id="addList"></ul>
+   <p>Les conventions restent à préparer. Aucun message ne sera envoyé.</p>
+   <div class="vl-confirm"><button class="link-btn" type="button" id="closeAdd">Retour</button>
+      <button class="primary-btn" type="button" id="confirmAdd">Confirmer les inscriptions</button></div>
+ </dialog>
 </main>
 <div class="vl-modal" id="passportModal" hidden><div class="modal-card"><button class="modal-x" data-close>×</button><h2>Informations du passeport</h2><form id="passportForm"><label>Statut<select name="passeport"><option value="0">Non</option><option value="1">Oui</option></select></label><div class="passport-fields"><label>Numéro<input name="numero_passeport" maxlength="30"></label><label>Date de délivrance<input type="date" name="passeport_delivrance"></label><label>Date d’expiration<input type="date" name="passeport_expiration"></label></div><div id="passportWarning" class="warning"></div><button class="primary-btn">Enregistrer</button></form></div></div>
 <div class="vl-modal" id="docsModal" hidden><div class="modal-card wide"><button class="modal-x" data-close>×</button><h2>Documents</h2><form id="docsForm"><label>Catégorie<select name="categorie"><option>Accord de prise en charge OPCO</option><option>Convention signée</option><option>Passeport</option><option>Billet</option><option>Hébergement</option><option>Autre</option></select></label><label>Fichiers (15 Mo maximum chacun)<input type="file" name="documents" multiple required accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"></label><button class="primary-btn">Téléverser</button></form><div id="docsList"></div></div></div>
 <div id="toast" role="status"></div>
-<script src="{{ url_for('static',filename='js/voyage_londres.js') }}?v=4" defer></script>
+<script src="{{ url_for('static',filename='js/voyage_londres.js') }}?v=5" defer></script>
 {% endblock %}
