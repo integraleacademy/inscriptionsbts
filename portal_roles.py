@@ -43,15 +43,15 @@ def trainer_overview(conn, trainer_id, today):
 
 
 def employer_overview(conn, students, events, day):
-    """Share only the day type and monthly counts, never class links or evidence."""
+    """Share only the day type and attendance totals, never class links or evidence."""
     periods, counts = {}, {}
     for e in events:
-        k = counts.setdefault(e['candidate_id'],dict(absent=0,late=0,pending=0))
-        k['late' if e['kind']=='late' else 'absent']+=e['minutes']
+        k = counts.setdefault(e['candidate_id'],dict(absent=0,late=0,early=0,pending=0))
+        k['absent' if e['kind']=='absence' else e['kind']]+=e['minutes']
         k['pending']+=int(e['justification']=='pending')
     iso = day.isoformat()
     for person in students:
-        person.update(counts=counts.get(person['id'],dict(absent=0,late=0,pending=0)),day_type='Planning à confirmer')
+        person.update(counts=counts.get(person['id'],dict(absent=0,late=0,early=0,pending=0)),day_type='Planning à confirmer')
         if iso < person['start_date'] or (person['end_date'] and iso>person['end_date']):
             person['day_type']='Hors période d’alternance'
             continue

@@ -9,6 +9,7 @@ from urllib.parse import quote
 from flask import abort, redirect, render_template, request, url_for
 
 import gradebook
+from campus_rules import employer_records_start
 from planning import _has_table
 
 
@@ -163,9 +164,14 @@ def personal(conn, cid, today, *, grant=None, company_id=None, student_portal=Fa
         abort(400)
     if (grant is None) != (company_id is None):
         abort(404)
-    if company_id is not None and (not grant or grant['id'] != cid or today < grant['start_date'] or
-                                   (grant['end_date'] and today > grant['end_date'])):
-        abort(404)
+    start, end = '0001-01-01', '9999-12-31'
+    if company_id is not None:
+        if not grant or grant['id'] != cid:
+            abort(404)
+        start = employer_records_start(grant, today)
+        if start is None:
+            abort(404)
+        end = grant['end_date'] or end
     include_history = student_portal or company_id is not None
     groups=gradebook.student_groups(conn,cid)
     if len(groups) != 1:
@@ -173,7 +179,6 @@ def personal(conn, cid, today, *, grant=None, company_id=None, student_portal=Fa
             abort(404)
         return None
     group=groups[0]
-    start,end = (grant['start_date'],grant['end_date'] or '9999-12-31') if grant else ('0001-01-01','9999-12-31')
     terms=[t for t in rc.semesters(conn,group) if t.start <= end and t.end >= start]
     term = next((t for t in terms if str(t.number)==semester),None) if semester is not None else default_term(terms,today)
     if not term:
@@ -182,7 +187,7 @@ def personal(conn, cid, today, *, grant=None, company_id=None, student_portal=Fa
         return None
     if document == 'releve.pdf':
         # The transcript follows the published gradebook, within the same
-        # enrolment/contract dates as the screen, even after bulletin withdrawal.
+        # academic window as the screen, even after bulletin withdrawal.
         period = replace(term, start=max(term.start, start), end=min(term.end, end))
         live = rc.build_report(conn, group, period, today, candidate_id=cid, include_history=include_history)
         if len(live['students']) != 1 or not live['students'][0]['eligible']:
@@ -209,6 +214,7 @@ def personal(conn, cid, today, *, grant=None, company_id=None, student_portal=Fa
     return dict(report=current, person=person, term=term, trend=trend, approved=approved,
                 subjects=person['subjects'] if grant else _student_subjects(person, approved),
                 clipped=term!=current['term'], number=rc.number,
+                before_contract=bool(grant and current['term'].start < grant['start_date']),
                 has_detail=person['eligible'] or any(g['comment'] for g in person['grades']))
 
 

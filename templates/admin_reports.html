@@ -130,7 +130,7 @@
     <div><p>Moyenne de la classe</p><strong>{{ average(report.average) }}</strong></div>
   </section>
   {% if report.history_count %}
-  <p class="rc-info">Cette promotion compte {{ report.history_count }} évaluation{{ 's' if report.history_count > 1 }} de NetYParéo. Chaque inscrit peut consulter ses résultats et son relevé. L’entreprise voit les résultats de son alternant pendant sa période de rattachement. La direction décide de la publication des bulletins.</p>
+  <p class="rc-info">Cette promotion compte {{ report.history_count }} évaluation{{ 's' if report.history_count > 1 }} de NetYParéo. Chaque inscrit peut consulter ses résultats et son relevé. Dès le début du contrat, l’entreprise voit les notes publiées depuis la rentrée de l’année en cours. La direction décide de la publication des bulletins.</p>
   {% endif %}
   {% if not can_review %}<p class="rc-window">{{ icon('calendar') }} Saisie des appréciations du {{ term.appraisal_start|dmy }} au {{ term.end|dmy }}.</p>{% endif %}
   {% include '_report_publication.html' %}

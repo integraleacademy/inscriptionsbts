@@ -198,8 +198,15 @@ Validation : `python -m pytest -q tests/test_student_cards.py tests/test_candida
   l’accès à l’alternant à son expiration. Les inscriptions annulées sont exclues.
 - Le planning provient de la promotion actuellement affectée : cours, matières,
   salles, formateurs, jours école/entreprise, vacances et fermetures. Export PDF
-  hebdomadaire. Les jours et événements hors période de rattachement sont masqués,
-  y compris dans les exports. Aucun horaire de travail en entreprise n’est déduit.
+  hebdomadaire. Les cours hors période de rattachement sont masqués, y compris
+  dans ce PDF. Aucun horaire de travail en entreprise n’est déduit.
+- Dès le début du contrat, l’entreprise voit les notes publiées et l’assiduité
+  depuis le 1er septembre de l’année scolaire en cours, même avant le contrat.
+  Elle conserve l’accès aux périodes antérieures couvertes par ce contrat.
+  Le serveur détermine la rentrée à la date de consultation, en heure de Paris.
+  Choisir un autre mois ou semestre ne modifie pas cette limite.
+  Le cumul de rentrée associe l’historique NetYParéo et les appels enregistrés
+  à compter du 1er janvier 2027, sans compter deux fois un événement.
 - **Absences et retards** (`/admin/assiduite`) permet à l’équipe de saisir un
   événement constaté, sa date, son créneau et son justificatif (en attente,
   justifié, non justifié), puis de le corriger ou le retirer. Le registre est
@@ -337,15 +344,15 @@ d’onglet ; une sortie avec des modifications non enregistrées est signalée.
   leurs propres notes publiées dans **Mes résultats** (`/espace/resultats`),
   par semestre et par matière. Les consignes et les échéances restent dans
   **Mes devoirs** (`/espace/devoirs-notes`). Le relevé PDF suit les notes
-  publiées, dans la limite de la période de rattachement pour l’entreprise.
+  publiées sur la même période que celle affichée à l’écran.
   Seuls le bulletin et les appréciations du semestre attendent la publication
   par la direction. Le retrait du bulletin laisse le relevé accessible.
 - **Historique NetYParéo** — les notes de rentrée 2026–2027 sont lues pour
   l'inscription active de l'étudiant dans sa promotion. Elles complètent
-  sa moyenne d'accueil, ses résultats et son relevé PDF. L’entreprise rattachée
-  retrouve les notes et le relevé pour la période de rattachement. Un bulletin
+  sa moyenne d'accueil, ses résultats et son relevé PDF. Une fois le contrat commencé,
+  l’entreprise peut consulter les notes et le relevé depuis la rentrée. Un bulletin
   doit être publié par la direction pour cette entreprise et toutes les notes
-  du document doivent être comprises dans la période autorisée.
+  du document doivent être comprises dans la période du contrat.
   Les dossiers annulés restent consultables uniquement dans l'administration.
 - **Appréciations** (`/formateur/appreciations`) permet de rédiger le texte du
   bulletin par étudiant, matière et semestre, même avant la première note.
@@ -390,8 +397,8 @@ L’accueil présente les cours et les demandes à compléter ou en traitement.
 - `/espace/absences` présente toutes les absences et tous les retards enregistrés,
   sur toutes les périodes et tous les dossiers associés au compte connecté.
   L'historique NetYParéo de l'inscription en cours apparaît dans une section
-  en lecture seule. Chaque entreprise ne voit que les événements entièrement
-  compris dans la période de rattachement de son alternant. Les compteurs
+  en lecture seule. Pendant le contrat, l’entreprise peut consulter les événements
+  de ses alternants depuis la rentrée de l’année en cours. Les compteurs
   distinguent les absences justifiées, injustifiées et en attente, en nombre
   et en durée. Les retards et départs anticipés sont comptés séparément.
   Les appels et demandes de justificatifs commencent le 1er janvier 2027.

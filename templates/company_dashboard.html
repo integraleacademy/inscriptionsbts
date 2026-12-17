@@ -6,7 +6,8 @@
 {% block content %}
 {% from '_attendance_metrics.html' import figures, history_section %}
 {% from '_portal_heading.html' import portal_heading with context %}
-<nav class="co-tabs" aria-label="Espace entreprise">{% for key,label,symbol in [('students','Mes alternants','person'),('planning','Planning','clock'),('results','Notes et bulletins','chart'),('attendance','Absences et retards','file')] %}<a href="{{ company_home }}?tab={{ key }}{% if key not in ('planning','results') %}&amp;month={{ month }}{% endif %}{% if selected and key!='students' and (key!='results' or (selected_student and selected_student.start_date<=day_iso)) %}&amp;student={{ selected }}{% endif %}" {% if key==active_tab %}aria-current="page"{% endif %}>{{ icon(symbol) }} {{ label }}</a>{% endfor %}</nav>
+{% set month_arg = '&month=' ~ month if request.args.get('month') and tracked_month and tracking_open else '' %}
+<nav class="co-tabs" aria-label="Espace entreprise">{% for key,label,symbol in [('students','Mes alternants','person'),('planning','Planning','clock'),('results','Notes et bulletins','chart'),('attendance','Absences et retards','file')] %}<a href="{{ company_home }}?tab={{ key }}{% if key in ('students','attendance') %}{{ month_arg }}{% endif %}{% if selected and key!='students' and (key=='planning' or (selected_student and selected_student.start_date<=day_iso)) %}&amp;student={{ selected }}{% endif %}" {% if key==active_tab %}aria-current="page"{% endif %}>{{ icon(symbol) }} {{ label }}</a>{% endfor %}</nav>
 <div class="co-shell">
 <header class="ia-page-head co-heading">
   {% set titles = {'students': ('Mes', 'alternants'), 'planning': ('Le', 'planning'), 'results': ('Notes', 'et bulletins'), 'attendance': ('Absences', 'et retards')} %}
@@ -53,16 +54,22 @@
     <label>Alternant<select name="student"><option value="">Tous mes alternants</option>
       {% for student in students %}<option value="{{ student.id }}" {% if student.id==selected %}selected{% endif %}>{{ person_name(student.nom,student.prenom) }}</option>{% endfor %}
     </select></label>
-    {% if live_month %}<label>Mois<input type="month" name="month" value="{{ month }}" min="2027-01" max="2200-12" required></label>{% endif %}
+    {% if live_month %}<label>Mois (facultatif)<input type="month" name="month" value="{{ '' if annual else month }}" min="2027-01" max="2200-12"></label>{% endif %}
     <button class="co-button primary">Afficher</button>
-    {% if live_month %}<a class="co-button" href="{{ attendance_csv_url }}?month={{ month }}&amp;student={{ selected }}">{{ icon('file') }} Exporter le relevé CSV</a>{% endif %}
+    {% if live_month and not annual %}<a class="co-button" href="{{ company_home }}?tab=attendance&amp;student={{ selected }}">Depuis la rentrée</a>{% endif %}
+    {% if live_month %}<a class="co-button" href="{{ attendance_csv_url }}?month={{ month }}&amp;student={{ selected }}">{{ icon('file') }} Exporter le relevé CSV de {{ month[5:] }}/{{ month[:4] }}</a>{% endif %}
     {% if live_month and history %}<a class="ia-link" href="#historique">Historique de rentrée ↓</a>{% endif %}
   </form>
   {% if live_month %}
-    <h2>Assiduité du mois · {{ month[5:] }}/{{ month[:4] }}</h2>
+    {% if annual %}
+    <h2>Assiduité depuis la rentrée</h2>
+    <p>Du {{ period_start }} au {{ day_label }}{% if include_import %} · Historique NetYParéo inclus{% endif %}</p>
+    {% else %}<h2>Assiduité du mois · {{ month[5:] }}/{{ month[:4] }}</h2>{% endif %}
     {{ figures(summary.metrics, false) }}
-    {% if summary.pending %}<p>{{ summary.pending }} justificatif{{ 's' if summary.pending!=1 }} en attente</p>{% endif %}
-    {% include '_company_attendance_table.html' %}
+    <p>{{ summary.absences }} absence{{ 's' if summary.absences!=1 }} enregistrée{{ 's' if summary.absences!=1 }}{% if summary.pending %} · {{ summary.pending }} justificatif{{ 's' if summary.pending!=1 }} en attente{% endif %}</p>
+    {% if include_import %}<h3>Appels depuis le 1er janvier 2027</h3>{% endif %}
+    {% if rows or not include_import %}{% include '_company_attendance_table.html' %}
+    {% else %}<p>Aucun nouvel événement depuis la reprise des appels.</p>{% endif %}
     <p class="co-muted co-footnote">Les justificatifs sont traités par l’école. Ce relevé ne constitue pas une attestation de présence.</p>
   {% endif %}
 </section>
@@ -70,10 +77,10 @@
 {% if not live_month and (not history or tracking_open) %}
 <section class="co-panel">
   <p>Le suivi des absences et des retards en formation commence le 1er janvier 2027.</p>
-  {% if tracking_open %}<a class="co-button" href="{{ company_home }}?tab=attendance&amp;student={{ selected }}">Voir le mois en cours</a>{% endif %}
+  {% if tracking_open %}<a class="co-button" href="{{ company_home }}?tab=attendance&amp;student={{ selected }}">Depuis la rentrée</a>{% endif %}
 </section>
 {% endif %}
-{% if history %}{{ history_section(history, true) }}{% endif %}
+{% if history %}{{ history_section(history, true, not (include_import and live_month)) }}{% endif %}
 {% endif %}
 </div>
 {% endblock %}

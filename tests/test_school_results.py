@@ -112,9 +112,11 @@ def test_shared_release_stale_data_sessions_contract_and_company_scope(users):
     with application.db() as conn:
         conn.execute("UPDATE company_students SET start_date='2026-11-30' WHERE candidate_id='onsite'")
     assert employer.get(EMP+DOC).status_code==404
-    partial=pdf_text(employer.get(EMP+DETAIL))
-    assert 'Devoir initial' not in partial and 'Evaluation collective' in partial
-    assert 'Evaluation collective' in employer.get(EMP).text
+    # Live marks follow the school year, the signed bulletin retains its own checks.
+    full=pdf_text(employer.get(EMP+DETAIL))
+    assert 'Devoir initial' in full and 'Evaluation collective' in full
+    assert 'Devoir initial' in employer.get(EMP).text
+    assert 'Confidentiel' not in full and 'BÊTA' not in full
     with application.db() as conn:
         conn.execute("UPDATE company_students SET end_date='2026-12-15' WHERE candidate_id='onsite'")
     assert employer.get(EMP).status_code==404

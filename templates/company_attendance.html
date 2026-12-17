@@ -7,7 +7,7 @@
 <div class="co-shell"><header class="co-heading"><div><span class="co-kicker">SUIVI DES ÉTUDIANTS</span><h1>Absences <em>et retards</em></h1><p>Renseignez les événements constatés en formation. Les entreprises rattachées retrouvent ce suivi dans leur espace.</p></div><div class="co-actions"><a class="co-button primary" href="/admin/assiduite/justificatifs">Justificatifs étudiants{% if pending_evidence %} · {{ pending_evidence }} à traiter{% endif %}</a><a class="co-button" href="/admin/entreprises">Entreprises</a></div></header>
 <section class="co-panel"><h2>Historique de rentrée 2026–2027</h2>
 {% if history %}
-<p>Du 01/09/2026 au {{ history.asof|dmy }} · {{ 'Étudiant sélectionné' if selected else 'Inscrits uniquement' }}. Chaque entreprise voit les événements de ses alternants pour la période de rattachement.</p>
+<p>Du 01/09/2026 au {{ history.asof|dmy }} · {{ 'Étudiant sélectionné' if selected else 'Inscrits uniquement' }}. Pendant le contrat, l’entreprise voit l’assiduité de ses alternants depuis la rentrée de l’année en cours.</p>
 {{ figures(history.metrics) }}
 {% else %}<p>Absences, retards et départs anticipés enregistrés avant le début des appels sur Campus.</p>{% endif %}
 <a class="co-button" href="/admin/historique-scolaire{% if selected %}?etudiant={{ selected|urlencode }}{% endif %}">Consulter l’historique NetYParéo</a></section>

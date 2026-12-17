@@ -1,4 +1,4 @@
-/* Same 1.05:1 window on the supplied 5906 × 1772 mark as the public header. */
+/* Use the square Academy mark with the alternance calendar's circular crop. */
 body:not(.workspace-page) #academy-header,
 body.academy-ui.workspace-page .workspace-sidebar .workspace-brand {
   background:linear-gradient(90deg,#40506a,#344259 48%,#2b384d);
@@ -6,12 +6,16 @@ body.academy-ui.workspace-page .workspace-sidebar .workspace-brand {
 body #academy-header.academy-header .academy-header-brand,
 body.academy-ui.workspace-page .workspace-sidebar .workspace-brand {display:inline-flex;align-items:center;gap:12px}
 body #academy-header.academy-header .academy-sigle,
+body.academy-ui.workspace-page #academy-header.academy-header .academy-sigle,
 body.academy-ui.workspace-page .workspace-sidebar .workspace-brand .academy-sigle {
-  display:block!important;position:relative;overflow:hidden;flex:none;width:calc(var(--brand-h,50px)*1.05);height:var(--brand-h,50px)
+  display:block!important;position:relative;overflow:hidden;flex:none;
+  width:var(--brand-h,50px);height:var(--brand-h,50px);border-radius:50%
 }
 body #academy-header.academy-header .academy-sigle img,
 body.academy-ui.workspace-page .workspace-sidebar .workspace-brand .academy-sigle img{
-  display:block;position:absolute;inset:0 auto auto 0;height:100%!important;width:auto!important;max-width:none!important;
+  display:block;position:absolute;inset:0;height:100%!important;width:100%!important;max-width:none!important;
+  /* Calendar artwork is 54 pt wide, clipped to a 46.4 pt circle. */
+  transform:scale(1.16379);
   object-fit:contain;padding:0;margin:0;border:0;border-radius:0;background:transparent
 }
 body #academy-header.academy-header .academy-wordmark,
@@ -31,6 +35,8 @@ body.academy-ui.workspace-page .workspace-sidebar .workspace-brand{
 body.academy-ui.workspace-page #academy-header .academy-header-brand{
   --brand-h:36px;--brand-size:12px;gap:7px;background:#344259;border-radius:9px;padding:4px 10px 4px 5px
 }
+body.academy-ui.workspace-page #academy-header.academy-header .academy-wordmark{color:white}
+body.academy-ui.workspace-page #academy-header.academy-header .academy-wordmark>span:last-child{color:#e6b03a}
 @media(min-width:961px){
   body.academy-ui.workspace-page #academy-header .academy-header-brand{display:none}
   body.academy-ui.workspace-page.sidebar-collapsed .workspace-sidebar .workspace-brand{padding:4px}

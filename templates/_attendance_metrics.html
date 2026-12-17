@@ -15,14 +15,14 @@
 du {{ history.start[8:10] }}/{{ history.start[5:7] }}/{{ history.start[:4] }} au {{ history.asof[8:10] }}/{{ history.asof[5:7] }}/{{ history.asof[:4] }}
 {%- endmacro %}
 
-{% macro history_section(history, employer=false) %}
+{% macro history_section(history, employer=false, show_totals=true) %}
 <section id="historique" class="student-history" aria-labelledby="history-title">
   <div class="ia-row">
     <h2 id="history-title">Historique de rentrée</h2>
     <small>NetYParéo · {{ period(history) }}</small>
   </div>
-  {% if employer %}<p>Le relevé couvre les événements entièrement compris dans la période de rattachement de chaque alternant. Les justificatifs restent confidentiels.</p>{% endif %}
-  {{ figures(history.metrics) }}
+  {% if employer %}<p>Les absences et retards sont comptés dès la rentrée, même si le contrat a commencé plus tard. Les justificatifs restent confidentiels.</p>{% endif %}
+  {% if show_totals %}{{ figures(history.metrics) }}{% endif %}
   <div class="ia-box">
     {% if history.events %}
     <ul class="history-events">

@@ -86,7 +86,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
   {% if show_bts_contact and not g.campus_test_time %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/bts-contact.css') }}?v=2">
   {% endif %}
-  <link rel="stylesheet" href="{{ url_for('static',filename='css/campus-brand.css') }}?v=1">
+  <link rel="stylesheet" href="{{ url_for('static',filename='css/campus-brand.css') }}?v=2">
   <link rel="stylesheet" href="{{ url_for('static',filename='css/disclosures.css') }}?v=1">
   {% block page_styles %}{% endblock %}
   {% if is_trainer_portal %}<link rel="stylesheet" href="{{ url_for('static', filename='css/trainer-portal.css') }}?v=2">{% endif %}

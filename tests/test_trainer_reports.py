@@ -216,8 +216,8 @@ def test_trainer_write_to_real_bulletin_and_transcript(campus,monkeypatch):
     overview = c.get('/formateur').text
     assert overview.count('href="'+BASE+'"') >= 2 and overview.count('href="'+BOOK+'"') >= 2
     assert 'Notes et appréciations' not in overview and LEGACY not in overview
-    assert '/static/academy-official-logo.png' in overview
-    assert '/static/academy-official-logo.png' in admin.get(INDEX).text
+    assert '/static/campus-apple.png' in overview
+    assert '/static/campus-apple.png' in admin.get(INDEX).text
     assert 'Semestre 3' not in c.get(BASE).text
     assert submit(c,SCOPE.replace('semestre=1','semestre=3')).status_code==403
     assert grades(c,assessment(c),students=marks('onsite','remote'),publish=True).status_code==200

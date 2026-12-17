@@ -8,7 +8,7 @@
   {% set root=company_home %}
   {% set student_arg='&student=' ~ (selected|urlencode) if selected else '' %}
   {% set result_arg=student_arg if selected_student and selected_student.start_date<=day_iso else '' %}
-  {% set links=[('?tab=students','Mes alternants','person'),('?tab=planning' ~ student_arg,'Planning','calendar'),('?tab=attendance' ~ student_arg,'Absences et retards','clock'),('?tab=results' ~ result_arg,'Notes et bulletins','chart')] %}
+  {% set links=[('?tab=students','Mes alternants','person'),('?tab=planning' ~ student_arg,'Planning','calendar'),('?tab=attendance' ~ result_arg,'Absences et retards','clock'),('?tab=results' ~ result_arg,'Notes et bulletins','chart')] %}
 {% endif %}
 <details class="ia-shortcuts" data-dropdown>
   <summary aria-label="Accès rapides" title="Accès rapides">{{ icon('grid') }}<span>Accès rapides</span></summary>

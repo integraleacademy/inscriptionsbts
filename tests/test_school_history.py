@@ -234,20 +234,27 @@ def test_history_checks_contract_dates_and_revocation(portal_history):
     result='/entreprise?tab=results&student=onsite&semestre=1'
     attendance='/entreprise?tab=attendance&student=onsite'
     with application.db() as conn:
-        conn.execute("UPDATE company_students SET start_date='2026-11-03' WHERE candidate_id='onsite'")
-    page=company.get(result)
-    assert 'Oral individuel' in page.text and 'Travail écrit' not in page.text and '16,00' in page.text
-    detail=pdf_text(company.get(result+'&document=releve.pdf'))
-    assert 'Oral individuel' in detail and 'Travail écrit' not in detail
-    # The original ten hours span Nov 2–3. No recoverable split at the Nov 3 start.
-    for path in [attendance,'/entreprise']:
-        fragment=company.get(path).text
-        assert '10 h 00' not in fragment and '02/11/2026' not in fragment and '0 h 10' not in fragment
-    assert '10 h 00' in student.get('/espace/absences').text
+        conn.execute("UPDATE company_students SET start_date='2026-12-01' WHERE candidate_id='onsite'")
+    for who, base in ((company, '/entreprise'), (admin, '/entreprise/consultation/co')):
+        marks = base + '?tab=results&student=onsite&semestre=1'
+        page=BeautifulSoup(who.get(marks).text,'html.parser')
+        assert '2 notes' in page.select_one('.sr-score').text and '8,00' in page.select_one('.sr-score').text
+        assert '01/09/2026' in page.select_one('.sr-score').text
+        detail=pdf_text(who.get(marks+'&document=releve.pdf'))
+        assert 'Oral individuel' in detail and 'Travail écrit' in detail
+        assert who.get(marks+'&document=bulletin.pdf').status_code==404
+        home=who.get(base).text
+        assert 'Contrat du 01/12/2026' in home and '10 h 00' in home
+        assert '0 h 10' in home and '0 h 30' in home
+        history=BeautifulSoup(who.get(base+'?tab=attendance&student=onsite').text,'html.parser').select_one('#historique')
+        assert '01/09/2026' in history.text and len(history.select('.history-events li'))==3
+        assert '02/11/2026' in history.text and '10 h 00' in history.text
     with application.db() as conn:
-        conn.execute("UPDATE company_students SET start_date='2026-11-04' WHERE candidate_id='onsite'")
-    assert company.get(result+'&document=releve.pdf').status_code==404
-    assert 'Oral individuel' not in company.get(result).text
+        conn.execute("UPDATE company_students SET start_date='2026-12-18' WHERE candidate_id='onsite'")
+    for path in [attendance,result,result+'&document=releve.pdf']:
+        assert company.get(path).status_code==404
+    assert '10 h 00' not in company.get('/entreprise').text
+    assert '10 h 00' in student.get('/espace/absences').text
     with application.db() as conn:
         conn.execute("UPDATE company_students SET start_date='2026-09-01',end_date='2026-12-16' WHERE candidate_id='onsite'")
     for path in [attendance,result,result+'&document=releve.pdf']:
@@ -302,4 +309,34 @@ def test_justification_totals_exclude_late_early_and_pending(portal_history,monk
         assert current.select_one('.stat-'+key+' strong').text==str(stats[key]['count'])
         assert current.select_one('.stat-'+key+' small').text==stats[key]['duration']
     assert page.select_one('#historique .stat-justified small').text=='10 h 00'
+    assert not sent
+
+def test_current_year_totals_combine_import_and_live_without_extending_past_years(portal_history,monkeypatch):
+    from datetime import date
+    import company_portal
+    admin,student,other,company,sent=portal_history
+    monkeypatch.setattr(company_portal,'today',lambda:date(2027,2,10))
+    with application.db() as conn:
+        conn.execute("UPDATE company_students SET start_date='2027-02-01' WHERE candidate_id='onsite'")
+        conn.execute("""INSERT INTO student_attendance VALUES('live','onsite','2027-01-08',540,600,
+                     'absence','unjustified',1,0,'now','now')""")
+    for path in ['/entreprise','/entreprise?tab=attendance&student=onsite']:
+        soup=BeautifulSoup(company.get(path).text,'html.parser')
+        assert '11 h 00' in soup.select_one('.stat-absence').text
+        assert '10 h 00' in soup.select_one('.stat-justified').text
+        assert '1 h 00' in soup.select_one('.stat-unjustified').text
+        assert '0 h 30' in soup.select_one('.stat-early').text
+        assert '0 h 10' in soup.select_one('.stat-late').text
+        assert '01/09/2026' in soup.text
+    assert '08/01/2027' in soup.text and len(soup.select('.history-events li'))==3
+    assert '2027-01-08' in company.get('/entreprise/absences.csv?month=2027-01').text
+    assert '2 notes' in company.get('/entreprise?tab=results&semestre=1').text
+    january=BeautifulSoup(company.get('/entreprise?tab=attendance&month=2027-01').text,'html.parser')
+    assert '1 h 00' in january.select_one('.stat-absence').text
+    # The next September cannot grant retroactive access to last year's data.
+    monkeypatch.setattr(company_portal,'today',lambda:date(2027,9,10))
+    assert '2027-01-08' not in company.get('/entreprise/absences.csv?month=2027-01').text
+    assert 'id="historique"' not in company.get('/entreprise?tab=attendance&month=2027-01').text
+    assert company.get('/entreprise?tab=results&student=onsite&semestre=1').status_code==404
+    assert company.get('/entreprise?tab=results&student=onsite&semestre=1&document=releve.pdf').status_code==404
     assert not sent

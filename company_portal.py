@@ -1,7 +1,7 @@
 """Employer accounts, explicit student grants and a factual attendance register.
 
-Companies only receive a projection of their linked students, within the link's
-period. No application documents, personal notes or medical reasons are exposed.
+Attendance and grades include the current school year for active links only.
+No application documents, personal notes or medical reasons are exposed.
 Every route/export rechecks grants and account version. Admin writes are atomic.
 """
 import campus_rules
@@ -158,27 +158,26 @@ def scoped_week(conn, student, day):
 
 
 def attendance_rows(conn, start, end, students=None):
-    if not campus_rules.tracked(today().isoformat()):
+    day = today().isoformat()
+    if not campus_rules.tracked(day):
         return []
     query = '''SELECT a.id,a.candidate_id,a.date,a.start_min,a.end_min,a.kind,a.justification,a.version,
         c.nom,c.prenom,c.mode,c.bts FROM student_attendance a JOIN candidats c ON c.id=a.candidate_id
         WHERE a.deleted=0 AND a.date BETWEEN ? AND ?'''
     args = [max(start, campus_rules.TRACKING_START), end]
     if students is not None:
-        if not students:
+        grants = {s['id']: first for s in students
+                  if (first := campus_rules.employer_records_start(s, day)) is not None}
+        if not grants:
             return []
-        # SQL scopes first, then each record is clipped to its own grant period.
-        query += ' AND a.candidate_id IN (' + ','.join('?' for _ in students) + ')'
-        args.extend(s['id'] for s in students)
+        query += ' AND a.candidate_id IN (' + ','.join('?' for _ in grants) + ')'
+        args.extend(grants)
     query += ' ORDER BY a.date DESC,a.start_min,c.nom,c.prenom'
-    grants = {s['id']: s for s in students or []}
     rows = []
     for row in conn.execute(query, args):
         item = dict(row)
-        if students is not None:
-            grant = grants[item['candidate_id']]
-            if item['date'] < grant['start_date'] or (grant['end_date'] and item['date'] > grant['end_date']):
-                continue
+        if students is not None and not grants[item['candidate_id']] <= item['date'] <= day:
+            continue
         item.update(start=f"{item['start_min']//60:02}:{item['start_min']%60:02}",
                     end=f"{item['end_min']//60:02}:{item['end_min']%60:02}",
                     minutes=item['end_min']-item['start_min'], kind_label=KINDS[item['kind']],
@@ -563,7 +562,7 @@ def register_company_portal(app, db_connect, send_mail, require_admin, upload_di
                          (candidate_id, company_id, start, end, tutor, now_iso()))
             audit(conn, 'student_linked:'+company_id, candidate_id)
             conn.commit()
-        flash('Rattachement enregistré. Le planning, les absences et les résultats publiés sont accessibles pour cette période.', 'success')
+        flash('Rattachement enregistré. Dès le début du contrat, l’entreprise verra les notes publiées et l’assiduité depuis la rentrée.', 'success')
         return redirect(url_for('admin_company_detail', company_id=company_id, tab='students'), code=303)
 
     @app.post('/admin/entreprises/<company_id>/alternants/<candidate_id>/retirer')
@@ -690,11 +689,17 @@ def register_company_portal(app, db_connect, send_mail, require_admin, upload_di
         if (tab!='results' and ('semestre' in request.args or 'document' in request.args)) or (tab=='results' and (pdf or export_csv)):
             abort(400)
         try:
-            month = request.args.get('month', today().strftime('%Y-%m'))
+            day = today()
+            day_iso = day.isoformat()
+            month = request.args.get('month') or day.strftime('%Y-%m')
             start, end = month_bounds(month)
             selected_day = _requested_day(request.args.get('date'))
         except ValueError as exc:
             abort(400, str(exc))
+        overview = tab in ('students', 'attendance') and not (export_csv or pdf)
+        annual = overview and not request.args.get('month')
+        if annual:
+            start, end = campus_rules.school_year_start(day_iso), day_iso
         with closing(db_connect()) as conn:
             ensure_company_schema(conn)
             results = None
@@ -716,8 +721,9 @@ def register_company_portal(app, db_connect, send_mail, require_admin, upload_di
             if not conn.in_transaction:
                 conn.execute('BEGIN')
             students = linked_students(conn, company['id'])
+            if tab in ('results', 'attendance') or export_csv:
+                students = [s for s in students if campus_rules.employer_records_start(s, day_iso)]
             if tab=='results':
-                students = [s for s in students if s['start_date']<=today().isoformat()]
                 if 'document' in request.args and not request.args.get('student'):
                     abort(400)
             selected = request.args.get('student', '')
@@ -728,21 +734,25 @@ def register_company_portal(app, db_connect, send_mail, require_admin, upload_di
                 selected_student = students[0]
                 selected = selected_student['id']
             if tab=='results' and selected_student:
-                results = school_results.personal(conn, selected, today().isoformat(),
+                results = school_results.personal(conn, selected, day_iso,
                                                   grant=selected_student,company_id=company['id'])
                 if request.args.get('document'):
                     return results
             scope = [selected_student] if selected_student else students
             history = None
-            if tab in ('students','attendance') and not (export_csv or pdf):
+            if overview:
                 from school_history import employer_attendance
-                history = employer_attendance(conn,students if tab=='students' else scope,today().isoformat())
+                if tab == 'students':
+                    scope = students
+                history = employer_attendance(conn, scope, day_iso)
             rows = [] if tab=='results' else attendance_rows(conn, start, end, scope)
-            if tab=='students' and not (export_csv or pdf):
+            # The imported register stops before live tracking starts. Count each
+            # event once and keep the original dates for the two detail lists.
+            include_import = bool(annual and history and history['asof'] >= start)
+            events = rows + history['events'] if include_import else rows
+            if tab=='students' and overview:
                 from portal_roles import employer_overview
-                if selected_student:
-                    rows = attendance_rows(conn,start,end,students)
-                employer_overview(conn,students,rows,today())
+                employer_overview(conn, students, events, day)
             week = scoped_week(conn, selected_student, selected_day) if selected_student and (tab=='planning' or pdf) else None
         if pdf:
             if not week:
@@ -759,14 +769,15 @@ def register_company_portal(app, db_connect, send_mail, require_admin, upload_di
             for row in rows:
                 writer.writerow([safe(row[k]) for k in ('nom','prenom','bts','date','start','end','kind_label','minutes','justification_label')])
             return send_file(BytesIO(buffer.getvalue().encode('utf-8-sig')), mimetype='text/csv; charset=utf-8', as_attachment=True, download_name='absences-alternants-'+month+'.csv')
-        metrics = attendance_totals(rows)
-        summary = dict(metrics=metrics, absences=metrics['absence']['count'], absent_minutes=metrics['absence']['minutes'],
-                       late_minutes=metrics['late']['minutes'], pending=sum(r['justification']=='pending' for r in rows))
+        metrics = attendance_totals(events)
+        summary = dict(metrics=metrics, absences=metrics['absence']['count'],
+                       pending=sum(r['justification']=='pending' for r in events))
         return page('company_dashboard.html', title='Mes alternants · Espace entreprise', company=company, students=students, selected=selected,
-                    company_preview=preview, results=results, history=history, day_iso=today().isoformat(), company_home=url_for('company_dashboard', **request.view_args),
+                    company_preview=preview, results=results, history=history, day_iso=day_iso, company_home=url_for('company_dashboard', **request.view_args),
+                    annual=annual, include_import=include_import, period_start=date.fromisoformat(start).strftime("%d/%m/%Y"),
                     planning_pdf_url=url_for('company_planning_pdf', **request.view_args),
                     attendance_csv_url=url_for('company_attendance_csv', **request.view_args),
-                    selected_student=selected_student, active_tab=tab, week=week, rows=rows, summary=summary, month=month, tracking_open=campus_rules.tracked(today().isoformat()), tracked_month=campus_rules.tracked(end), day_label=today().strftime("%d/%m/%Y"),
+                    selected_student=selected_student, active_tab=tab, week=week, rows=rows, summary=summary, month=month, tracking_open=campus_rules.tracked(day_iso), tracked_month=campus_rules.tracked(end), day_label=day.strftime("%d/%m/%Y"),
                     previous=(selected_day-timedelta(days=7)).isoformat(), following=(selected_day+timedelta(days=7)).isoformat())
 
     @app.route('/admin/assiduite', methods=['GET', 'POST'])

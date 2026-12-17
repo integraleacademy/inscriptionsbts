@@ -30,7 +30,8 @@
         <h3>Moyenne générale · Semestre {{ current.number }}</h3>
         <strong>{{ num(person.average) }}{% if person.average is not none %}<small> / 20</small>{% endif %}</strong>
         <p>{{ person.count }} note{{ 's' if person.count!=1 }} · du {{ date_fr(results.report.term.start) }} au {{ date_fr(results.report.term.end) }}</p>
-        {% if results.clipped %}<p>Seules les évaluations de la période de rattachement sont prises en compte.</p>{% endif %}
+        {% if results.before_contract %}<p>La moyenne inclut les notes obtenues avant le début du contrat.</p>
+        {% elif results.clipped %}<p>La moyenne porte sur les évaluations de la période indiquée.</p>{% endif %}
       </section>
       <section class="sr-box sr-chart">
         <h3>Évolution de la moyenne</h3>
@@ -46,8 +47,8 @@
           <h3>Documents du semestre {{ current.number }}</h3>
           {% if approved %}
             <p>Bulletin publié par la direction le {{ date_fr(approved.date) }} · Moyenne validée {{ num(approved.student.average) }}{{ ' / 20' if approved.student.average is not none }}</p>
-          {% elif employer and results.clipped %}
-            <p>Le relevé couvre la période de rattachement à votre entreprise</p>
+          {% elif employer %}
+            <p>Le relevé reprend les notes de la période affichée. La direction publie le bulletin séparément.</p>
           {% else %}
             <p>Le bulletin sera disponible après sa publication par la direction</p>
           {% endif %}

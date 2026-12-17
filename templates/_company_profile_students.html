@@ -8,7 +8,7 @@
     <label class="co-full">Étudiant confirmé<select name="candidate_id" required><option value="">Choisir un étudiant</option>{% for student in available %}<option value="{{ student.id }}">{{ person_name(student.nom,student.prenom) }} · {{ 'En présentiel' if student.mode=='presentiel' else 'En distanciel' if student.mode=='distanciel' else 'Modalité à préciser' }} · {{ program_name(student.bts) }} · {{ student.rentree_annee }}</option>{% endfor %}</select></label>
     <label>Début du rattachement<input type="date" name="start_date" value="{{ today }}" required></label><label><span>Fin du rattachement <small>(facultative)</small></span><input type="date" name="end_date"></label>
     <label class="co-full"><span>Tuteur dans l’entreprise <small>(facultatif)</small></span><input name="tutor" maxlength="150" placeholder="Prénom et nom du tuteur"></label>
-    <div class="ca-form-footer co-full"><p>L’entreprise pourra consulter le planning et l’assiduité sur cette période.</p><button class="ca-button primary" type="submit">{{ icon('check') }}<span>Confirmer le rattachement</span></button></div>
+    <div class="ca-form-footer co-full"><p>Le planning couvre la période du contrat. Dès son début, l’entreprise verra aussi les notes publiées et l’assiduité depuis la rentrée de l’année en cours.</p><button class="ca-button primary" type="submit">{{ icon('check') }}<span>Confirmer le rattachement</span></button></div>
   </form>{% else %}<div class="ca-notice">Aucun étudiant confirmé disponible. Un étudiant déjà rattaché doit être retiré de son ancienne entreprise avant d’être transféré.</div>{% endif %}
 </section>
 {% endif %}

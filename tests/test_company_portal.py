@@ -185,7 +185,12 @@ def test_pdf_and_csv_are_scoped_and_csv_neutralizes_formulas(env):
     assert 'NOM2' not in response.text
     with env[1]() as conn:
         conn.execute("UPDATE company_students SET start_date='2027-04-21' WHERE candidate_id='s1'")
+    # Once the contract starts, the employer also sees earlier events this year.
+    assert "'=FORMULA()" in client.get('/entreprise/absences.csv?month=2027-04').text
+    with env[1]() as conn:
+        conn.execute("UPDATE company_students SET start_date='2027-04-26' WHERE candidate_id='s1'")
     assert 'FORMULA' not in client.get('/entreprise/absences.csv?month=2027-04').text
+    assert client.get('/entreprise/absences.csv?student=s1&month=2027-04').status_code==404
 
 
 @pytest.mark.parametrize('query',['date=bad','date=9999-01-01','month=2026-99','date=2027-04-19&date=2027-04-20','student=s1&student=s2','promotion_id=p2','tab=admin'])

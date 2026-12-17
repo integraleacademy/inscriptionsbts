@@ -84,7 +84,7 @@ def test_scope_and_write_guards(campus):
         page = BeautifulSoup(r.data,'html.parser')
         links = page.select('.ia-shortcuts nav a')
         assert len(links)>=4 and all(a['href'].startswith(ROOT+'/') for a in links)
-        assert page.select_one('[data-test-root]') and page.select_one('.academy-sigle img')['src'].endswith('academy-official-logo.png')
+        assert page.select_one('[data-test-root]') and page.select_one('.academy-sigle img')['src'].endswith('campus-apple.png')
     assert c.get(ROOT+'/entreprise?tab=results&student=noe').status_code==404
     assert c.get(ROOT+'/admin').status_code==404
     assert c.post(CALL+'/appel',json={}).status_code==403

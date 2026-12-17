@@ -16,7 +16,7 @@ import uuid
 from flask import abort, g, make_response, redirect, render_template, request, session, url_for
 from candidate_creation import insert_candidate
 from promotions import assign_candidate_promotion, placement_year
-from campus_rules import TRACKING_START
+from campus_rules import TRACKING_START, employer_records_start
 from person_names import person_name, trainer_label
 from attendance_metrics import duration, totals as attendance_totals
 
@@ -274,7 +274,7 @@ def student_record(conn, cid, groups):
 
 
 def _events(record, first=START, last=TRACKING_START):
-    """Never infer a partial duration for a multi-day event across a contract boundary."""
+    """Never infer a partial duration for an event spanning the visible window."""
     kinds = {'A':'absence','R':'late','D':'early'}
     for kind, start, end, length, justified in record['events']:
         if (START <= start[:10] <= end[:10] <= record['asof'] < TRACKING_START
@@ -301,17 +301,17 @@ def employer_attendance(conn, students, today):
     from gradebook import student_groups
     events, periods = [], []
     for student in students:
-        start = max(student['start_date'], START)
-        end = min(student['end_date'] or today, today)
-        if student['start_date'] > today or end < today or start >= TRACKING_START:
+        first = employer_records_start(student, today)
+        if first is None or first >= TRACKING_START:
             continue
+        start = max(first, START)
         cid = student['id']
         record = student_record(conn, cid, student_groups(conn, cid))
-        if not record or start > min(end,record['asof']):
+        if not record or start > min(today,record['asof']):
             continue
-        periods.append((start, min(end,record['asof'])))
+        periods.append((start, min(today,record['asof'])))
         name = person_name(student['nom'],student['prenom'])
-        events.extend(dict(e, student=name) for e in _events(record,start,end))
+        events.extend(dict(e, student=name, candidate_id=cid) for e in _events(record,start,today))
     if not periods:
         return None
     events.sort(key=lambda e:(e['day'],e['start']),reverse=True)
