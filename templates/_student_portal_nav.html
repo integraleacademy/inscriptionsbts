@@ -12,7 +12,7 @@
   <details class="ia-more{% if here not in ['home','documents','planning','courses','results'] %} is-active{% endif %}" data-dropdown>
     <summary>{{ icon('more') }}<span>Plus</span></summary>
     <div class="ia-pop">
-      {{ tab('devoirs-notes','Devoirs et notes','chart','grades') }}
+      {{ tab('devoirs-notes','Mes devoirs','book','grades') }}
       {{ tab('absences','Absences et retards','check','absences') }}
       {{ tab('entreprise','Mon entreprise','briefcase','company') }}
       {% if not g.campus_test_time %}{{ tab('mot-de-passe','Mon compte','settings','account') }}{% endif %}

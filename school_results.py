@@ -3,6 +3,8 @@ from contextlib import closing
 from dataclasses import asdict, replace
 import hashlib
 import json
+import unicodedata
+from urllib.parse import quote
 
 from flask import abort, redirect, render_template, request, url_for
 
@@ -129,6 +131,29 @@ def default_term(terms,today):
     return next((t for t in terms if today <= t.end),terms[-1] if terms else None)
 
 
+def mark_url(terms, homework_id, day):
+    """Use the same evaluation date and semester boundaries as the averages."""
+    term = next((part for part in terms if part.start <= day <= part.end), None)
+    if term:
+        return f'/espace/resultats?semestre={term.number}#note-' + quote(homework_id, safe='')
+
+
+def _student_subjects(person, approved):
+    """Show current marks independently of the signed semester documents."""
+    comments = approved['comments'] if approved else {}
+    rows = []
+    for row in person['subjects']:
+        marks = [g for g in row['grades'] if g['counted'] or g['status'] in ('absent', 'exempt') or g['comment']]
+        if marks or comments.get(row['subject']['id']):
+            rows.append(dict(row, grades=sorted(marks, key=lambda g: g['day'], reverse=True)))
+
+    def subject_name(row):
+        name = unicodedata.normalize('NFKD', row['subject']['name'].casefold())
+        return ''.join(c for c in name if not unicodedata.combining(c))
+
+    return sorted(rows, key=subject_name)
+
+
 def personal(conn, cid, today, *, grant=None, company_id=None):
     """Call after authentication. The company grant is always resolved by the server."""
     import report_cards as rc
@@ -168,6 +193,7 @@ def personal(conn, cid, today, *, grant=None, company_id=None):
             current,person=data,student
         trend.append(dict(term=part,average=student['average'],count=student['count']))
     return dict(report=current, person=person, term=term, trend=trend, approved=approved,
+                subjects=person['subjects'] if grant else _student_subjects(person, approved),
                 clipped=term!=current['term'], number=rc.number,
                 has_detail=person['eligible'] or any(g['comment'] for g in person['grades']))
 

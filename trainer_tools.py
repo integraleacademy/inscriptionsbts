@@ -110,6 +110,7 @@ def tasks(conn,tid,today):
         ON a.promotion_id=p.id WHERE a.trainer_id=? AND p.active=1""",(tid,))}
     has_comments=_has_table(conn,'report_card_comments')
     rights=gradebook.teaching_rights(conn,tid)
+    names = {r['id']: r['name'] for r in rights}
     rosters = {}
     def members(pid):
         if pid not in rosters:
@@ -159,6 +160,7 @@ def tasks(conn,tid,today):
             continue
         roster=set().union(*(members(pid) for pid in pids))
         if roster and (draft or roster-done[hid] or not item['published']):
-            marks.append(dict(title=item['title'],group=' · '.join(sorted(groups[pid]['nom'] for pid in pids)),
+            marks.append(dict(title=item['title'],subject=' · '.join(sorted({names[g['subject_id']] for g in scopes[hid]})),
+                              group=' · '.join(sorted(groups[pid]['nom'] for pid in pids)),
                               missing=len(roster-done[hid]),id=hid,draft=draft))
     return marks,appraisals

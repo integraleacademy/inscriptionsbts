@@ -4,7 +4,7 @@ import re
 import subject_references
 from test_teaching import logged, portal_db
 from test_trainer_reports import env, base_env
-from test_gradebook import grades, create, page_state
+from test_gradebook import grades, create, page_state, student_mark
 from test_report_appreciations import answer
 from test_trainer_reports import (BOOK, HEADERS, BASE, SCOPE, change, assessment,
                                   submit, marks)
@@ -25,12 +25,13 @@ def test_draft_is_private_even_for_an_already_published_assignment(env):
     assert create(teacher,id=item['id'],version=item['version']).status_code==409
     student=logged(env,role='student',identity='c1')
     assert 'Privé' not in str(page_state(student))
-    assert page_state(student)['items'][0]['grades'][0]['score']==8.5
+    mark=student_mark(student,page_state(student)['items'][0])
+    assert '8,5 / 10' in mark and 'Privé' not in mark
     assert grades(teacher,item,students=marks()).status_code==409
     rows=data['rows']+[marks()[1]]
     assert grades(teacher,item,students=rows,revision=draft['revision']).status_code==200
     assert teacher.get(endpoint+'/state').json['item']['draft'] is None
-    assert page_state(student)['items'][0]['grades'][0]['score']==9
+    assert '9 / 10' in student_mark(student,page_state(student)['items'][0])
     assert teacher.post(endpoint+'/brouillon',json=data,headers=HEADERS).status_code==409
 
 

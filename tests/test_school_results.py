@@ -66,7 +66,7 @@ def test_current_results_then_individual_approval_and_withdrawal(users):
                      (admin,EMP.replace('/entreprise','/entreprise/consultation/co'))]:
         page=who.get(path)
         assert page.status_code==200
-        assert ('Devoir initial' in page.text) == ('/entreprise' in path)
+        assert 'Devoir initial' in page.text and 'Avis individuel' in page.text
         assert 'document=releve.pdf' not in page.text and 'document=bulletin.pdf' not in page.text
         for secret in ['Confidentiel','Non communiqué','BÊTA','Semestre suivant','Bilan positif','Participation active']:
             assert secret not in page.text
@@ -183,15 +183,36 @@ def test_publish_from_default_dashboard_has_explicit_promotion_and_term(users):
         assert student.get(HOME+DOC).status_code==(200 if action=='publier' else 404)
 
 
-def test_new_grade_detail_waits_for_republication(users):
+def test_live_feedback_updates_while_signed_report_waits_for_republication(users):
     admin,student,employer,_,_=users
     release(admin)
     with application.db() as conn:
         conn.execute("UPDATE teaching_grades SET comment='Mise à jour' WHERE candidate_id='onsite' AND homework_id='Devoir initial'")
-    assert 'Mise à jour' not in student.get(HOME).text
+    assert 'Mise à jour' in student.get(HOME).text
     for who,path in [(student,HOME),(employer,EMP)]:
         assert 'Mise à jour' not in pdf_text(who.get(path+DETAIL))
     assert 'À republier' in admin.get(INDEX+TERM).text
     release(admin)
     assert 'Mise à jour' in student.get(HOME).text
     assert 'Mise à jour' in pdf_text(student.get(HOME+DETAIL))
+
+
+def test_published_marks_by_subject_then_newest_first(users):
+    admin,student,_,_,_=users
+    with application.db() as conn:
+        conn.execute("UPDATE planning_subject_catalog SET name='Zoologie' WHERE id='s1'")
+        conn.execute("UPDATE planning_subject_catalog SET name='Économie' WHERE id='s2'")
+        conn.execute("UPDATE teaching_grades SET comment='' WHERE status='pending'")
+    page=BeautifulSoup(student.get(HOME).text,'html.parser')
+    subjects=page.select('.sr-subject')
+    assert [s.select_one('summary span').contents[0].strip()
+            for s in subjects]==['Économie','Zoologie']
+    assert all(s.has_attr('open') for s in subjects)
+    assert [m.text for m in subjects[0].select('.sr-mark strong')]==['Evaluation collective']
+    assert [m.text for m in subjects[1].select('.sr-mark strong')]==['Oral de janvier','Sport','Justificatif','Devoir initial']
+    assert [m.text for m in subjects[1].select('.sr-mark b')]==['0 / 20','Dispensé','Absent','8 / 10']
+    assert '10,67 / 20' in subjects[1].select_one('summary b').text
+    assert 'Travail en attente' not in page.text and 'Non communiqué' not in page.text
+    assert not page.select('.sr-docs a') and page.select_one('.sr-pending')
+    assert 'Aucune note publiée' in student.get(HOME.replace('semestre=1','semestre=4')).text
+    assert 'data-student-prefix="/consultation-etudiant/onsite"' in admin.get('/consultation-etudiant/onsite/espace/devoirs-notes').text

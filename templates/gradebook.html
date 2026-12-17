@@ -1,27 +1,29 @@
 {% extends 'base.html' %}
 {% block body_class %}teaching-page gradebook-page{% endblock %}
-{% block page_styles %}<link rel="stylesheet" href="{{ url_for('static',filename='css/teaching.css') }}?v=2"><link rel="stylesheet" href="{{ url_for('static',filename='css/gradebook.css') }}?v=4">{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="{{ url_for('static',filename='css/teaching.css') }}?v=2"><link rel="stylesheet" href="{{ url_for('static',filename='css/gradebook.css') }}?v=5">{% endblock %}
 {% block content %}
 {% from '_portal_heading.html' import portal_heading with context %}
+{% from 'ui_icons.html' import icon %}
 {% set teacher = state.role == 'trainer' %}
-<div class="teaching-app" data-gradebook {% if trainer_admin_preview %}data-preview{% endif %} data-csrf="{{ csrf_token }}">
+<div class="teaching-app" data-gradebook data-student-prefix="{{ g.student_preview_prefix or request.script_root }}" {% if trainer_admin_preview %}data-preview{% endif %} data-csrf="{{ csrf_token }}">
   <header class="ia-page-head">
     {% if teacher %}
       {{ portal_heading('Devoirs', 'et notes', 'Créez un devoir ou une évaluation, puis saisissez et publiez les notes de vos étudiants') }}
     {% else %}
-      {{ portal_heading('Mes devoirs', 'et mes notes', 'Retrouve les consignes, les échéances et tes résultats personnels') }}
+      {{ portal_heading('Mes', 'devoirs', 'Retrouve les consignes et les dates de tes devoirs et de tes évaluations') }}
+      <a class="teach-button" href="{{ g.student_preview_prefix or '' }}/espace/resultats">{{ icon('chart') }} Mes résultats</a>
     {% endif %}
   </header>
-  {% if not teacher %}<p><a class="ia-link" href="{{ g.student_preview_prefix or '' }}/espace/resultats">Voir mes moyennes et mes bulletins</a></p>{% endif %}
+  <template id="gb-book">{{ icon('book') }}</template>
   <script type="application/json" id="gradebook-state">{{ state|tojson }}</script>
   {% if teacher and not state.subjects %}<p class="teach-info">Aucune matière ne vous est attribuée. Contactez l’école pour faire vérifier vos affectations.</p>{% endif %}
   <div id="gb-feedback"  class="teach-feedback" role="status" aria-live="polite" hidden></div>
-  <div class="gb-toolbar"><div class="gb-filters"><label>Promotion<select id="gb-filter-promotion"><option value="">Toutes les promotions</option>{% for p in state.promotions %}<option value="{{ p.id }}">{{ p.nom }}</option>{% endfor %}</select></label><label>Matière<select id="gb-filter-subject"><option value="">Toutes les matières</option></select></label><label>Rechercher<input type="search" id="gb-search" placeholder="Titre du devoir ou de l’évaluation"></label></div>{% if teacher %}<div class="teach-inline gb-create"><button class="teach-button" type="button" id="gb-new-homework" {% if not state.subjects %}disabled{% endif %}>+ Créer un devoir</button><button class="teach-button primary" type="button" id="gb-new-evaluation" {% if not state.subjects %}disabled{% endif %}>+ Ajouter des notes</button></div>{% endif %}</div>
+  <div class="gb-toolbar"><div class="gb-filters"><label>Promotion<select id="gb-filter-promotion"><option value="">Toutes les promotions</option>{% for p in state.promotions %}<option value="{{ p.id }}">{{ p.nom }}</option>{% endfor %}</select></label><label>Matière<select id="gb-filter-subject"><option value="">Toutes les matières</option></select></label><label>Rechercher<input type="search" id="gb-search" placeholder="Titre, matière ou promotion"></label></div>{% if teacher %}<div class="teach-inline gb-create"><button class="teach-button" type="button" id="gb-new-homework" {% if not state.subjects %}disabled{% endif %}>+ Créer un devoir</button><button class="teach-button primary" type="button" id="gb-new-evaluation" {% if not state.subjects %}disabled{% endif %}>+ Ajouter des notes</button></div>{% endif %}</div>
   {% if teacher %}
   <form id="gb-editor" class="teach-card" hidden>
     <div class="teach-section-heading"><div><p class="teach-eyebrow">UNE PROMOTION, UNE MATIÈRE</p><h2 id="gb-editor-title">Nouveau devoir</h2></div><button class="teach-button" type="button" id="gb-editor-close">Fermer</button></div>
     <div class="gb-form-grid"><label>Type<select id="gb-kind"><option value="homework">Devoir à rendre</option><option value="evaluation">Évaluation / saisie de notes</option></select></label><label>Promotion<select id="gb-promotion" required><option value="">Choisir une promotion</option>{% for p in state.promotions %}<option value="{{ p.id }}">{{ p.nom }}</option>{% endfor %}</select></label><label>Date du devoir ou de l’évaluation<input type="date" id="gb-date" min="1900-01-01" max="2200-12-31" required></label><label>Matière<select id="gb-subject" required><option value="">Choisir une matière</option></select></label></div>
-    <p class="gb-scope-note" id="gb-scope-note" hidden></p>
+    <div id="gb-scope-note" hidden></div>
     <label>Titre<input id="gb-title" maxlength="160" required placeholder="Étude de cas, contrôle, oral, participation…"></label>
     <label>Consignes ou description<textarea id="gb-instructions" rows="4" maxlength="12000" placeholder="Consignes du travail à réaliser ou précisions sur l’évaluation."></textarea></label>
     <div class="gb-form-grid"><label id="gb-due-label">À rendre le<input type="date" id="gb-due" min="1900-01-01" max="2200-12-31"></label><label>Note sur<input type="number" id="gb-scale" min="0.01" max="1000" step="0.01" value="20" required></label><label>Coefficient du devoir<input type="number" id="gb-coefficient" min="0.01" max="100" step="0.01" value="1" required></label></div>
@@ -29,7 +31,7 @@
     <div class="teach-form-footer"><span>La saisie reste possible avant, pendant et après les cours.</span><button class="teach-button primary" type="submit" id="gb-save">Enregistrer le devoir</button></div>
   </form>
   <form id="gb-grades" class="teach-card" hidden>
-    <div class="teach-section-heading"><div><p class="teach-eyebrow" id="gb-grades-scope"></p><h2 id="gb-grades-title">Saisir les notes</h2></div><button class="teach-button" type="button" id="gb-grades-close">Fermer</button></div>
+    <div class="teach-section-heading"><div><div id="gb-grades-scope"></div><h2 id="gb-grades-title">Saisir les notes</h2></div><button class="teach-button" type="button" id="gb-grades-close">Fermer</button></div>
     <p id="gb-grades-publication" class="teach-info"></p>
     <p class="gb-tips">Collez une colonne de notes depuis Excel dans la première case. Les lignes vides conservent la saisie existante. Utilisez Entrée pour passer à la note suivante.</p>
     <div id="gb-paste" role="status"></div>
@@ -43,5 +45,5 @@
   <noscript><p class="teach-info">Activez JavaScript pour afficher les devoirs, filtrer les matières et saisir les notes.</p></noscript>
 </div>
 {% if teacher %}<script src="{{ url_for('static',filename='js/teacher-drafts.js') }}?v=1" defer></script>{% endif %}
-<script src="{{ url_for('static',filename='js/gradebook.js') }}?v=10" defer></script>
+<script src="{{ url_for('static',filename='js/gradebook.js') }}?v=11" defer></script>
 {% endblock %}

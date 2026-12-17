@@ -21,6 +21,19 @@ def page_state(client, role='student'):
     return json.loads(re.search(r'id="gradebook-state">(.*?)</script>',response.text,re.S).group(1))
 
 
+def student_mark(student,item):
+    from urllib.parse import unquote, urlsplit
+    from bs4 import BeautifulSoup
+    assert 'grades' not in item and 'students' not in item
+    link = urlsplit(item['result_url'])
+    assert link.path=='/espace/resultats' and link.query.startswith('semestre=')
+    page = student.get(link.path+'?'+link.query)
+    assert page.status_code==200
+    mark = BeautifulSoup(page.data,'html.parser').find(id=unquote(link.fragment))
+    assert mark is not None
+    return mark.get_text(' ',strip=True)
+
+
 def grades(client, item, **overrides):
     data = dict(version=item['version'],students=[dict(id=s['id'],status='graded',score=0 if s['id']=='c1' else 17.5,comment='Avis '+s['id']) for s in item['students']])
     data.update(overrides)
@@ -58,8 +71,9 @@ def test_publication_only_exposes_students_own_grade(env):
     response=create(client,**{k:item[k] for k in ['id','version','kind','title','instructions','evaluation_date','scale','coefficient']},published=True)
     assert response.status_code == 200
     visible=page_state(student)['items']
-    assert len(visible)==1 and visible[0]['grades'][0]['score']==0
-    assert visible[0]['grades'][0]['comment']=='Avis c1'
+    assert len(visible)==1 and 'Avis c1' not in json.dumps(visible)
+    mark=student_mark(student,visible[0])
+    assert '0 / 20' in mark and 'Avis c1' in mark and 'Avis c5' not in mark
     assert 'Avis c5' not in json.dumps(visible)
     assert page_state(logged(env,'student','c2'))['items']==[]
     assert page_state(logged(env,'student','c3'))['items']==[]

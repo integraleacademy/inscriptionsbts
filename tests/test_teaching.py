@@ -26,6 +26,8 @@ def env(portal_db, tmp_path, monkeypatch):
     from daily_login import register_daily_login
     register_daily_login(app)
     t.register_teaching(app, portal_db, lambda: str(tmp_path/'uploads'), lambda: bool(session.get('admin_ok')))
+    from school_results import register_student_results
+    register_student_results(app, portal_db)
     return app, portal_db, tmp_path
 
 
@@ -225,7 +227,9 @@ def test_homework_grades_privacy_bounds_and_concurrency(env):
     assert response.status_code==200
     import re
     data=json.loads(re.search(r'id="gradebook-state">(.*?)</script>',response.text,re.S).group(1))
-    assert data['items'][0]['grades'][0]['score']==14.5 and data['items'][0]['grades'][0]['comment']=='Très bien'
+    from test_gradebook import student_mark
+    mark=student_mark(student,data['items'][0])
+    assert '14,5 / 20' in mark and 'Très bien' in mark and 'commentaire confidentiel c5' not in mark
     assert 'commentaire confidentiel c5' not in response.text and 'ETUDIANT c5' not in response.text
     assert 'teaching_attendance' not in response.text
 

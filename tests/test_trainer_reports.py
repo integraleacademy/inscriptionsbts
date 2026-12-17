@@ -7,7 +7,7 @@ import pytest
 
 import teaching
 from test_teaching import env as base_env, logged, portal_db
-from test_gradebook import page_state, create, grades
+from test_gradebook import page_state, create, grades, student_mark
 from test_report_cards import application, campus, client, pdf_text, INDEX, SHEET
 
 BOOK = '/formateur/devoirs-notes'
@@ -99,7 +99,8 @@ def test_private_draft_then_publish_and_revise_without_creating_another_grade(en
     assert 'De bons arguments.' not in page and 'data-score' not in page
     assert 'Participation constructive.' not in c.get(SCOPE.replace('semestre=1','semestre=2')).text
     visible = page_state(student)['items']
-    assert len(visible)==1 and visible[0]['grades'][0]['comment']=='De bons arguments.'
+    assert len(visible)==1 and 'De bons arguments.' in student_mark(student,visible[0])
+    assert 'Participation constructive.' not in student.get('/espace/resultats?semestre=1').text
     assert 'Participation constructive.' not in json.dumps(visible)
     updated = marks()
     updated[0]['score']=0
@@ -192,7 +193,9 @@ def test_second_year_import_publication_reaches_only_enrolled_students(env):
     assert grades(c,assessment(c),students=marks()[:1],publish=True).status_code==200
     assert submit(c,SCOPE.replace('semestre=1','semestre=3')).status_code==200
     assert '17,00' in c.get(BASE).text
-    assert page_state(logged(env,'student','c1'))['items'][0]['grades'][0]['score']==8.5
+    student=logged(env,'student','c1')
+    work=page_state(student)['items'][0]
+    assert '?semestre=3#' in work['result_url'] and '8,5 / 10' in student_mark(student,work)
     assert page_state(logged(env,'student','c5'))['items']==[]
 
 

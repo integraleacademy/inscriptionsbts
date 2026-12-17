@@ -2,7 +2,7 @@
 {% extends 'base.html' %}
 {% from 'ui_icons.html' import icon %}
 {% block body_class %}company-page ia-employer{% endblock %}
-{% block page_styles %}{% if active_tab=='results' %}<link rel="stylesheet" href="{{ url_for('static',filename='css/school-results.css') }}?v=1">{% endif %}{% endblock %}
+{% block page_styles %}{% if active_tab=='results' %}<link rel="stylesheet" href="{{ url_for('static',filename='css/school-results.css') }}?v=2">{% endif %}{% endblock %}
 {% block content %}
 {% from '_portal_heading.html' import portal_heading with context %}
 <nav class="co-tabs" aria-label="Espace entreprise">{% for key,label,symbol in [('students','Mes alternants','person'),('planning','Planning','clock'),('results','Notes et bulletins','chart'),('attendance','Absences et retards','file')] %}<a href="{{ company_home }}?tab={{ key }}{% if key not in ('planning','results') %}&amp;month={{ month }}{% endif %}{% if selected and key!='students' and (key!='results' or (selected_student and selected_student.start_date<=day_iso)) %}&amp;student={{ selected }}{% endif %}" {% if key==active_tab %}aria-current="page"{% endif %}>{{ icon(symbol) }} {{ label }}</a>{% endfor %}</nav>

@@ -133,17 +133,43 @@ def access(conn, homework_id, role, identity_id):
                 promotion_names=' · '.join(dict.fromkeys(g['nom'] for g in groups)))
 
 
-def snapshot(conn, item, role, identity_id, include_roster=False):
+def snapshot(conn, item, trainer_id, include_roster=False):
+    """Grading data is for the assigned trainer. Students use their personal results."""
     import teaching as t
     students = t.roster(conn, item, grading=True)
-    allowed = {s['id'] for s in students} if role == 'trainer' else {identity_id}
-    item['grades'] = [dict(row) for row in conn.execute('''SELECT candidate_id,score,status,comment
-        FROM teaching_grades WHERE homework_id=?''', (item['id'],)) if row['candidate_id'] in allowed]
+    allowed = {s['id'] for s in students}
+    item['grades'] = [dict(row) for row in conn.execute("""SELECT candidate_id,score,status,comment
+        FROM teaching_grades WHERE homework_id=?""", (item['id'],)) if row['candidate_id'] in allowed]
     item['graded_count'] = sum(g['status'] == 'graded' for g in item['grades'])
-    if role == 'trainer' and include_roster:
+    if include_roster:
         item['students'] = students
-        item['draft'] = trainer_tools.read_draft(conn,identity_id,trainer_tools.grade_scope(item),allowed)
+        item['draft'] = trainer_tools.read_draft(conn,trainer_id,trainer_tools.grade_scope(item),allowed)
     return item
+
+
+def _student_work(conn, groups, cid):
+    import report_cards
+    from school_results import mark_url
+    if not groups:
+        return []
+    terms = report_cards.semesters(conn, groups[0]) if len(groups) == 1 else []
+    ids = [g['id'] for g in groups]
+    rows = conn.execute(f"""SELECT DISTINCT h.id, h.evaluation_date, h.created_at,
+        (a.status IN ('graded','absent','exempt') OR COALESCE(a.comment,'')<>'') AS has_result
+        FROM teaching_homework h JOIN teaching_homework_groups g ON g.homework_id=h.id
+        LEFT JOIN teaching_grades a ON a.homework_id=h.id AND a.candidate_id=?
+        WHERE h.published=1 AND g.promotion_id IN ({','.join('?'*len(ids))})
+        ORDER BY h.evaluation_date DESC,h.created_at DESC""", [cid, *ids]).fetchall()
+    items = []
+    for row in rows:
+        try:
+            item = access(conn, row['id'], 'student', cid)
+        except PlanningError:
+            continue
+        if row['has_result']:
+            item['result_url'] = mark_url(terms, item['id'], item['evaluation_date'] or item['due_date'])
+        items.append(item)
+    return items
 
 
 def selection(conn, trainer_id, promotion_id, subject_id):
@@ -205,27 +231,29 @@ def register_gradebook(app, *, connect, person, guard, check_csrf, csrf, secure,
             if role=='trainer':
                 eligible = {entry['promotion_id'] for entry in subjects}
                 scope['promotions'] = [p for p in scope['promotions'] if p['id'] in eligible]
-            rows = conn.execute('SELECT id FROM teaching_homework WHERE trainer_id=? ORDER BY evaluation_date DESC,created_at DESC', (identity_id,)) if role == 'trainer' else conn.execute('SELECT id FROM teaching_homework WHERE published=1 ORDER BY evaluation_date DESC,created_at DESC')
-            items = []
-            for row in rows.fetchall():
-                try:
-                    items.append(snapshot(conn, access(conn, row['id'], role, identity_id), role, identity_id))
-                except PlanningError:
-                    continue
-            if role == 'trainer':
+                rows = conn.execute("""SELECT id FROM teaching_homework WHERE trainer_id=?
+                    ORDER BY evaluation_date DESC,created_at DESC""", (identity_id,)).fetchall()
+                items = []
                 drafts = trainer_tools.private_scopes(conn,identity_id)
-                for item in items:
+                for row in rows:
+                    try:
+                        item = snapshot(conn, access(conn, row['id'], role, identity_id), identity_id)
+                    except PlanningError:
+                        continue
                     item['has_draft'] = trainer_tools.grade_scope(item) in drafts
+                    items.append(item)
+            else:
+                items = _student_work(conn, scope['promotions'], identity_id)
             state = dict(role=role, items=items, promotions=scope['promotions'], subjects=subjects, today=t.now_paris().date().isoformat())
         return secure(app.make_response(render_template('gradebook.html', state=state, trainer=who,
-            csrf_token=csrf(), title='Devoirs et notes · Intégrale Academy')))
+            csrf_token=csrf(), title=('Devoirs et notes' if role == 'trainer' else 'Mes devoirs') + ' · Intégrale Academy')))
 
     @app.get('/formateur/devoirs-notes/<homework_id>/state')
     @guard
     def gradebook_state(homework_id):
         _, trainer_id = person('trainer')
         with closing(connect()) as conn:
-            return result(dict(ok=True, item=snapshot(conn, access(conn, homework_id, 'trainer', trainer_id), 'trainer', trainer_id, True)))
+            return result(dict(ok=True, item=snapshot(conn, access(conn, homework_id, 'trainer', trainer_id), trainer_id, True)))
 
     @app.post('/formateur/devoirs-notes/enregistrer')
     @guard
@@ -239,7 +267,7 @@ def register_gradebook(app, *, connect, person, guard, check_csrf, csrf, secure,
             # Recheck the version-bound account and its permissions inside the transaction.
             t.assert_trainer_session(conn, trainer_id)
             homework_id = save(conn, trainer_id, data)
-            item = snapshot(conn, access(conn, homework_id, 'trainer', trainer_id), 'trainer', trainer_id, True)
+            item = snapshot(conn, access(conn, homework_id, 'trainer', trainer_id), trainer_id, True)
             conn.commit()
         return result(dict(ok=True, item=item))
 
@@ -267,6 +295,6 @@ def register_gradebook(app, *, connect, person, guard, check_csrf, csrf, secure,
             if publish and not item['published']:
                 conn.execute('UPDATE teaching_homework SET published=1 WHERE id=?', (homework_id,))
                 t.audit(conn, item['course_id'], trainer_id, 'publish_grades', dict(id=homework_id))
-            item = snapshot(conn, access(conn, homework_id, 'trainer', trainer_id), 'trainer', trainer_id, True)
+            item = snapshot(conn, access(conn, homework_id, 'trainer', trainer_id), trainer_id, True)
             conn.commit()
         return result(dict(ok=True, item=item))

@@ -334,7 +334,10 @@ d’onglet ; une sortie avec des modifications non enregistrées est signalée.
   Il peut noter un zéro, indiquer une absence, une dispense ou une note en
   attente, et ajouter un commentaire facultatif sur le devoir. Un brouillon
   reste privé jusqu’à sa publication. Les étudiants consultent uniquement
-  leurs propres résultats publiés dans `/espace/devoirs-notes`.
+  leurs propres notes publiées dans **Mes résultats** (`/espace/resultats`),
+  par semestre et par matière. Les consignes et les échéances restent dans
+  **Mes devoirs** (`/espace/devoirs-notes`). La publication des relevés de
+  notes, des bulletins et des appréciations du semestre relève de la direction.
 - **Appréciations** (`/formateur/appreciations`) permet de rédiger le texte du
   bulletin par étudiant, matière et semestre, même avant la première note.
   Les notes publiées et les moyennes sont visibles en lecture seule. La saisie
@@ -359,7 +362,7 @@ Les tests simulent les fournisseurs OpenAI et Brevo :
 ## Espace étudiant : absences, justificatifs et entreprise
 
 Un seul menu commun aux pages connectées : Accueil, Mon planning, Mes cours,
-Devoirs et notes, Mes absences, Mon entreprise, Mon compte et déconnexion.
+Mes résultats, Mes devoirs, Mes absences, Mon entreprise, Mon compte et déconnexion.
 L’accueil présente les cours et les demandes à compléter ou en traitement.
 
 - `/espace/absences` présente toutes les absences et tous les retards enregistrés,

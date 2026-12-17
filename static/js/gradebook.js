@@ -40,38 +40,54 @@
     [...available.entries()].sort((a,b) => a[1].localeCompare(b[1], 'fr')).forEach(([id,name]) => option(select,id,name));
     if (available.has(previous)) select.value = previous;
   }
+  function subjectBlock(item) {
+    const subjects = new Map(), block = el('div', undefined, 'gb-subjects');
+    for (const group of item.groups) {
+      if (!subjects.has(group.subject_id)) subjects.set(group.subject_id, {name:group.name, promotions:[]});
+      subjects.get(group.subject_id).promotions.push(group.nom);
+    }
+    for (const {name, promotions} of subjects.values()) {
+      const row = el('div', undefined, 'gb-subject');
+      row.append($('gb-book').content.cloneNode(true), el('strong', name), el('span', promotions.join(' · ')));
+      block.append(row);
+    }
+    return block;
+  }
+  const searchable = text => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('fr');
   function render() {
     filterSubjects();
-    const promotion = $('gb-filter-promotion').value, subject = $('gb-filter-subject').value, query = $('gb-search').value.trim().toLocaleLowerCase('fr');
-    const items = state.items.filter(item => item.groups.some(g => (!promotion || g.promotion_id === promotion) && (!subject || g.subject_id === subject)) && (!query || item.title.toLocaleLowerCase('fr').includes(query)));
+    const promotion = $('gb-filter-promotion').value, subject = $('gb-filter-subject').value, query = searchable($('gb-search').value.trim());
+    const items = state.items.filter(item => item.groups.some(g =>
+      (!promotion || g.promotion_id === promotion) && (!subject || g.subject_id === subject) &&
+      (!query || [item.title, g.name, g.nom].some(value => searchable(value).includes(query)))));
     $('gb-count').textContent = items.length + (items.length > 1 ? ' éléments' : ' élément');
     const list = $('gb-list'); list.replaceChildren();
-    if (!items.length) list.append(el('p', state.items.length ? 'Aucun résultat pour ces filtres.' : teacher ? (state.subjects.length ? 'Créez un devoir ou ajoutez une évaluation pour saisir vos premières notes.' : 'Aucune évaluation à afficher.') : 'Aucun devoir ou résultat publié pour le moment.', 'teach-empty'));
+    if (!items.length) list.append(el('p', state.items.length ? 'Aucun résultat pour ces filtres.' : teacher ? (state.subjects.length ? 'Créez un devoir ou ajoutez une évaluation pour saisir vos premières notes.' : 'Aucune évaluation à afficher.') : 'Aucun devoir ni aucune évaluation pour le moment', 'teach-empty'));
     items.forEach(item => {
-      const article = el('article', undefined, 'gb-item'), heading = el('div', undefined, 'gb-item-heading'), title = el('div'), tags = el('div', undefined, 'gb-tags');
-      title.append(el('p', item.promotion_names + ' · ' + item.subject_name, 'teach-eyebrow'), el('h3', item.title));
+      const article = el('article', undefined, 'gb-item'), body = el('div', undefined, 'gb-body');
+      const heading = el('div', undefined, 'gb-item-heading'), tags = el('div', undefined, 'gb-tags');
+      article.append(subjectBlock(item), body);
       tags.append(el('span', item.kind === 'evaluation' ? 'Évaluation' : 'Devoir', 'teach-tag'));
       if (teacher) tags.append(el('span', item.published ? 'Publié' : 'Brouillon', 'teach-tag ' + (item.published ? 'success' : 'warning')));
-      heading.append(title, tags); article.append(heading);
-      article.append(el('p', (item.kind === 'evaluation' ? 'Évaluation du ' + date(item.evaluation_date) : 'À rendre le ' + date(item.due_date)) + ' · Sur ' + numeric(item.scale) + ' · Coef. du devoir ' + numeric(item.coefficient)));
+      heading.append(el('h3', item.title), tags); body.append(heading);
+      body.append(el('p', (item.kind === 'evaluation' ? 'Évaluation du ' + date(item.evaluation_date) : 'À rendre le ' + date(item.due_date)) + ' · Sur ' + numeric(item.scale) + ' · Coef. du devoir ' + numeric(item.coefficient)));
       const group = item.groups.length === 1 ? item.groups[0] : null;
       if (group) {
         const label = group.shared_unit ? 'Épreuve commune ' + group.shared_unit + ' · Coef. ' : 'Coef. matière ';
-        article.append(el('p', group.subject_coefficient == null ? 'Coef. matière provisoire 1' :
+        body.append(el('p', group.subject_coefficient == null ? 'Coef. matière provisoire 1' :
           label + numeric(group.subject_coefficient) + ' · BTS ' + group.bts));
       }
-      if (item.instructions) article.append(el('div', item.instructions, 'teach-read-content'));
+      if (item.instructions) body.append(el('div', item.instructions, 'teach-read-content'));
       if (teacher) {
         const actions = el('div', undefined, 'teach-inline'), edit = el('button', 'Modifier', 'teach-button'), notes = el('button', item.has_draft ? 'Reprendre la saisie' : 'Saisir les notes', 'teach-button primary');
         edit.type = notes.type = 'button';
         edit.addEventListener('click', () => { if (!busy && canClose()) run(edit, async () => openEditor(await api(encodeURIComponent(item.id) + '/state'))); });
         notes.addEventListener('click', () => { if (!busy && canClose()) run(notes, async () => openGrades(await api(encodeURIComponent(item.id) + '/state'))); });
-        actions.append(edit, notes, el('span', item.graded_count + ' note' + (item.graded_count > 1 ? 's' : '') + ' saisie' + (item.graded_count > 1 ? 's' : ''), 'teach-tag')); article.append(actions);
-      } else {
-        const grade = item.grades[0], result = el('div', undefined, 'teach-result');
-        result.append(el('strong', grade?.status === 'graded' ? numeric(grade.score) + ' / ' + numeric(item.scale) : grade?.status === 'absent' ? 'Absent' : grade?.status === 'exempt' ? 'Dispensé' : 'En attente de note'));
-        if (grade?.comment) result.append(el('p', grade.comment));
-        article.append(result);
+        actions.append(edit, notes, el('span', item.graded_count + ' note' + (item.graded_count > 1 ? 's' : '') + ' saisie' + (item.graded_count > 1 ? 's' : ''), 'teach-tag')); body.append(actions);
+      } else if (item.result_url) {
+        const link = el('a', 'Voir mon résultat', 'teach-button gb-result-link');
+        link.href = root.dataset.studentPrefix + item.result_url;
+        body.append(link);
       }
       article.id='travail-'+item.id;
       list.append(article);
@@ -128,7 +144,8 @@
     editorSubjects(item?.groups[0].subject_id || $('gb-filter-subject').value);
     if (item && !$('gb-subject').value) { option($('gb-subject'),item.groups[0].subject_id,item.groups[0].name); $('gb-subject').value = item.groups[0].subject_id; }
     $('gb-promotion').disabled = $('gb-subject').disabled = !!item;
-    $('gb-scope-note').hidden = !item; $('gb-scope-note').textContent = item ? item.promotion_names + ' · ' + item.subject_name + ' — la promotion et la matière sont conservées pour préserver les notes.' : '';
+    $('gb-scope-note').hidden = !item;
+    if (item) $('gb-scope-note').replaceChildren(subjectBlock(item), el('p', 'La promotion et la matière sont conservées pour préserver les notes'));
     $('gb-title').value = item?.title || ''; $('gb-instructions').value = item?.instructions || '';
     $('gb-scale').value = item?.scale ?? 20; $('gb-coefficient').value = item?.coefficient ?? 1; $('gb-published').checked = !!item?.published;
     kindChanged(); $('gb-editor').scrollIntoView({behavior:'smooth', block:'start'}); $('gb-title').focus({preventScroll:true});
@@ -163,7 +180,7 @@
     closeEditors(); grading = item;
     $('gb-paste').textContent = ''; $('gb-grades').hidden = false;
     $('gb-grades-title').textContent = item.title + ' · Notes sur ' + numeric(item.scale);
-    $('gb-grades-scope').textContent = item.promotion_names + ' · ' + item.subject_name;
+    $('gb-grades-scope').replaceChildren(subjectBlock(item));
     publication(item);
     const rows = $('gb-grades-rows'); rows.replaceChildren();
     if (!item.students.length) rows.append(el('p','Aucun étudiant confirmé dans cette promotion.','teach-empty'));

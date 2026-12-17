@@ -22,7 +22,8 @@ SAMPLES = Path(__file__).resolve().parent / 'ios' / 'Previews'
 HOMES = {'student': '/espace/mon-dossier', 'trainer': '/formateur', 'company': '/entreprise'}
 LABELS = {'student': 'étudiant', 'trainer': 'formateur', 'company': 'entreprise'}
 PAGES = {
-    HOMES['student']: 'Mon dossier', '/espace/devoirs-notes': 'Devoirs et notes',
+    HOMES['student']: 'Mon dossier', '/espace/devoirs-notes': 'Mes devoirs',
+    '/espace/resultats': 'Mes résultats',
     '/espace/pedagogie': 'Mes cours', '/espace/documents': 'Mes documents',
     '/espace/absences': 'Mes absences', '/espace/absences/justifier': 'Justifier une absence'
 }

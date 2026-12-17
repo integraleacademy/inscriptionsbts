@@ -157,7 +157,11 @@ def test_overview_excludes_drafts_and_unverified_hours(hub):
     response = hub.get(NEWS)
     assert 'no-store' in response.headers['Cache-Control']
     assert 'secret' not in response.text and 'other' not in response.text
-    assert len([a for a in response.json['alerts'] if a['title']=='Note publiée'])==2
+    marks=[a for a in response.json['alerts'] if a['title']=='Note publiée']
+    assert len(marks)==2
+    assert all(a['detail'].startswith('Anglais · ') and a['href'].startswith('/espace/resultats?semestre=1#note-') for a in marks)
+    work=next(t for t in response.json['tasks'] if t['title']=='dissertation')
+    assert work['href']=='/espace/devoirs-notes#travail-dissertation' and 'Anglais' in work['detail']
     assert {t['title'] for t in response.json['tasks']}=={'Justifier mon retard','Justifier mon absence','dissertation'}
     assert hub.get('/espace/devoirs-notes').status_code==200
     assert hub.get('/espace/absences/a').status_code==200

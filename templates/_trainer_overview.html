@@ -54,7 +54,7 @@
         {% set calls=portal_today.courses|rejectattr('kind','equalto','event')|selectattr('phase','equalto','during')|rejectattr('rollcall_done')|list if overview.tracking_open else [] %}
         {% for c in calls %}<a class="ia-item" href="/formateur/cours/{{ c.id }}#appel">{{ icon('clock') }} Faire l’appel · {{ c.display_subject_name }}</a>{% endfor %}
         {% if overview.marks %}<details {% if overview.marks|length < 5 %}open{% endif %}><summary>Devoirs à noter ou à publier ({{ overview.marks|length }})</summary>
-          {% for task in overview.marks %}<a class="ia-item" href="/formateur/devoirs-notes?noter={{ task.id|urlencode }}"><span><b>{{ task.title }}</b><small>{{ task.group }} · {{ 'Reprendre le brouillon' if task.draft else (task.missing|string) ~ ' à noter' if task.missing else 'À publier' }}</small></span>{{ icon('arrow') }}</a>{% endfor %}
+          {% for task in overview.marks %}<a class="ia-item" href="/formateur/devoirs-notes?noter={{ task.id|urlencode }}"><span><b>{{ task.subject }} · {{ task.title }}</b><small>{{ task.group }} · {{ 'Reprendre le brouillon' if task.draft else (task.missing|string) ~ ' à noter' if task.missing else 'À publier' }}</small></span>{{ icon('arrow') }}</a>{% endfor %}
         </details>{% endif %}
         {% if overview.appraisals %}<details {% if overview.appraisals|length < 4 %}open{% endif %}><summary>Appréciations à compléter ({{ overview.appraisals|sum(attribute='missing') }})</summary>
           {% for task in overview.appraisals %}<a class="ia-item" href="{{ task.url }}#manquantes"><span><b>{{ task.name }}</b><small>{{ task.group }} · {{ task.missing }} sur {{ task.total }} à rédiger</small></span>{{ icon('arrow') }}</a>{% endfor %}

@@ -56,17 +56,19 @@
           <a href="/espace/pedagogie">Voir mes cours</a>
         </article>
         <article id="notifications"><h2>Messages de l’école</h2>
-          <p>Ton exposé d’anglais est à préparer. Les consignes sont dans <a href="/espace/devoirs-notes#travail-exemple">Devoirs et notes</a>.</p>
+          <p>Ton exposé d’anglais est à préparer. Les consignes sont dans <a href="/espace/devoirs-notes#travail-exemple">Mes devoirs</a>.</p>
           <p>Ta carte étudiante est disponible. Consulte le <a href="/espace/documents">recto et le verso</a>.</p>
         </article>
       {% elif request.path == '/espace/devoirs-notes' %}
-        <article id="travail-exemple"><small>{{ overview.tasks[0].detail }}</small><h2>{{ overview.tasks[0].title }}</h2>
+        <article id="travail-exemple"><strong>Anglais professionnel</strong><small>{{ overview.tasks[0].detail }}</small><h2>{{ overview.tasks[0].title }}</h2>
           <p>Présente ton entreprise en anglais en trois minutes. Choisis une mission et explique ton rôle à un visiteur.</p>
           <details><summary>Comment préparer l’oral ?</summary><p>Note cinq mots clés, entraîne-toi à voix haute et chronomètre ta présentation.</p></details>
         </article>
-        <article><h2>Mes dernières notes</h2><strong>16 / 20 · Anglais professionnel</strong>
+        <a href="/espace/resultats">Mes résultats</a>
+      {% elif request.path == '/espace/resultats' %}
+        <article><h2>Mes notes par matière</h2><strong>Anglais professionnel · 16 / 20</strong>
           <p>Présentation claire et structurée. Pense à ralentir à la fin de tes phrases.</p>
-          <strong>14 / 20 · Culture générale</strong><p>Ton argumentation est solide. Développe le deuxième exemple.</p></article>
+          <strong>Culture générale · 14 / 20</strong><p>Ton argumentation est solide. Développe le deuxième exemple.</p></article>
       {% elif request.path == '/espace/documents' %}
         <article><h2>Carte étudiante</h2><p>Ce spécimen ne vaut pas justificatif et ne peut pas être ajouté à Cartes Apple.</p>
           {% for side in ['recto', 'verso'] %}<img src="/espace/documents/carte-etudiante/{{ side }}.png" alt="Carte de démonstration, {{ side }}">{% endfor %}

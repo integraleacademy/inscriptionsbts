@@ -18,6 +18,7 @@ from flask import abort, g, jsonify, redirect, render_template, request, session
 ROOT = '/admin/tests'
 NOW = datetime(2027, 1, 21, 10, 0, tzinfo=ZoneInfo('Europe/Paris'))
 LOCK = RLock()
+ORAL_REMINDER = 'Pense à préparer ton oral de vendredi. Les consignes sont dans « Mes devoirs ».'
 
 # Only local school operations. Never proxy login, public documents, uploads,
 # AI, messaging, signers, external appointments or background jobs.
@@ -60,9 +61,8 @@ def populate(conn):
     for cid, name, first in [('camille','LEROY','Camille'), ('noe','MARTIN','Noé')]:
         conn.execute("""INSERT INTO candidats(id,nom,prenom,email,date_naissance,bts,mode,numero_dossier,
             rentree_annee,statut,created_at,slug_public,commentaires)
-            VALUES(?,?,?,?,'2006-02-12','MOS','presentiel',?,2026,'confirmee',?,?,
-                   'Pense à préparer ton oral de vendredi. Les consignes sont dans Devoirs et notes.')""",
-                     (cid, name, first, cid+'@example.invalid', 'TEST-'+cid.upper(), stamp, cid))
+            VALUES(?,?,?,?,'2006-02-12','MOS','presentiel',?,2026,'confirmee',?,?,?)""",
+                     (cid, name, first, cid+'@example.invalid', 'TEST-'+cid.upper(), stamp, cid, ORAL_REMINDER))
         conn.execute("INSERT INTO student_promotions VALUES(?,'mos',?)", (cid, stamp))
     conn.execute("INSERT INTO student_accounts VALUES('camille','disabled',0,1,0,0)")
     conn.execute("INSERT INTO student_account_members VALUES('camille','camille')")
@@ -172,12 +172,18 @@ def register(app, db, init_db, directory, require_admin):
         # that synthetic snapshot, never a document published by a tester.
         import sqlite3
         with closing(sqlite3.connect(target)) as test, test:
-            if test.execute("PRAGMA user_version").fetchone()[0] == 0:
+            version = test.execute("PRAGMA user_version").fetchone()[0]
+            if version == 0:
                 test.execute("""DELETE FROM report_publications WHERE promotion_id='mos'
                     AND candidate_id='camille' AND semester=1 AND NOT EXISTS (
                     SELECT 1 FROM report_publication_log WHERE promotion_id='mos'
                     AND candidate_id='camille' AND semester=1)""")
-                test.execute("PRAGMA user_version=1")
+            if version < 2:
+                # Rename the homework link only in the original sample message.
+                test.execute("""UPDATE candidats SET commentaires=? WHERE id IN ('camille','noe')
+                    AND commentaires='Pense à préparer ton oral de vendredi. Les consignes sont dans Devoirs et notes.'""",
+                    (ORAL_REMINDER,))
+                test.execute("PRAGMA user_version=2")
         return target
 
     def guard():

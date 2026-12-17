@@ -26,7 +26,7 @@ from student_workspace import student_events
 PARIS = portal.PARIS
 CALENDLY = 'https://calendly.com/aurelie-integraleacademy/bts'
 OFFERS = 'https://labonnealternance.apprentissage.beta.gouv.fr/recherche'
-GRADES = '/espace/devoirs-notes'
+HOMEWORK = '/espace/devoirs-notes'
 PLANNING = '/espace/planning'
 ACTIONS = {'missing', 'unjustified', 'needs_info', 'rejected'}
 
@@ -110,7 +110,7 @@ def _assignments(conn, groups, cid):
         return []
     ids = [g['id'] for g in groups]
     return conn.execute(f'''SELECT h.id,h.kind,h.title,CASE WHEN h.kind='evaluation' AND h.evaluation_date<>'' THEN h.evaluation_date ELSE h.due_date END AS due_date,h.scale,h.coefficient,
-        h.updated_at,h.version,a.score,a.status,a.updated_at AS graded_at,g.subject_id,COALESCE(NULLIF(h.evaluation_date,''),h.due_date) AS mark_day
+        h.updated_at,h.version,a.score,a.status,a.updated_at AS graded_at,g.subject_id,COALESCE(NULLIF(h.evaluation_date,''),h.due_date) AS mark_day,s.name AS subject
         FROM teaching_homework h LEFT JOIN teaching_grades a ON a.homework_id=h.id AND a.candidate_id=?
         JOIN teaching_homework_groups g ON g.homework_id=h.id
         JOIN planning_subject_catalog s ON s.id=g.subject_id
@@ -190,20 +190,23 @@ def overview(conn, row, events, now=None, *, sync=False, details=False):
     school_groups = student_groups(conn,cid)
     assignments = _assignments(conn,school_groups,cid)
     from report_cards import semesters
-    from school_results import default_term
-    term = default_term(semesters(conn,school_groups[0]),today) if len(school_groups)==1 else None
+    from school_results import default_term, mark_url
+    terms = semesters(conn, school_groups[0]) if len(school_groups)==1 else []
+    term = default_term(terms,today)
     current_marks = [a for a in assignments if term and term.start <= a['mark_day'] <= term.end]
     for hw in assignments:
-        href = GRADES+'#travail-'+quote(hw['id'],safe='')
+        description = hw['subject'] + ' · ' + hw['title']
         if grade_averages.counted(hw):
             graded += int(bool(term and term.start <= hw['mark_day'] <= term.end))
-            notice('grade',(hw['id'],hw['graded_at'],hw['score']),stamp(hw['graded_at']),'Note publiée',hw['title'],href)
+            href = mark_url(terms, hw['id'], hw['mark_day']) or '/espace/resultats'
+            notice('grade',(hw['id'],hw['graded_at'],hw['score']),stamp(hw['graded_at']),'Note publiée',description,href)
         elif hw['due_date']>=today and hw['status'] not in ('exempt','absent'):
+            href = HOMEWORK+'#travail-'+quote(hw['id'],safe='')
             is_eval = hw['kind']=='evaluation'
             due = ('Évaluation le ' if is_eval else 'À rendre le ')+date_fr(hw['due_date'])
-            tasks.append(dict(title=hw['title'],detail=due,href=href,icon='book'))
+            tasks.append(dict(title=hw['title'],detail=hw['subject']+' · '+due,href=href,icon='book'))
             notice('homework',(hw['id'],hw['version']),stamp(hw['updated_at']),
-                   'Évaluation programmée' if is_eval else 'Devoir publié',hw['title']+' · '+due,href)
+                   'Évaluation programmée' if is_eval else 'Devoir publié',description+' · '+due,href)
 
     if groups and _has_table(conn,'teaching_documents'):
         ids = [g['id'] for g in groups]

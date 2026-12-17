@@ -1,6 +1,6 @@
 {% if has_student_navigation %}
   {% set root=(g.student_preview_prefix or '') ~ '/espace' %}
-  {% set links=[('/planning','Mon planning','calendar'),('/devoirs-notes','Devoirs et notes','book'),('/resultats','Mes résultats','chart'),('/absences','Absences et retards','clock'),('/documents#ma-carte','Ma carte étudiante','card'),('/entreprise','Mon entreprise','briefcase')] %}
+  {% set links=[('/planning','Mon planning','calendar'),('/devoirs-notes','Mes devoirs','book'),('/resultats','Mes résultats','chart'),('/absences','Absences et retards','clock'),('/documents#ma-carte','Ma carte étudiante','card'),('/entreprise','Mon entreprise','briefcase')] %}
 {% elif is_trainer_portal %}
   {% set root='/formateur' %}
   {% set links=[('/planning','Mon planning','calendar'),('/pedagogie','Appel et cahier de texte','book'),('/devoirs-notes','Devoirs et notes','chart'),('/appreciations','Appréciations','edit'),('/indisponibilites','Mes indisponibilités','clock'),('#trainer-roster-title','Mes étudiants et leurs entreprises','person')] %}

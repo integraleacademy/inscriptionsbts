@@ -42,6 +42,24 @@ def test_no_unauthenticated_or_public_testing(client):
     assert not list(Path(application.DATA_DIR).glob('campus-tests*'))
 
 
+def test_demo_homework_and_results_links(campus):
+    c,_=campus
+    with closing(sqlite3.connect(Path(application.DATA_DIR)/'campus-tests-v1.sqlite')) as db, db:
+        db.execute("PRAGMA user_version=1")
+        db.execute("UPDATE candidats SET commentaires='Pense à préparer ton oral de vendredi. Les consignes sont dans Devoirs et notes.' WHERE id='camille'")
+        db.execute("UPDATE candidats SET commentaires='Message personnel' WHERE id='noe'")
+    home=c.get(ROOT+'/espace/mon-dossier',follow_redirects=True)
+    assert 'Les consignes sont dans « Mes devoirs »' in home.text
+    with closing(sqlite3.connect(Path(application.DATA_DIR)/'campus-tests-v1.sqlite')) as db:
+        assert db.execute("SELECT commentaires FROM candidats WHERE id='noe'").fetchone()[0]=='Message personnel'
+    work=BeautifulSoup(c.get(ROOT+'/espace/devoirs-notes').data,'html.parser')
+    assert work.select_one('[data-gradebook]')['data-student-prefix']==ROOT
+    assert work.select_one('a[href="'+ROOT+'/espace/resultats"]')
+    results=BeautifulSoup(c.get(ROOT+'/espace/resultats').data,'html.parser')
+    assert len(results.select('.sr-subject[open]'))==2 and len(results.select('.sr-mark'))==4
+    assert not results.select('.sr-docs a') and 'Oral de cinq minutes' not in results.text
+
+
 def test_scope_and_write_guards(campus):
     c, headers = campus
     for url in ('/formateur','/espace/mon-dossier','/entreprise','/formateur/appreciations',
@@ -87,7 +105,7 @@ def test_attendance_grades_and_reset_for_all_three_spaces(campus):
     assert response.status_code==200
     for url in ('/espace/resultats','/entreprise?tab=results'):
         page=c.get(ROOT+url).text
-        assert ('Excellent exemple' in page)==('/entreprise' in url) and 'Avis privé' not in page
+        assert 'Excellent exemple' in page and 'Avis privé' not in page
         assert '15,25' in page
     admin=ROOT+'/admin/bulletins?promotion=mos&semestre=1&etudiant=camille'
     docs=ROOT+'/espace/resultats?semestre=1&document='
@@ -171,7 +189,7 @@ def test_portal_titles_share_the_documents_style(campus):
             '/espace/pedagogie': 'Mes cours',
             '/espace/resultats': 'Mes résultats',
             '/espace/planning': 'Mon planning',
-            '/espace/devoirs-notes': 'Mes devoirs et mes notes',
+            '/espace/devoirs-notes': 'Mes devoirs',
             '/espace/entreprise': 'Mon entreprise',
             '/espace/absences': 'Mes absences et retards',
             '/espace/mon-dossier': 'Bonjour Camille',
