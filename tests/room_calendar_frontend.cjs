@@ -22,6 +22,7 @@ async function fixture(unassigned = false, dated = false) {
   rooms.push({id:'pending-room',name:'Salle à définir',active:true,placeholder:true});
   if (dated) {
     rooms.push({id:'old',name:'Annexe Vernèdes',active:true,valid_before:'2027-01-01'},
+      {id:'c1',name:'Salle 1C',active:true,valid_from:'2027-01-01',opens_on:'2027-01-01',building:'C'},
       {id:'paris',name:'Atelier Modulable Paris',active:true,valid_before:'2027-01-01'},
       {id:'paris',name:'34 rue Poissonnière',active:true,valid_from:'2027-01-01'});
     rows.push(base('course:pi','05',null,{promotion_name:'BTS PI'}));
@@ -300,6 +301,17 @@ async function run() {
     await f.week('2026-12-28');
     assert.ok(f.cell('old','2026-12-31'));
     assert.equal(f.cell('old','2027-01-01'),null);
+    assert.equal(f.cell('c1','2026-12-31'), null);
+    assert.ok(f.cell('c1','2027-01-01'));
+    assert.doesNotMatch(f.$('rooms-glance').textContent, /Salle 1C/);
+    let catalogueDay;
+    f.w.addEventListener('academy:room-week', e => { catalogueDay = e.detail.day; });
+    await f.week('2027-01-01');
+    assert.equal(catalogueDay, '2027-01-01');
+    assert.match(f.$('rooms-glance').textContent, /Salle 1C/);
+    await f.week('2026-12-31');
+    assert.equal(catalogueDay, '2026-12-31');
+    assert.doesNotMatch(f.$('rooms-glance').textContent, /Salle 1C/);
     f.$('rooms-unassigned-sessions').click(); await tick();
     const slot=f.$('rooms-released-list').querySelector('button');
     assert.match(slot.textContent,/05\/01\/2027.*BTS PI/);

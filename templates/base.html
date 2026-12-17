@@ -200,8 +200,8 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
     {% if request.path == '/admin/matieres' %}
     <script src="{{ url_for('static', filename='js/subject-catalog.js') }}?v=5" defer></script>
     {% else %}
-    <script src="{{ url_for('static', filename='js/planning-catalog.js') }}?v=8" defer></script>
-    {% if request.path == '/admin/salles' %}<script src="{{ url_for('static', filename='js/room-schedule.js') }}?v=18" defer></script><script src="{{ url_for('static', filename='js/room-promotions.js') }}?v=4" defer></script>{% endif %}
+    <script src="{{ url_for('static', filename='js/planning-catalog.js') }}?v=9" defer></script>
+    {% if request.path == '/admin/salles' %}<script src="{{ url_for('static', filename='js/room-schedule.js') }}?v=19" defer></script><script src="{{ url_for('static', filename='js/room-promotions.js') }}?v=5" defer></script>{% endif %}
     {% endif %}
   {% elif is_portal_planning %}
     <script src="{{ url_for('static', filename='js/portal-planning.js') }}?v=2" defer></script>

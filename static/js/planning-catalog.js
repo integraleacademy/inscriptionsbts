@@ -92,7 +92,9 @@
     const effective = item.valid_before?.split('-').reverse().join('/');
     const note = effective ? (item.next_name ? 'Devient « ' + item.next_name + ' » le ' : 'Fermeture le ') + effective + '.' :
       enabled ? 'Proposée pour les nouveaux créneaux de toutes les promotions.' : 'Conservée dans le répertoire, sans être proposée pour les nouveaux créneaux.';
-    card.append(top, el('h3', '', item.name), el('p', 'catalog-room-description', note));
+    const location = item.building ? 'Bâtiment ' + item.building + ' · ' : '';
+    const opening = item.opens_on && enabled ? 'Ouverture le ' + item.opens_on.split('-').reverse().join('/') + '.' : '';
+    card.append(top, el('h3', '', item.name), el('p', 'catalog-room-description', location + (opening || note)));
     const edit = action('Modifier la salle', () => openEditor(item)); edit.dataset.catalogEdit = item.id; edit.setAttribute('aria-label', 'Modifier la salle ' + item.name); card.append(edit); return card;
   }
   function render() {

@@ -114,7 +114,7 @@ def room_conflicts(conn, course, exclude_owner=None, include_courses=False, excl
     from planning_room_calendar import unavailable_slots, reservation_slots
     if not course.get('room_id'):
         return []
-    if changes.retired_on(conn, course['room_id'], course['date']):
+    if changes.closed_for(conn, course['room_id'], course['date']):
         return [dict(type='room', date=course['date'], message='Cette salle est fermée à cette date.')]
     if not ready(conn):
         return [dict(type='room_sync', message='La liaison des salles est en cours d’initialisation. Réessayez après la synchronisation des sessions.')]
@@ -163,7 +163,7 @@ def available_rooms(conn, courses):
     occupied = {b['room_id'] for b in bookings if b.get('room_id') and any(
         c['start_min'] < b['end_min'] and c['end_min'] > b['start_min'] for c in by_day.get(b['date'], []))}
     return [dict(id=r['id'], name=r['name']) for r in changes.during(changes.periods(conn), end, end)
-            if r['active'] and r['id'] not in occupied and is_physical_room(r['name'])]
+            if r['active'] and r.get('opens_on', '') <= start and r['id'] not in occupied and is_physical_room(r['name'])]
 
 
 def room_used(conn, room_id):
@@ -198,8 +198,8 @@ def normalize(conn, raw, bootstrap=False, allow_unassigned=False):
         if not unassigned and (not isinstance(rid,str) or not rid or rid not in rooms or not rooms[rid]['active']):
             raise PlanningError('Salle inconnue ou inactive : ' + name + '. Choisissez-la dans le planning commun.')
         day = _iso(item.get('date')).isoformat()
-        if bootstrap and rid and changes.retired_on(conn, rid, day):
-            rid = None  # A legacy source refresh cannot reopen a retired venue.
+        if bootstrap and rid and changes.closed_for(conn, rid, day):
+            rid = None  # A source refresh cannot book outside the opening dates.
         start, end = _minutes(item.get('start')), _minutes(item.get('end'), True)
         if start >= end:
             raise PlanningError('Les horaires de réservation sont invalides.')

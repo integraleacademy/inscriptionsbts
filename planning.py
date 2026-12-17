@@ -823,6 +823,7 @@ def register_planning(app,db_connect,require_admin):
                 reject([dict(type='room_used',message='Cette salle est utilisée par des cours existants. Réaffectez-les avant de la supprimer.')] if conn.execute('SELECT 1 FROM planning_courses WHERE room_id=? LIMIT 1',(room_id,)).fetchone() else [])
                 conn.execute('DELETE FROM planning_room_aliases WHERE room_id=?',(room_id,))
                 conn.execute('DELETE FROM planning_room_changes WHERE room_id=?',(room_id,))
+                conn.execute('DELETE FROM planning_room_openings WHERE room_id=?',(room_id,))
                 conn.execute('DELETE FROM planning_rooms WHERE id=?',(room_id,));return dict(message='Salle supprimée.')
             name=_text(payload.get('name',old['name'] if old else ''),'le nom de la salle',100,True)
             active=payload.get('active',old['active'] if old else 1)

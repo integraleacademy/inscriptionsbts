@@ -45,7 +45,8 @@ def test_dated_change_keeps_history_and_real_slots_and_allows_later_reassignment
     dec=calendar(client,'2026-12-30','2026-12-31')
     jan=calendar(client,'2027-01-01','2027-01-06')
     assert {r['name'] for r in dec['rooms']}=={'Salle 1B','Annexe Vernèdes','Atelier Modulable Paris','Salle 3B'}
-    assert {r['name'] for r in jan['rooms']}=={'Salle 1B','34 rue Poissonnière','Salle 3B'}
+    assert {r['name'] for r in jan['rooms']}=={'Salle 1B','34 rue Poissonnière','Salle 3B',
+                                               'Salle 1C','Salle 2C','Salle 3C'}
     assert {r['date']:r['room_id'] for r in jan['reservations'] if r['source']=='session'}=={
         '2027-01-01':None,'2027-01-02':'other','2027-01-03':None}
     assert jan['unassigned_sessions'][0]['count']==2
@@ -104,3 +105,59 @@ def test_waits_for_source_confirmation_and_preserves_closures(db,client):
     data=calendar(client,'2027-01-05','2027-01-05')
     assert {b['key'] for b in data['unassigned_local']} >= {'course:shared'}
     assert not any(r['conflict'] for r in data['reservations'])
+
+
+def test_building_c_after_existing_migration_preserves_assignments_and_edits(db, client):
+    from planning_room_changes import MIGRATION
+    with db() as conn:
+        conn.execute('INSERT INTO planning_room_meta VALUES(?,?)', (MIGRATION, '{"target":"r2"}'))
+        conn.execute("INSERT INTO planning_rooms VALUES('custom','salle 2C',0)")
+        conn.execute("""INSERT INTO planning_room_reservations
+            (id,room_id,date,start_min,end_min,title,created_at,updated_at)
+            VALUES('existing','r2','2027-01-04',540,600,'Réunion','old','old')""")
+    jan = calendar(client, '2027-01-01', '2027-01-07')
+    assert [(r['room_id'],r['version']) for r in jan['reservations']] == [('r2',1)]
+    rooms = {r['name']: r for r in jan['rooms']}
+    assert rooms['salle 2C']['active'] == 0 and 'Salle 2C' not in rooms
+    rid = rooms['Salle 1C']['id']
+    assert call(client, '/rooms/'+rid, dict(name='Salle Alpha'), 'PUT').status_code == 200
+    assert call(client, '/rooms/'+rooms['Salle 3C']['id'], {}, 'DELETE').status_code == 200
+    assert {r['name'] for r in calendar(client, '2027-01-04', '2027-01-04')['rooms']} == {
+        'Salle r1','Salle r2','salle 2C','Salle Alpha'}
+    with db() as conn:
+        assert conn.execute("SELECT room_id FROM planning_room_openings").fetchall()[0][0] == rid
+        assert conn.execute('SELECT count(*) FROM planning_room_openings').fetchone()[0] == 1
+
+
+def test_opening_boundary_applies_to_availability_sessions_reservations_and_mixed_dates(db, client):
+    from planning_rooms import available_rooms, normalize, room_conflicts
+    with db() as conn:
+        legacy(conn)
+    dec, jan = '2026-12-31', '2027-01-01'
+    week = calendar(client, dec, jan)
+    rooms = [r for r in week['rooms'] if r.get('building') == 'C']
+    assert [r['name'] for r in rooms] == ['Salle 1C','Salle 2C','Salle 3C']
+    assert all(r['valid_from'] == jan and r['active'] for r in rooms)
+    c_ids = {r['id'] for r in rooms}
+    assert len(c_ids) == 3
+    monthly = client.get(BASE+'/rooms/disponibilites?from='+dec+'&to='+jan).json['rooms']
+    assert {r['id'] for r in monthly if not r['days'][dec]['free'] and r['days'][jan]['free']} >= c_ids
+    rid = rooms[0]['id']
+    before = dict(room_id=rid, date=dec, start_min=480, end_min=540)
+    after = dict(before, date=jan)
+    with db() as conn:
+        assert room_conflicts(conn, before) and not room_conflicts(conn, after)
+        choices = available_rooms(conn, [before, after])
+        assert not c_ids.intersection(r['id'] for r in choices)
+        assert 'paris' in {r['id'] for r in choices}  # rename, not a new room
+        assert c_ids <= {r['id'] for r in available_rooms(conn, [after])}
+        imported = normalize(conn, [dict(room_name='Salle 1C', date=d, start='08:00', end='09:00')
+                                    for d in (dec, jan)], bootstrap=True)
+        assert {s['date']: s['room_id'] for s in imported} == {dec:None, jan:rid}
+    slots = [b for b in week['reservations'] if b['source']=='reservation']
+    assert call(client, '/rooms/calendar-move', dict(room_id=rid, slots=slots)).status_code == 409
+    block = dict(room_id=rid, start_date=dec, end_date=jan, reason='Entretien')
+    assert call(client, '/rooms/unavailability', block).status_code == 409
+    data = dict(room_id=rid, start='08:00', end='09:00', title='Réunion')
+    assert call(client, '/rooms/reservations', dict(data, date=dec)).status_code == 409
+    assert call(client, '/rooms/reservations', dict(data, date=jan)).status_code == 200

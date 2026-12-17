@@ -102,10 +102,17 @@
     return result;
   }
   const validOn = (r, day) => (!r.valid_from || day >= r.valid_from) && (!r.valid_before || day < r.valid_before);
-  function roomOptions(select, value = select.value, day = $('rooms-date').value) {
+  function roomOptions(select, value = select.value, day = $('rooms-date').value, first = day) {
     select.replaceChildren(new Option('Choisir une salle', ''));
-    for (const r of roomPeriods.filter(r => r.id && r.active && validOn(r, day))) select.add(new Option(r.name, r.id));
+    for (const r of roomPeriods.filter(r => r.id && r.active && validOn(r, day) && (!r.opens_on || first >= r.opens_on))) {
+      select.add(new Option(r.name, r.id));
+    }
     select.value = value;
+  }
+  function sessionRoomOptions(value = form.elements.room_id.value) {
+    const first = form.elements.presence_start.value;
+    const last = form.elements.presence_end.value || first || $('rooms-date').value;
+    roomOptions(form.elements.room_id, value, last, first || last);
   }
   function updateSelection() {
     for (const id of ['rooms-multiple', 'rooms-move-selected', 'rooms-clear-selected']) $(id).disabled = dragBusy;
@@ -179,7 +186,7 @@
     hour:'2-digit', minute:'2-digit', hourCycle:'h23', timeZone:'Europe/Paris'
   }).format(new Date());
   const clockValue = minutes => String(Math.floor(minutes/60)).padStart(2,'0') + ':' + String(minutes%60).padStart(2,'0');
-  let liveTime = true, loadedWeek = '', uncertain = false;
+  let liveTime = true, loadedWeek = '', loadedDay = '', uncertain = false;
   function showOccupancy() {
     const day = dayField.value;
     if (!day || !timeField.value || monday(day) !== loadedWeek) {
@@ -257,8 +264,6 @@
     rooms = result.rooms.filter(r => r.id);
     roomPeriods = result.room_periods || rooms;
     reservations = result.reservations.filter(b => b.room_id);
-    roomOptions(form.elements.room_id, form.elements.room_id.value, form.elements.presence_end.value || selectedSession()?.end || start);
-    window.dispatchEvent(new CustomEvent('academy:room-week', {detail: {day: start}}));
     renderPending(result);
     table.replaceChildren();
     const head = node('thead'), header = node('tr'); header.append(node('th', 'Salle'));
@@ -353,7 +358,13 @@
       loadedWeek = start;
       table.hidden = false;
       uncertain = Boolean(result.sync_warning || (result.connected && !result.ready));
-      if (next !== fingerprint) { render(result, start); fingerprint = next; }
+      if (next !== fingerprint || loadedDay !== dayField.value) {
+        if (next !== fingerprint) render(result, start);
+        fingerprint = next;
+        loadedDay = dayField.value;
+        window.dispatchEvent(new CustomEvent('academy:room-week', {detail: {day: loadedDay}}));
+        sessionRoomOptions();
+      }
       showOccupancy();
     } catch (e) {
       if (seq === sequence) {
@@ -499,7 +510,8 @@
     $('rooms-course-description').textContent = bookings.slice(0, 8).map(b => b.title + ' · ' + frenchDate(b.date) + ' · ' + b.start + '–' + b.end).join('\n') + (bookings.length > 8 ? '\nEt ' + (bookings.length - 8) + ' autre(s) créneau(x).' : '');
     $('rooms-course-shared').hidden = !bookings.some(b => b.is_shared);
     $('rooms-course-shared').textContent = 'Les cours communs changent de salle pour toutes les promotions concernées.';
-    roomOptions(moveForm.elements.room_id, bookings.every(b => b.room_id === bookings[0].room_id) ? bookings[0].room_id || '' : '', bookings.map(b => b.date).sort().at(-1));
+    const days = bookings.map(b => b.date).sort();
+    roomOptions(moveForm.elements.room_id, bookings.every(b => b.room_id === bookings[0].room_id) ? bookings[0].room_id || '' : '', days.at(-1), days[0]);
     moveForm.elements.room_id.required = true; show(moveDialog); moveForm.elements.room_id.focus();
   }
   $('rooms-course-delete').addEventListener('click', () => {
@@ -597,7 +609,7 @@
     editingBlock = block; blockForm.reset(); error('rooms-unavailable-error', '');
     $('rooms-unavailable-heading').textContent = block ? 'Modifier l’indisponibilité' : 'Indiquer une indisponibilité';
     $('rooms-unavailable-delete').hidden = !block;
-    roomOptions(blockForm.elements.room_id, block?.room_id || '', block?.end_date || $('rooms-date').value);
+    roomOptions(blockForm.elements.room_id, block?.room_id || '', block?.end_date || $('rooms-date').value, block?.start_date);
     blockForm.elements.start_date.value = block?.start_date || $('rooms-date').value;
     blockForm.elements.no_end.checked = block?.end_date === '9999-12-31';
     blockForm.elements.end_date.value = block && !blockForm.elements.no_end.checked ? block.end_date : blockForm.elements.start_date.value;
@@ -608,7 +620,7 @@
   }
   blockForm.elements.no_end.addEventListener('change', () => { blockForm.elements.end_date.disabled = blockForm.elements.no_end.checked; });
   for (const field of ['start_date','end_date','no_end']) blockForm.elements[field].addEventListener('change', () =>
-    roomOptions(blockForm.elements.room_id, blockForm.elements.room_id.value, blockForm.elements.no_end.checked ? '9999-12-31' : blockForm.elements.end_date.value || blockForm.elements.start_date.value));
+    roomOptions(blockForm.elements.room_id, blockForm.elements.room_id.value, blockForm.elements.no_end.checked ? '9999-12-31' : blockForm.elements.end_date.value || blockForm.elements.start_date.value, blockForm.elements.start_date.value));
   blockForm.elements.all_day.addEventListener('change', blockTimes);
   blockForm.elements.start_date.addEventListener('input', () => { if (blockForm.elements.end_date.value < blockForm.elements.start_date.value) blockForm.elements.end_date.value = blockForm.elements.start_date.value; });
   $('rooms-unavailable-add').addEventListener('click', () => openBlock());
@@ -651,8 +663,8 @@
       (s.needs_schedule ? ' · Présentiel à compléter avant l’affectation de toute la session.' : '') : '';
     $('rooms-session-complete').hidden = !(s?.needs_schedule && s.generated);
     if (s) $('rooms-session-complete').href = 'https://plateformegestion.onrender.com/sessions/' + encodeURIComponent(s.owner.slice(8));
-    roomOptions(form.elements.room_id, s?.config?.room_id || '', s?.end || s?.start || $('rooms-date').value);
     form.elements.presence_start.value = s?.start || ''; form.elements.presence_end.value = s?.end || '';
+    sessionRoomOptions(s?.config?.room_id || '');
     form.elements.start.value = s?.config?.start || '08:00'; form.elements.end.value = s?.config?.end || '18:00';
     for (const input of form.querySelectorAll('[name=weekdays]')) input.checked = (s?.config?.weekdays || [0, 1, 2, 3, 4]).includes(Number(input.value));
   }
@@ -682,8 +694,7 @@
     (form.elements.owner.value ? form.elements.room_id : form.elements.owner).focus();
   }
   $('rooms-browse-sessions').addEventListener('click', () => editPendingSession());
-  form.elements.presence_end.addEventListener('change', () =>
-    roomOptions(form.elements.room_id, form.elements.room_id.value, form.elements.presence_end.value || form.elements.presence_start.value));
+  for (const field of ['presence_start', 'presence_end']) form.elements[field].addEventListener('change', () => sessionRoomOptions());
   sessionsOnlyUnassigned.addEventListener('change', () => renderSessionOptions());
   sessionEditor.addEventListener('close', () => {
     if (!sessionPlaceholder) return;

@@ -2,12 +2,14 @@
 from collections import defaultdict
 from datetime import datetime, timezone
 import json
+import secrets
 from zoneinfo import ZoneInfo
 
 from planning_import_pdf import normal
 
 JANUARY = '2027-01-01'
 MIGRATION = 'room_changes_2027_01'
+BUILDING_C = 'building_c_2027_01'
 PARIS_ROOM = '34 rue Poissonnière'
 
 
@@ -16,11 +18,15 @@ def paris_today():
 
 
 def periods(conn):
-    rows = conn.execute('''SELECT r.id, r.name, r.active, c.previous_name, c.effective_from, c.retired
-        FROM planning_rooms r LEFT JOIN planning_room_changes c ON c.room_id=r.id''')
+    rows = conn.execute('''SELECT r.id, r.name, r.active, c.previous_name, c.effective_from, c.retired,
+            o.opens_on, o.building
+        FROM planning_rooms r LEFT JOIN planning_room_changes c ON c.room_id=r.id
+        LEFT JOIN planning_room_openings o ON o.room_id=r.id''')
     result = []
     for row in rows:
         room = dict(id=row['id'], name=row['name'], active=row['active'])
+        if row['opens_on']:
+            room.update(building=row['building'], opens_on=row['opens_on'], valid_from=row['opens_on'])
         if row['effective_from']:
             previous = dict(room, name=row['previous_name'], valid_before=row['effective_from'])
             if not row['retired']:
@@ -28,7 +34,7 @@ def periods(conn):
             result.append(previous)
             if row['retired']:
                 continue
-            room['valid_from'] = row['effective_from']
+            room['valid_from'] = max(room.get('opens_on', ''), row['effective_from'])
         result.append(room)
     return sorted(result, key=lambda r: (r['name'].casefold(), r['id']))
 
@@ -41,6 +47,13 @@ def during(rooms, first, last):
 def retired_on(conn, room_id, day):
     return conn.execute('''SELECT 1 FROM planning_room_changes
         WHERE room_id=? AND retired=1 AND effective_from<=?''', (room_id, day)).fetchone() is not None
+
+
+def closed_for(conn, room_id, first, last=None):
+    """Check physical availability across a range, independent of name changes."""
+    return retired_on(conn, room_id, last or first) or conn.execute(
+        'SELECT 1 FROM planning_room_openings WHERE room_id=? AND opens_on>?',
+        (room_id, first)).fetchone() is not None
 
 
 def default_mos_room(conn, day, groups, room_id):
@@ -90,8 +103,30 @@ def schema(conn):
         room_id TEXT PRIMARY KEY, effective_from TEXT NOT NULL, previous_name TEXT NOT NULL, retired INTEGER NOT NULL)''')
     conn.execute('''CREATE TABLE IF NOT EXISTS planning_room_releases(
         source TEXT NOT NULL, slot_id TEXT NOT NULL, PRIMARY KEY(source,slot_id))''')
-    if conn.execute('SELECT 1 FROM planning_room_meta WHERE key=?', (MIGRATION,)).fetchone():
+    conn.execute('''CREATE TABLE IF NOT EXISTS planning_room_openings(
+        room_id TEXT PRIMARY KEY, opens_on TEXT NOT NULL, building TEXT NOT NULL)''')
+    done = {r[0] for r in conn.execute('SELECT key FROM planning_room_meta WHERE key IN (?,?)',
+                                       (MIGRATION, BUILDING_C))}
+    if BUILDING_C in done:
         return
+    # Only seed the campus that has completed the January transition. The
+    # existing savepoint covers all three rooms and the one-time marker.
+    if MIGRATION not in done and not migrate_january(conn):
+        return
+    known = {normal(r[0]) for r in conn.execute(
+        'SELECT name FROM planning_rooms UNION SELECT name FROM planning_room_aliases')}
+    for code in ('1C', '2C', '3C'):
+        name = 'Salle ' + code
+        if normal(name) in known or normal(code) in known:
+            continue  # Never take over an existing room or its booking history.
+        rid = secrets.token_urlsafe(24)
+        conn.execute('INSERT INTO planning_rooms(id,name,active) VALUES(?,?,1)', (rid, name))
+        conn.execute('INSERT INTO planning_room_openings(room_id,opens_on,building) VALUES(?,?,?)',
+                     (rid, JANUARY, 'C'))
+    conn.execute('INSERT INTO planning_room_meta(key,value) VALUES(?,?)', (BUILDING_C, '1'))
+
+
+def migrate_january(conn):
     rooms = {normal(r['name']): r for r in conn.execute('SELECT id,name,active FROM planning_rooms')}
     annex = rooms.get('annexe vernedes')
     atelier = rooms.get('atelier modulable paris') or rooms.get('atelier modulable')
@@ -108,6 +143,7 @@ def schema(conn):
             if any(s['date'] >= JANUARY and s['room_id'] in (annex['id'], target['id']) for s in held):
                 return
     apply_january_change(conn, annex, atelier, target)
+    return True
 
 
 def apply_january_change(conn, annex, atelier, target):

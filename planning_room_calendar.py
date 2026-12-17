@@ -116,8 +116,8 @@ def register(app,connect,guard,result,fail,transact):
         if not ready(conn):raise PlanningError('La synchronisation des salles doit être terminée.',status=503)
         return rid
 
-    def require_open(conn, rid, day):
-        if changes.retired_on(conn, rid, day):
+    def require_open(conn, rid, first, last=None):
+        if changes.closed_for(conn, rid, first, last):
             raise PlanningError('Cette salle est fermée à cette date.', status=409)
 
     def issues_for(proposed,others):
@@ -142,7 +142,7 @@ def register(app,connect,guard,result,fail,transact):
             dates=[_iso(i.get('date')).isoformat() for i in items]
             if (date.fromisoformat(max(dates))-date.fromisoformat(min(dates))).days>366:
                 raise PlanningError('Sélectionnez des créneaux sur un an au maximum.')
-            require_open(conn,rid,max(dates))
+            require_open(conn,rid,min(dates),max(dates))
             all_rows=snapshot(conn,min(dates),max(dates))['reservations']
             lookup={r['key']:r for r in all_rows}; selected=[]
             for item in items:
@@ -243,7 +243,7 @@ def register(app,connect,guard,result,fail,transact):
             reason=payload.get('reason')
             if not isinstance(reason,str) or not 1<=len(reason.strip())<=200:raise PlanningError('Indiquez un motif de 1 à 200 caractères.')
             bounds = (first.isoformat(), last.isoformat())
-            require_open(conn,rid,bounds[1])
+            require_open(conn,rid,*bounds)
             others = [r for r in bookings(conn, *bounds) if r['room_id'] == rid]
             others += [r for r in closures(conn, *bounds) if r['room_id'] == rid and r['id'] != block_id]
             issues = [dict(type='room', date=r.get('date') or max(bounds[0], r['start_date']),

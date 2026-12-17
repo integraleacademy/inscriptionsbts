@@ -91,7 +91,9 @@
     const selected = state.courses.filter(c => state.selected.has(c.id));
     const dates = selected.map(c => c.date).sort();
     const day = dates.at(-1) || field('to').value || today();
-    const choices = state.rooms.filter(r => (!r.valid_from || day >= r.valid_from) && (!r.valid_before || day < r.valid_before));
+    const first = dates[0] || day;
+    const choices = state.rooms.filter(r => (!r.valid_from || day >= r.valid_from) && (!r.valid_before || day < r.valid_before)
+      && (!r.opens_on || first >= r.opens_on));
     const entries = choices.map(r => [r.id, r.name]);
     if (selected.length && selected.every(c => c.room_id)) entries.push([releaseOption, 'Remettre dans « Salles à affecter »']);
     options(field('room_id'), entries, 'Choisir une salle', field('room_id').value);
