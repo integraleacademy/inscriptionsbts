@@ -107,7 +107,11 @@
       {% if hub.tracking_open %}<div><span>Présence en cours</span><strong>{{ (hub.progress.minutes//60) ~ ' h ' ~ ('%02d'|format(hub.progress.minutes%60)) if hub.progress.recorded else '—' }}</strong><small>Hors absences et retards</small></div>{% endif %}
       <div><span>Parcours écoulé</span><strong>{{ hub.percent ~ ' %' if hub.percent!=none else '—' }}</strong>{% if hub.percent!=none %}<progress max="100" value="{{ hub.percent }}" aria-label="Temps de formation écoulé"></progress>{% else %}<small>Dates à confirmer</small>{% endif %}</div>
     </div>
-    {% if not hub.tracking_open %}<small>Le suivi des présences et des absences commence le 1er janvier 2027.</small>{% elif not hub.progress.recorded %}<small>Les heures de présence et l’assiduité apparaîtront après les premiers appels validés.</small>{% endif %}
+    {% if hub.attendance_history %}
+      <a class="ia-item" href="{{ prefix }}/espace/absences#historique"><span class="ia-tile">{{ icon('clock') }}</span><span><b>Absences et retards · Historique de rentrée</b>
+      <small>{% for item in hub.attendance_history %}{{ item.count }} {{ ['absence','retard','départ anticipé'][loop.index0] if item.count==1 else item.label|lower }}{% if not loop.last %} · {% endif %}{% endfor %}</small></span>{{ icon('arrow') }}</a>
+    {% endif %}
+    {% if not hub.tracking_open %}<small>{{ 'Les appels sur Campus commencent le 1er janvier 2027.' if hub.attendance_history else 'Le suivi des présences et des absences commence le 1er janvier 2027.' }}</small>{% elif not hub.progress.recorded %}<small>Les heures de présence et l’assiduité apparaîtront après les premiers appels validés.</small>{% endif %}
     {% for exam in hub.exams %}<a class="ia-item" href="{{ prefix }}/espace/planning?date={{ exam.day }}"><span class="ia-chip ia-amber">{{ 'J−' ~ exam.days if exam.days else 'Aujourd’hui' }}</span><span><b>{{ exam.title }}</b><small>{{ exam.day|hub_date }}</small></span>{{ icon('arrow') }}</a>{% endfor %}
   </section>
   <div class="ia-pair">

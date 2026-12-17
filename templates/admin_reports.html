@@ -130,7 +130,7 @@
     <div><p>Moyenne de la classe</p><strong>{{ average(report.average) }}</strong></div>
   </section>
   {% if report.history_count %}
-  <p class="rc-info">Le relevé administratif inclut {{ report.history_count }} évaluation{{ 's' if report.history_count > 1 }} de NetYParéo pour cette promotion. L’import ne publie ni les notes sur les espaces personnels ni les bulletins.</p>
+  <p class="rc-info">Cette promotion compte {{ report.history_count }} évaluation{{ 's' if report.history_count > 1 }} de NetYParéo. Chaque inscrit peut consulter ses propres résultats et son relevé. Les entreprises ne voient pas cet historique. La direction garde la main sur la publication des bulletins.</p>
   {% endif %}
   {% if not can_review %}<p class="rc-window">{{ icon('calendar') }} Saisie des appréciations du {{ term.appraisal_start|dmy }} au {{ term.end|dmy }}.</p>{% endif %}
   {% include '_report_publication.html' %}

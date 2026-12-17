@@ -157,8 +157,9 @@ def build_report(conn, promotion, term, today, *, subject_id=None, candidate_id=
         AND COALESCE(NULLIF(h.evaluation_date,''),h.due_date) BETWEEN ? AND ?
         AND (? IS NULL OR hg.subject_id=?) AND (? IS NULL OR g.candidate_id=?)''',
         (pid, term.start, term.end, subject_id, subject_id,candidate_id,candidate_id))}
-    if include_history and candidate_id is None and subject_id is None:
-        school_history.add_to_report(conn,pid,term,assignments,results,subject_names,teachers)
+    if include_history and subject_id is None:
+        school_history.add_to_report(conn,pid,term,assignments,results,subject_names,teachers,
+                                     candidate_id=candidate_id)
         assignments = dict(sorted(assignments.items(),key=lambda pair: (pair[1]['day'],pair[1]['title'])))
     comments = {} if candidate_id is not None else {r['candidate_id']: r for r in conn.execute('''SELECT * FROM report_card_comments
         WHERE promotion_id=? AND year_start=? AND semester=?''', (pid, term.year_start, term.number))}

@@ -62,8 +62,8 @@ def review(conn, report, selected):
         if previous:
             withdrawn.append((cid,previous['digest']))
         company = companies.get(cid)
-        # A transfer cannot disclose earlier assessments to the next employer.
-        if company and any(g['day'] < company['start_date'] or
+        # A personal import cannot be passed to an employer via a later bulletin.
+        if company and any(g.get('history') or g['day'] < company['start_date'] or
                 (company['end_date'] and g['day'] > company['end_date']) for g in person['grades']):
             company = None
         employer = company['company_id'] if company else None
@@ -116,7 +116,7 @@ def _approved(conn, group, term, cid, grant, company_id):
         return None
     if grant:
         first,last = grant['start_date'],grant['end_date'] or '9999-12-31'
-        if not first <= saved['issued'] <= last or any(not first<=g['day']<=last
+        if not first <= saved['issued'] <= last or any(g.get('history') or not first<=g['day']<=last
                 for row in student['subjects'] for g in row['grades']):
             return None
     # Original publications already include every mark inside its subject.
@@ -154,9 +154,10 @@ def _student_subjects(person, approved):
     return sorted(rows, key=subject_name)
 
 
-def personal(conn, cid, today, *, grant=None, company_id=None):
+def personal(conn, cid, today, *, grant=None, company_id=None, student_portal=False):
     """Call after authentication. The company grant is always resolved by the server."""
     import report_cards as rc
+    include_history = student_portal and grant is None and company_id is None
     semester = request.args.get('semestre')
     document = request.args.get('document')
     if document is not None and (document not in ('releve.pdf','bulletin.pdf') or not semester):
@@ -181,7 +182,7 @@ def personal(conn, cid, today, *, grant=None, company_id=None):
         # The transcript follows the published gradebook, within the same
         # enrolment/contract dates as the screen, even after bulletin withdrawal.
         period = replace(term, start=max(term.start, start), end=min(term.end, end))
-        live = rc.build_report(conn, group, period, today, candidate_id=cid)
+        live = rc.build_report(conn, group, period, today, candidate_id=cid, include_history=include_history)
         if len(live['students']) != 1 or not live['students'][0]['eligible']:
             abort(404)
         student = live['students'][0]
@@ -196,7 +197,7 @@ def personal(conn, cid, today, *, grant=None, company_id=None):
     trend=[]
     for part in terms:
         period=replace(part,start=max(part.start,start),end=min(part.end,end))
-        data=rc.build_report(conn,group,period,today,candidate_id=cid)
+        data=rc.build_report(conn,group,period,today,candidate_id=cid,include_history=include_history)
         if len(data['students'])!=1:
             abort(404)
         student=data['students'][0]
@@ -223,7 +224,8 @@ def register_student_results(app,db_connect):
         with closing(db_connect()) as conn:
             rc.ensure_schema(conn)
             conn.execute('BEGIN')
-            results=personal(conn,who['candidate_id'],rc.teaching.now_paris().date().isoformat())
+            results=personal(conn,who['candidate_id'],rc.teaching.now_paris().date().isoformat(),
+                             student_portal=True)
             if request.args.get('document'):
                 return results
         return render_template('student_results.html',title='Mes résultats · Intégrale Academy',

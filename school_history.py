@@ -1,7 +1,7 @@
 """One-time, silent handover of the 2026 school records before call tracking opens.
 
-Only admin pages use this archive. There are no portal publications, new
-homework, calendar slots, notifications or generated attendance requests.
+The import stays in the admin area. Active students can consult their own
+history without generating homework, alerts or attendance requests.
 """
 from collections import Counter
 from contextlib import closing
@@ -255,15 +255,46 @@ def attendance_summary(conn, selected):
         return dict(asof=asof, figures=[(counts[k], duration(totals[k])) for k in KINDS])
 
 
-def add_to_report(conn,pid,term,assignments,results,subjects,teachers):
-    """Only for admin reports. No inference of grades for another pupil or group."""
-    if not exists(conn):
+def _records(conn, pid, candidate_id):
+    """A class for admin reports, or exactly one current enrolment for personal views."""
+    if not pid or not exists(conn):
         return
-    for row in conn.execute('''SELECT h.candidate_id,h.data FROM school_history h
+    for row in conn.execute('''SELECT h.candidate_id,h.data,h.asof FROM school_history h
             JOIN student_promotions s ON s.candidate_id=h.candidate_id AND s.promotion_id=h.promotion_id
             JOIN candidats c ON c.id=h.candidate_id WHERE h.promotion_id=?
-            AND c.statut IN ('confirmee','reconfirmee','rentree')''',(pid,)):
-        for note in json.loads(row['data'])['grades']:
+            AND h.action<>'archive' AND h.outside=0 AND c.statut IN ('confirmee','reconfirmee','rentree')
+            AND (? IS NULL OR h.candidate_id=?)''',(pid,candidate_id,candidate_id)):
+        yield row['candidate_id'], dict(json.loads(row['data']), asof=row['asof'])
+
+
+def student_record(conn, cid, groups):
+    """Groups must come from gradebook.student_groups for the authenticated student."""
+    if not cid or len(groups) != 1:
+        return None
+    return next((data for _, data in _records(conn, groups[0]['id'], cid)), None)
+
+
+def student_attendance(record):
+    """Read-only events with source durations, separate from the evidence workflow."""
+    if not record:
+        return None
+    events, minutes, counts = [], Counter(), Counter()
+    for kind, start, end, length, justified in sorted(record['events'], key=lambda e:e[1], reverse=True):
+        if not START <= start[:10] <= end[:10] <= record['asof'] < TRACKING_START:
+            continue
+        minutes[kind] += length
+        counts[kind] += 1
+        events.append(dict(label=KINDS[kind], day=start[:10], end_day=end[:10],
+                           start=start[11:], end=end[11:], duration=duration(length),
+                           justified=bool(justified)))
+    figures = [dict(label=label, count=counts[k], duration=duration(minutes[k]))
+               for k,label in [('A','Absences'),('R','Retards'),('D','Départs anticipés')]]
+    return dict(start=START, asof=record['asof'], figures=figures, events=events)
+
+
+def add_to_report(conn,pid,term,assignments,results,subjects,teachers, *, candidate_id=None):
+    for cid, record in _records(conn,pid,candidate_id):
+        for note in record['grades']:
             if not term.start <= note['day'] <= term.end:
                 continue
             sid,hid = note['subject_id'],note['id']
@@ -272,7 +303,7 @@ def add_to_report(conn,pid,term,assignments,results,subjects,teachers):
             if hid not in assignments:
                 item = {k:note[k] for k in ('id','title','day','scale','coefficient','subject_id','subject','trainer')}
                 assignments[hid] = dict(item,history=True,published=False)
-            results[row['candidate_id'],hid] = dict(score=note['score'],status=note['status'],comment='')
+            results[cid,hid] = dict(score=note['score'],status=note['status'],comment='')
 
 
 def register_history(app,connect,guard):

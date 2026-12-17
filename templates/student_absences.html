@@ -1,12 +1,23 @@
 {% extends 'base.html' %}
+{% block page_styles %}
+{% if history %}<link rel="stylesheet" href="{{ url_for('static', filename='css/student-history.css') }}?v=1">{% endif %}
+{% endblock %}
 {% block content %}
 {% from '_portal_heading.html' import portal_heading with context %}
 <div class="student-workspace">
 <header class="ia-page-head">
-  {{ portal_heading('Mes absences', 'et retards', 'Retrouve tous les événements enregistrés par l’école et suis le traitement de tes justificatifs' if tracking_open else 'Le suivi commence le 1er janvier 2027. Tu pourras alors envoyer tes justificatifs ici.') }}
+  {% if tracking_open %}
+    {% set subtitle = 'Retrouve tes absences et suis le traitement de tes justificatifs.' %}
+  {% elif history %}
+    {% set subtitle = 'Retrouve les horaires, les durées et les justifications enregistrées depuis la rentrée.' %}
+  {% else %}
+    {% set subtitle = 'Le suivi commence le 1er janvier 2027. Tu pourras alors envoyer tes justificatifs ici.' %}
+  {% endif %}
+  {{ portal_heading('Mes absences', 'et retards', subtitle) }}
   {% if tracking_open and can_group %}<a class="sw-button primary" href="{{ url_for('student_absence_bulk') }}">Justifier plusieurs absences →</a>{% endif %}
 </header>
 {% if tracking_open %}
+{% if history %}<div class="ia-row"><h2>Depuis le 1er janvier 2027</h2><a class="ia-link" href="#historique">Historique de rentrée ↓</a></div>{% endif %}
 <div class="sw-stats sw-attendance-stats" role="group" aria-label="Indicateurs d’assiduité">
 <div class="sw-stat-total"><strong>{{ summary.count }}</strong><span>Total des absences</span><small>{{ summary.minutes // 60 }} h {{ '%02d'|format(summary.minutes % 60) }}</small></div>
 <div class="sw-stat-justified"><strong>{{ summary.justified }}</strong><span>Absences justifiées</span><small>{{ summary.justified_minutes // 60 }} h {{ '%02d'|format(summary.justified_minutes % 60) }}</small></div>
@@ -22,6 +33,38 @@
 {% else %}<div class="sw-empty"><span>{{ icon('check') }}</span><h2>{{ 'Aucune absence ni aucun retard enregistré' if not total else 'Aucun événement pour ces filtres' }}</h2><p>{{ 'Les événements apparaîtront ici après l’appel ou leur saisie par l’équipe.' if not total else 'Change la période ou le statut pour retrouver les autres événements.' }}</p></div>{% endfor %}</div>
 </section>
 <aside class="sw-help"><h2>Comment justifier une absence ?</h2><p>Pour plusieurs jours, clique sur <strong>Justifier plusieurs absences</strong>, choisis la période et vérifie les événements cochés. Un seul motif et un seul dépôt de justificatif suffisent pour toute la sélection. Tu peux aussi ouvrir une seule absence. Ta demande passe en <strong>En cours de traitement</strong>. La décision de l’équipe et les éventuelles demandes de complément seront affichées au même endroit.</p><p>Tu peux aussi justifier un retard. Une erreur dans l’appel ? Contacte l’équipe pour faire corriger l’événement.</p></aside>
+{% endif %}
+{% if history %}
+<section id="historique" class="student-history" aria-labelledby="history-title">
+  <div class="ia-row">
+    <h2 id="history-title">Historique de rentrée</h2>
+    <small>NetYParéo · du {{ history.start|student_date }} au {{ history.asof|student_date }}</small>
+  </div>
+  <div class="history-figures">
+    {% for item in history.figures %}
+    <div><span>{{ item.label }}</span><strong>{{ item.count }}</strong><small>{{ item.duration }}</small></div>
+    {% endfor %}
+  </div>
+  <div class="ia-box">
+    {% if history.events %}
+    <ul class="history-events">
+      {% for event in history.events %}
+      <li>
+        <div><strong>{{ event.label }}</strong>
+          <span>{{ event.day|student_date }} à {{ event.start }} – {% if event.day != event.end_day %}{{ event.end_day|student_date }} à {% endif %}{{ event.end }}</span>
+        </div>
+        <b>{{ event.duration }}</b>
+        <span class="history-state{% if event.justified %} justified{% endif %}">{{ 'Justifié' if event.justified else 'Non justifié' }}{{ 'e' if event.label=='Absence' }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    <p>Les durées indiquées correspondent aux heures de cours manquées, y compris pour les absences sur plusieurs jours.</p>
+    <p>Pour faire corriger cet historique, contacte l’équipe pédagogique.</p>
+    {% else %}
+    <p>Aucune absence, aucun retard ni départ anticipé enregistré sur cette période.</p>
+    {% endif %}
+  </div>
+</section>
 {% endif %}
 </div>
 {% endblock %}

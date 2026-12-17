@@ -75,7 +75,7 @@
           {% if comment %}<div class="sr-comment"><strong>Appréciation du semestre</strong><p>{{ comment }}</p></div>{% endif %}
           {% for grade in row.grades %}
             <div class="sr-mark" {% if not employer %}id="note-{{ grade.id }}"{% endif %}>
-              <div><strong>{{ grade.title }}</strong><small>{{ date_fr(grade.day) }} · Coef. du devoir {{ grade.coef_label }}</small></div>
+              <div><strong>{{ grade.title }}</strong><small>{{ date_fr(grade.day) }} · Coef. du devoir {{ grade.coef_label }}{% if grade.history %} · NetYParéo{% endif %}</small></div>
               <b>{{ grade.label }}</b>
               {% if grade.comment %}<p>{{ grade.comment }}</p>{% endif %}
             </div>

@@ -379,8 +379,15 @@ def register_student_workspace(app, db_connect, uploads_dir, require_admin):
     @app.get('/espace/absences')
     @student_required
     def student_absences(identity):
+        import school_history
+        from gradebook import student_groups
         with closing(connect()) as conn:
             rows = student_events(conn, identity)
+            history = None
+            if school_history.exists(conn):
+                cid = identity['candidate_id']
+                record = school_history.student_record(conn, cid, student_groups(conn, cid))
+                history = school_history.student_attendance(record)
         justified_absences = [r for r in rows if r['kind']=='absence' and r['state']=='accepted']
         summary = dict(count=sum(r['kind']=='absence' for r in rows), minutes=sum(r['minutes'] for r in rows if r['kind']=='absence'),
                        justified=len(justified_absences), justified_minutes=sum(r['minutes'] for r in justified_absences),
@@ -396,7 +403,7 @@ def register_student_workspace(app, db_connect, uploads_dir, require_admin):
         if state not in ('', 'missing', 'pending', 'accepted', 'rejected', 'needs_info', 'unjustified'):
             abort(400)
         visible = [r for r in rows if (not month or r['date'].startswith(month)) and (not state or r['state']==state)]
-        return page('student_absences.html', title='Mes absences · Espace étudiant', rows=visible, total=len(rows),
+        return page('student_absences.html', title='Mes absences · Espace étudiant', rows=visible, total=len(rows), history=history,
                     summary=summary, month=month, tracking_open=campus_rules.tracked(today().isoformat()), selected_state=state, can_group=any(r['can_group'] for r in rows))
 
     @app.route('/espace/absences/justifier', methods=['GET','POST'])

@@ -240,6 +240,16 @@ def overview(conn, row, events, now=None, *, sync=False, details=False):
     result = dict(tracking_open=campus_rules.tracked(today), alerts=alerts, tasks=tasks, unread=sum(a['unread'] for a in alerts))
     if not details:
         return result
+    # Keep historical grades out of the task list, push notices and live roll calls.
+    import school_history
+    record = school_history.student_record(conn,cid,school_groups)
+    if record:
+        summary = school_history.student_attendance(record)
+        result['attendance_history'] = summary['figures']
+        if term:
+            marks = [n for n in record['grades'] if term.start <= n['day'] <= term.end]
+            current_marks.extend(marks)
+            graded += sum(grade_averages.counted(n) for n in marks)
     for l in lessons:
         if (l['date']>=today and re.search(r'\b(?:examens?|épreuves?|ccf)\b',l['title'] or '',re.I)
                 and not re.search(r'\b(?:préparation|révision[s]?|annul[ée])',l['title'],re.I)):

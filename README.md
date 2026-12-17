@@ -340,6 +340,11 @@ d’onglet ; une sortie avec des modifications non enregistrées est signalée.
   publiées, dans la limite de la période de rattachement pour l’entreprise.
   Seuls le bulletin et les appréciations du semestre attendent la publication
   par la direction. Le retrait du bulletin laisse le relevé accessible.
+- **Historique NetYParéo** — les notes de rentrée 2026–2027 sont lues pour
+  l'inscription active de l'étudiant dans sa promotion. Elles complètent
+  sa moyenne d'accueil, ses résultats et son relevé PDF. Les entreprises ne
+  reçoivent ni cette reprise ni les bulletins qui contiennent ces notes.
+  Les dossiers annulés restent consultables uniquement dans l'administration.
 - **Appréciations** (`/formateur/appreciations`) permet de rédiger le texte du
   bulletin par étudiant, matière et semestre, même avant la première note.
   Les notes publiées et les moyennes sont visibles en lecture seule. La saisie
@@ -382,6 +387,9 @@ L’accueil présente les cours et les demandes à compléter ou en traitement.
 
 - `/espace/absences` présente toutes les absences et tous les retards enregistrés,
   sur toutes les périodes et tous les dossiers associés au compte connecté.
+  L'historique NetYParéo de l'inscription en cours apparaît dans une section
+  en lecture seule. Les durées et les justifications viennent de la source.
+  Les appels et demandes de justificatifs commencent le 1er janvier 2027.
   Filtres par mois et statut. Chaque événement permet un dépôt de pièces et
   un message : « En cours de traitement », puis « Justifiée », « Refusée »
   ou « À compléter ». Un complément relance le traitement, avec historique.

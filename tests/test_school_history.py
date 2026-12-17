@@ -92,3 +92,118 @@ def test_reject_modified_totals_or_status(batch):
         assert conn.execute("SELECT statut FROM candidats WHERE id='arch'").fetchone()[0]=='annulee'
         assert conn.execute("SELECT count(*) FROM candidats WHERE email='new@example.test'").fetchone()[0]==0
     assert not sent
+
+
+@pytest.fixture
+def portal_history(batch, monkeypatch):
+    from datetime import date, datetime
+    import time
+    import company_portal
+    import planning_portal
+    import student_workspace
+    import teaching
+    from test_campus_workspace import account_schema
+
+    admin, headers, sent, data = batch
+    today = date(2026,12,17)
+    instant = datetime(2026,12,17,14,0,tzinfo=planning_portal.PARIS)
+    monkeypatch.setattr(student_workspace,'today',lambda:today)
+    monkeypatch.setattr(company_portal,'today',lambda:today)
+    monkeypatch.setattr(teaching,'now_paris',lambda:instant)
+    monkeypatch.setattr(planning_portal,'_now_paris',lambda:instant)
+    data['exams'].append(dict(data['exams'][0], title='Oral individuel',date='2026-11-03',count=1,average=16))
+    data['rows'][0]['grades'].append([1,16])
+    data['rows'][0]['events'].append(['D','2026-10-12 11:15','2026-10-12 11:45',30,0])
+    data['rows'][0]['totals']=[600,10,30,600,40]
+    data['rows'][2].update(events=[],totals=[0]*5)
+    raw = json.dumps(data)
+    assert 'Vérification terminée' in admin.post(URL,headers=headers,data={'lot':raw}).text
+    assert admin.post(URL,headers=headers,data={'action':'apply','lot':raw}).status_code==303
+    with application.db() as conn:
+        account_schema(conn)
+        for cid in ('onsite','applicant'):
+            conn.execute("INSERT INTO student_accounts VALUES(?,'test',0,1,0,0)",(cid,))
+            conn.execute("INSERT INTO student_account_members VALUES(?,?)",(cid,cid))
+        conn.execute("UPDATE companies SET password_hash='test' WHERE id='co'")
+        conn.execute("INSERT OR REPLACE INTO company_students VALUES('onsite','co','2026-09-01','2028-07-01','Tutor','now')")
+    expiry = time.time()+3600
+    student, other, company = (application.app.test_client() for i in range(3))
+    for client_,cid in ((student,'onsite'),(other,'applicant')):
+        with client_.session_transaction() as state:
+            state['_student_auth']=dict(account_id=cid,candidate_id=cid,version=1,expires_at=expiry)
+    with company.session_transaction() as state:
+        state['_company_auth']=dict(company_id='co',version=1,expires_at=expiry)
+    return admin,student,other,company,sent
+
+
+def test_private_results_and_transcript_before_bulletin(portal_history):
+    from test_report_cards import pdf_text
+    admin,student,other,company,sent=portal_history
+    for client_,prefix in [(admin,'/consultation-etudiant/onsite'),(student,'')]:
+        path=prefix+'/espace/resultats?semestre=1'
+        response=client_.get(path)
+        assert response.status_code==200 and 'no-store' in response.headers['Cache-Control']
+        page=BeautifulSoup(response.text,'html.parser')
+        assert '8,00' in page.select_one('.sr-score').text and '2 notes' in page.select_one('.sr-score').text
+        assert 'Oral individuel' in page.text and '0 / 20' in page.text
+        assert not page.select('.sr-subject[open]')
+        assert 'document=bulletin.pdf' not in response.text
+        assert client_.get(path+'&document=bulletin.pdf').status_code==404
+        assert 'Oral individuel' not in client_.get(prefix+'/espace/resultats?semestre=2').text
+        detail=pdf_text(client_.get(path+'&document=releve.pdf'))
+        assert 'Oral individuel' in detail and '8,00' in detail and '0 / 20' in detail
+        home=client_.get(prefix+'/espace/mon-dossier',follow_redirects=True)
+        assert '2 notes' in home.text and '8 / 20' in home.text and '1 départ anticipé' in home.text
+        assert 'Justifier mon' not in home.text and 'Note publiée' not in home.text
+    theirs=other.get('/espace/resultats?semestre=1')
+    assert 'Oral individuel' not in theirs.text and 'Absent' in theirs.text and '0 notes' in theirs.text
+    assert 'Oral individuel' not in pdf_text(other.get('/espace/resultats?semestre=1&document=releve.pdf'))
+    assert student.get('/espace/resultats?etudiant=applicant').status_code==400
+    assert 'Oral individuel' not in admin.get('/consultation-etudiant/arch/espace/resultats').text
+    assert not sent
+
+
+def test_attendance_is_read_only_scoped_and_survives_launch(portal_history,monkeypatch):
+    from datetime import date
+    import student_workspace
+    admin,student,other,company,sent=portal_history
+    for client_,path in [(student,'/espace/absences'),(admin,'/consultation-etudiant/onsite/espace/absences')]:
+        reply=client_.get(path)
+        assert reply.status_code==200 and 'no-store' in reply.headers['Cache-Control']
+        content=BeautifulSoup(reply.text,'html.parser').select_one('#historique')
+        assert len(content.select('.history-events li'))==3
+        assert all(t in content.text for t in ('02/11/2026','03/11/2026','10 h 00','0 h 10','0 h 30','Départ anticipé'))
+        assert not content.select('form,button,a') and 'À justifier' not in content.text
+        assert 'Justifiée' in content.text and 'Non justifié' in content.text
+    assert 'Aucune absence, aucun retard' in other.get('/espace/absences?student=onsite').text
+    assert 'id="historique"' not in admin.get('/consultation-etudiant/arch/espace/absences').text
+    monkeypatch.setattr(student_workspace,'today',lambda:date(2027,1,15))
+    with application.db() as conn:
+        conn.execute("""INSERT INTO student_attendance VALUES('live','onsite','2027-01-08',540,600,
+                     'absence','unjustified',1,0,'now','now')""")
+    page=student.get('/espace/absences').text
+    assert '10 h 00' in page and '08/01/2027' in page and '/espace/absences/live' in page
+    assert len(BeautifulSoup(page,'html.parser').select('.history-events li'))==3
+    with application.db() as conn:
+        conn.execute("UPDATE candidats SET statut='annulee' WHERE id='onsite'")
+    assert 'id="historique"' not in student.get('/espace/absences').text
+    assert 'Oral individuel' not in student.get('/espace/resultats').text
+    assert not sent
+
+
+def test_no_imported_personal_records_on_employer_routes(portal_history):
+    from test_school_results import fields
+    admin,student,other,company,sent=portal_history
+    for client_,url in [(company,'/entreprise'),(admin,'/entreprise/consultation/co')]:
+        results=url+'?tab=results&student=onsite&semestre=1'
+        page=client_.get(results)
+        assert page.status_code==200 and 'Oral individuel' not in page.text and 'Travail écrit' not in page.text
+        assert client_.get(results+'&document=releve.pdf').status_code==404
+        assert '10 h 00' not in client_.get(url+'?tab=attendance&student=onsite&month=2026-11').text
+    path='?promotion=p1&semestre=1&etudiant=onsite'
+    # Simulate a later administrative decision, in this synthetic database only.
+    inputs=fields(admin,path,'publier')
+    assert admin.post('/admin/bulletins'+path,data=inputs).status_code==303
+    assert student.get('/espace/resultats?semestre=1&document=bulletin.pdf').status_code==200
+    assert company.get('/entreprise?tab=results&student=onsite&semestre=1&document=bulletin.pdf').status_code==404
+    assert not sent

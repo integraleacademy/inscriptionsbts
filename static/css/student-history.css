@@ -1,0 +1,28 @@
+.student-history{margin:18px 0 32px;scroll-margin-top:100px}
+.student-history .ia-row{display:flex;align-items:baseline;gap:8px 18px;flex-wrap:wrap}
+.student-history .ia-row h2{margin:0}
+.student-history .history-figures{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:16px 0}
+.student-history .history-figures>div{background:white;border:1px solid #dfe6ef;border-radius:16px;display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:8px;padding:20px}
+.student-history .history-figures span{grid-column:1/-1;font-size:14px;font-weight:650}
+.student-history .history-figures strong{font:800 30px/1.2 Manrope,Arial,sans-serif;letter-spacing:-.03em}
+.student-history .history-figures>div:first-child{background:#19314f;color:white;border-color:#19314f}
+.student-history .history-figures>div:first-child :is(span,small){color:#fff}
+.student-history .history-figures>div:first-child strong{color:#f4cd76}
+.student-history .history-events{list-style:none;padding:0;margin:0 0 16px}
+.student-history .history-events li{display:grid;grid-template-columns:1fr minmax(100px,auto) 130px;align-items:center;gap:16px;padding:16px 0;border-bottom:1px solid #e6ebf0}
+.student-history .history-events li:first-child{padding-top:0}
+.student-history .history-events div span{display:block;color:#465c72;margin-top:5px;font-size:14px}
+.student-history .history-events b,.student-history small{font-variant-numeric:tabular-nums}
+.student-history .history-state{justify-self:end;padding:6px 12px;border-radius:30px;font-size:13px;font-weight:700;color:#874912;background:#fff2da}
+.student-history .history-state.justified{color:#146144;background:#e6f6ed}
+.student-history .ia-box p{font-size:14px;line-height:1.55;color:#4b6175;margin:6px 0 0}
+@media(max-width:680px){
+  .student-history .history-figures{gap:7px}
+  .student-history .history-figures>div{display:flex;flex-direction:column;padding:12px 9px;gap:5px;border-radius:12px}
+  .student-history .history-figures span{font-size:12px;line-height:1.25;min-height:2.5em}
+  .student-history .history-figures strong{font-size:24px}
+  .student-history .history-figures small{font-size:12px}
+  .student-history .history-events li{grid-template-columns:1fr auto;gap:10px}
+  .student-history .history-events li>div{grid-column:1/-1}
+  .student-history .history-events div span{font-size:13px}
+}
