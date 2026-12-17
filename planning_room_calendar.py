@@ -268,7 +268,7 @@ def register(app,connect,guard,result,fail,transact):
             with closing(connect()) as conn:
                 conn.execute('BEGIN')
                 data=snapshot(conn,first.isoformat(),last.isoformat())
-            response=send_file(BytesIO(build_pdf(data)),mimetype='application/pdf',as_attachment=True,
+            response=send_file(BytesIO(build_pdf(data)),mimetype='application/pdf',as_attachment=False,
                                download_name=f'planning-salles-{first:%d-%m-%Y}-{last:%d-%m-%Y}.pdf')
             response.headers['Cache-Control']='no-store'
             return response

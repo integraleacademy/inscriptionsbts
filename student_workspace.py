@@ -560,6 +560,6 @@ def register_student_workspace(app, db_connect, uploads_dir, require_admin):
         path=root/row['storage_name']
         if root.is_symlink() or path.is_symlink() or path.resolve().parent!=root.resolve() or not path.is_file():
             abort(404)
-        response=private(send_file(path,mimetype=row['mime'],as_attachment=True,download_name=row['filename']))
-        response.headers['Content-Security-Policy']="default-src 'none'; sandbox"
+        response=private(send_file(path,mimetype=row['mime'],as_attachment=False,download_name=row['filename']))
+        response.headers['Content-Security-Policy']="default-src 'none'; frame-ancestors 'self'"
         return response

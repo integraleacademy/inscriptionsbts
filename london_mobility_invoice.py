@@ -30,7 +30,7 @@ def gateway(cid, *, data=None, pdf=False):
                               json=data, headers=headers, allow_redirects=False, timeout=(5, 65)) as upstream:
             if upstream.status_code == 200 and pdf and upstream.content.startswith(b'%PDF'):
                 name = requests.utils.unquote(upstream.headers.get('Content-Disposition', '').partition('filename=')[2].strip('"'))
-                return send_file(BytesIO(upstream.content), mimetype='application/pdf', as_attachment=True,
+                return send_file(BytesIO(upstream.content), mimetype='application/pdf', as_attachment=False,
                                  download_name=secure_filename(name) or 'Facture-mobilite-Londres.pdf', max_age=0)
             if upstream.status_code in (200, 409, 422, 502, 503, 504) and 'application/json' in upstream.headers.get('Content-Type', ''):
                 result = upstream.json()

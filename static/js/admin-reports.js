@@ -13,11 +13,26 @@
   if (search && rows.length) {
     search.hidden = false;
     const key = text => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-    search.querySelector('input').addEventListener('input', ({target}) => {
-      const words = key(target.value).trim().split(/\s+/);
-      for (const row of rows) row.hidden = !words.every(w => key(row.dataset.student).includes(w));
+    const input = search.querySelector('input');
+    const tabs = panel.querySelector('.rc-status-tabs');
+    const buttons = [...tabs.querySelectorAll('button')];
+    let state = 'all';
+    function filter() {
+      const words = key(input.value).trim().split(/\s+/);
+      const matches = rows.filter(row => words.every(w => key(row.dataset.student).includes(w)));
+      for (const row of rows) row.hidden = !matches.includes(row) || (state !== 'all' && row.dataset.state !== state);
+      for (const button of buttons) {
+        const value = button.dataset.filter;
+        button.setAttribute('aria-pressed', String(value === state));
+        button.querySelector('span').textContent = matches.filter(row => value === 'all' || value === row.dataset.state).length;
+        button.hidden = value !== 'all' && !rows.some(row => row.dataset.state === value);
+      }
       panel.querySelector('#rc-no-match').hidden = rows.some(row => !row.hidden);
-    });
+    }
+    tabs.hidden = false;
+    for (const button of buttons) button.addEventListener('click', () => { state = button.dataset.filter; filter(); });
+    input.addEventListener('input', filter);
+    filter();
   }
   const form = panel.querySelector('#rc-comments');
   const mode = form?.querySelector('#rc-auto');
@@ -70,7 +85,7 @@
       link.addEventListener('click', event => {
         if (!dirty()) return;
         event.preventDefault();
-        save.querySelector('[role=status]').textContent = 'Enregistrez ou annulez les modifications avant le téléchargement.';
+        save.querySelector('[role=status]').textContent = 'Enregistrez ou annulez les modifications avant d’ouvrir le document.';
         save.querySelector('[type=submit]').focus();
       });
     }
@@ -260,7 +275,7 @@
       history.replaceState(null, '', url);
       location.reload();
     } else if (download && !dirty()) {
-      message.textContent = 'Les appréciations sont prêtes. Le téléchargement va commencer.';
+      message.textContent = 'Les appréciations sont prêtes. Ouverture du PDF…';
       window.location.assign(download);
     } else {
       progress.hidden = true;

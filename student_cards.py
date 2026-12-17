@@ -128,7 +128,7 @@ def _text(drawing, key, value, height, size=7):
     drawing.drawString(left + 1, height - (top + bottom) / 2 - fitted * .34, value)
 
 
-def student_card_details(row, photo, *, start=None, end=None):
+def student_card_details(row, photo, *, start=None, end=None, specimen=False):
     if not row.get('nom') or not row.get('prenom'):
         raise ValueError('Renseignez le nom et le prénom dans l’onglet Informations.')
     birth = _date(row.get('date_naissance'), 'date de naissance')
@@ -141,7 +141,7 @@ def student_card_details(row, photo, *, start=None, end=None):
         raise ValueError('Vérifiez la date de naissance et les dates de validité.')
     if row.get('mode') not in ADDRESSES:
         raise ValueError('Renseignez le parcours présentiel ou distanciel dans la fiche.')
-    if photo is None:
+    if photo is None and not specimen:
         raise ValueError('Ajoutez une photo d’identité au dossier avant de générer la carte.')
     return birth, first, last
 
@@ -150,7 +150,7 @@ def student_card_pdf(row, photo, *, start=None, end=None, layout='carte', specim
     row = dict(row)
     if layout not in ('a4', 'carte'):
         raise ValueError('Choisissez le format carte pour l’impression sur badge.')
-    birth, first, last = student_card_details(row, photo, start=start, end=end)
+    birth, first, last = student_card_details(row, photo, start=start, end=end, specimen=specimen)
     if FONT not in pdfmetrics.getRegisteredFontNames():
         pdfmetrics.registerFont(TTFont(FONT, str(ROOT / 'assets/certificates/fonts/LiberationSans-Regular.ttf')))
     if HANDWRITING not in pdfmetrics.getRegisteredFontNames():
@@ -175,12 +175,20 @@ def student_card_pdf(row, photo, *, start=None, end=None, layout='carte', specim
             _text(drawing, 'prefill_label', 'Nom prérempli', height, size=5.5)
             _text(drawing, 'holder_name', first_name(row['nom']), height, size=12)
             left, top, right, bottom = PHOTO_BOX
-            # Contain the saved portrait: never crop the face a second time to fill
-            # the slightly taller original photo frame. The white margins are intentional.
-            portrait = photo.convert('RGB')
-            portrait.thumbnail((800, 1000))
-            drawing.drawImage(ImageReader(portrait), left, height-bottom, width=right-left, height=bottom-top,
-                              preserveAspectRatio=True, anchor='c')
+            if specimen and photo is None:
+                drawing.setFillColorRGB(.9, .93, .97)
+                drawing.rect(left, height-bottom, right-left, bottom-top, stroke=0, fill=1)
+                drawing.setFillColorRGB(.12, .23, .36)
+                drawing.setFont('Helvetica-Bold', 15)
+                drawing.drawCentredString((left+right)/2, height-(top+bottom)/2-5,
+                                          (row['prenom'][0]+row['nom'][0]).upper())
+            else:
+                # Contain the saved portrait: never crop the face a second time to fill
+                # the slightly taller original photo frame. The white margins are intentional.
+                portrait = photo.convert('RGB')
+                portrait.thumbnail((800, 1000))
+                drawing.drawImage(ImageReader(portrait), left, height-bottom, width=right-left, height=bottom-top,
+                                  preserveAspectRatio=True, anchor='c')
         else:
             left, top, right, bottom = LOGO_BOX
             drawing.drawImage(str(ACADEMY_LOGO), left, height-bottom, width=right-left, height=bottom-top,
@@ -232,7 +240,7 @@ def register_student_cards(app, db_connect, upload_dir, require_admin):
             name = secure_filename(f"{row['nom']}_{row['prenom']}") or cid
             response = send_file(BytesIO(content), mimetype='application/pdf',
                                  download_name=f'Carte_etudiante_{name}.pdf',
-                                 as_attachment=request.args.get('download') == '1')
+                                 as_attachment=False)
         response.headers['Cache-Control'] = 'private, no-store'
         response.headers['X-Content-Type-Options'] = 'nosniff'
         response.headers['Referrer-Policy'] = 'no-referrer'

@@ -313,8 +313,11 @@ def register_london_mobility(app, connect, directory, require_admin, log_event):
         if path.name != document['nom_stockage'] or not path.is_file(): abort(404)
         content = path.read_bytes()
         if hashlib.sha256(content).hexdigest() != version[kind + '_hash']: abort(409, 'Le document enregistré a changé.')
+        if kind == 'docx' and request.args.get('ouvrir') == '1':
+            from candidate_documents import document_preview_response
+            return document_preview_response(BytesIO(content), title=document['nom_original'], download_url=request.path)
         response = send_file(BytesIO(content), mimetype=document['mime_type'], download_name=document['nom_original'],
-                             as_attachment=kind == 'docx' or request.args.get('download') == '1')
+                             as_attachment=kind == 'docx')
         response.headers['Cache-Control'] = 'private, no-store'
         response.headers['X-Content-Type-Options'] = 'nosniff'
         return response

@@ -1838,7 +1838,7 @@ def _certificate_pdf_response(cid):
         return str(exc), 400
     response = send_file(BytesIO(content), mimetype='application/pdf',
                          download_name=f'Certificat_scolarite_{cid}_{row["mode"]}.pdf',
-                         as_attachment=request.args.get('download') == '1')
+                         as_attachment=False)
     response.headers['Cache-Control'] = 'private, no-store'
     response.headers['X-Content-Type-Options'] = 'nosniff'
     return response
@@ -2153,6 +2153,9 @@ def _certificate_legacy_response(cid):
         out.seek(0)
     except ValueError as exc:
         return str(exc), 400
+    if request.args.get('ouvrir') == '1':
+        from candidate_documents import document_preview_response
+        return document_preview_response(out, title='Certificat de scolarité.docx', download_url=request.path)
     response = send_file(out, as_attachment=True, download_name=f'Certificat_scolarite_{cid}_{row["mode"]}.docx',
                          mimetype='application/vnd.openxmlformats-officedocument.wordprocessingml.document')
     response.headers['Cache-Control'] = 'private, no-store'
@@ -3699,7 +3702,8 @@ def voyage_londres_download(did):
     if denied:return denied
     conn=db(); doc=conn.execute("SELECT * FROM voyage_londres_documents WHERE id=?",(did,)).fetchone(); conn.close()
     if not doc: abort(404)
-    return send_file(os.path.join(VOYAGE_DIR,doc["nom_stockage"]),as_attachment=True,download_name=doc["nom_original"])
+    from candidate_documents import open_document
+    return open_document(os.path.join(VOYAGE_DIR,doc["nom_stockage"]),doc["nom_original"])
 
 @app.route("/admin/voyage-londres/documents/<did>",methods=["DELETE"])
 def voyage_londres_delete_document(did):

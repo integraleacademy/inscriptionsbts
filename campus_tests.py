@@ -30,11 +30,12 @@ READ = frozenset({
     'trainer_availability', 'trainer_availability_state', 'trainer_availability_courses',
     'trainer_reports', 'teaching_index', 'teaching_course', 'teaching_state',
     'gradebook_index', 'gradebook_state', 'company_dashboard', 'company_planning_pdf',
-    'company_attendance_csv',
+    'company_attendance_csv', 'student_card_document', 'student_card_image', 'student_certificate',
+    'admin_reports', 'admin_grade_export',
 })
 WRITE = frozenset({'teaching_save', 'gradebook_save', 'gradebook_grades', 'trainer_reports',
                    'trainer_concern', 'student_news', 'trainer_availability_preview',
-                   'trainer_availability_commit'})
+                   'trainer_availability_commit', 'admin_reports', 'resolve_teaching_concern'})
 
 
 def populate(conn):
@@ -43,7 +44,6 @@ def populate(conn):
     from student_workspace import ensure_workspace_schema
     import teaching
     import report_cards
-    import school_results
 
     conn.execute('ALTER TABLE logs ADD COLUMN cid TEXT')
     accounts(conn)
@@ -132,11 +132,6 @@ def populate(conn):
     comments = {'gestion':'Camille organise son équipe avec méthode.', 'culture':'Progrès réguliers à l’écrit.'}
     conn.execute("""INSERT INTO report_card_comments VALUES('mos',?,1,'camille',?,?,1)""",
                  (term.year_start,'Bon semestre. Camille peut encore gagner en assurance à l’oral.',json.dumps(comments)))
-    report = report_cards.build_report(conn,group,term,NOW.date().isoformat())
-    for cid, digest, snapshot, employer in school_results.review(conn,report,None)['entries']:
-        if cid == 'camille':
-            conn.execute("INSERT INTO report_publications VALUES(?,?,?,?,?,?,?,?)",
-                         (*school_results.scope(report),cid,report['today'],digest,snapshot,employer))
 
 
 def sample_pdf(response):
@@ -173,6 +168,16 @@ def register(app, db, init_db, directory, require_admin):
                 with closing(db()) as conn, conn:
                     populate(conn)
                 os.replace(g.campus_test_db, target)
+        # Earlier fixtures included an automatically-issued example. Clear only
+        # that synthetic snapshot, never a document published by a tester.
+        import sqlite3
+        with closing(sqlite3.connect(target)) as test, test:
+            if test.execute("PRAGMA user_version").fetchone()[0] == 0:
+                test.execute("""DELETE FROM report_publications WHERE promotion_id='mos'
+                    AND candidate_id='camille' AND semester=1 AND NOT EXISTS (
+                    SELECT 1 FROM report_publication_log WHERE promotion_id='mos'
+                    AND candidate_id='camille' AND semester=1)""")
+                test.execute("PRAGMA user_version=1")
         return target
 
     def guard():
@@ -208,7 +213,7 @@ def register(app, db, init_db, directory, require_admin):
     @app.route(ROOT+'/<path:page>',methods=['GET','POST'])
     def school_test_portal(page):
         token = guard()
-        if page.split('/')[0] not in ('espace','formateur','entreprise'):
+        if page.split('/')[0] not in ('espace','formateur','entreprise') and page.split('/')[:2] != ['admin','bulletins']:
             abort(404)
         # Match the original Flask rule in a fresh context. No real session or
         # identity crosses this boundary and no simulated login cookie is saved.
@@ -221,20 +226,22 @@ def register(app, db, init_db, directory, require_admin):
         with LOCK, app.app_context(), app.request_context(env):
             endpoint = request.endpoint
             if (endpoint not in (WRITE if request.method=='POST' else READ)
-                    or request.path.endswith('/proposer') or '/consultation/' in request.path):
+                    or request.path.endswith(('/proposer', '.zip')) or '/consultation/' in request.path):
                 return jsonify(ok=False,message='Action indisponible dans les profils de test.'),403
             g.campus_test_db = prepare()
             g.campus_test_time = NOW
             session.update(_trainer_csrf=token, _candidate_access_csrf=token, _company_csrf=token)
             auth = dict(version=1,expires_at=time.time()+3600)
-            if request.path.startswith('/espace/'):
+            if request.path.startswith('/admin/bulletins'):
+                session.update(admin_ok=True, _campus_csrf=token)
+            elif request.path.startswith('/espace/'):
                 session['_student_auth'] = dict(auth,account_id='camille',candidate_id='camille')
             elif request.path.startswith('/formateur'):
                 session['_trainer_auth'] = dict(auth,trainer_id='lucie')
             else:
                 session['_company_auth'] = dict(auth,company_id='horizon')
             response = app.make_response(app.dispatch_request())
-            if response.mimetype == 'application/pdf' and response.status_code == 200:
+            if response.mimetype == 'application/pdf' and response.status_code == 200 and endpoint != 'student_card_document':
                 sample_pdf(response)
             if response.mimetype == 'text/html':
                 # url_for already respects SCRIPT_NAME. Scope older root-relative

@@ -112,17 +112,18 @@ def test_invoice_in_chromium(london, remote, tmp_path, width, known):
                     for label,value in [('Prénom de l’apprenti','Camille'),('Numéro DECA','00-DECA'),
                                         ('Numéro de dossier OPCO','0000456'),('OPCO destinataire','AKTO')]:
                         panel.get_by_label(label,exact=True).fill(value)
-                with page.expect_download(timeout=20000) as event:
-                    panel.get_by_role('button',name='Générer la facture Qonto').click()
-                file=event.value
-                assert file.suggested_filename=='Facture-mobilite-FL-TEST.pdf'
-                assert file.path().read_bytes()==b'%PDF-1.6\noriginal Qonto test'
-                assert len(remote['posts'])==1 and remote['downloads']==2
-                assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
-                page.reload(wait_until='domcontentloaded')
-                with page.expect_download() as second:
-                    panel.get_by_role('link',name='Télécharger le PDF').click()
-                assert second.value.suggested_filename==file.suggested_filename
+                panel.get_by_role('button',name='Générer la facture Qonto').click()
+                for repeat in range(2):
+                    if repeat:
+                        page.reload(wait_until='domcontentloaded')
+                    with page.expect_popup() as event, page.expect_response(
+                            lambda res: res.url.endswith('/facture/pdf') and res.status == 200, timeout=16000) as pdf:
+                        panel.get_by_role('link',name='Ouvrir le PDF').click()
+                    assert pdf.value.body()==b'%PDF-1.6\noriginal Qonto test'
+                    assert event.value != page
+                    assert remote['downloads']==2+repeat
+                    event.value.close()
+                    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
                 assert len(remote['posts'])==1
     finally:
         server.shutdown();thread.join(timeout=5)

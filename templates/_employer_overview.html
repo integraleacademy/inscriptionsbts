@@ -1,6 +1,6 @@
-<section class="ia-home ia-company">
+<section class="ia-home ia-company" data-home="company" data-owner="{{ company.id }}" data-preview="{{ 1 if company_preview else 0 }}">
   {% set show_attendance=tracking_open and tracked_month %}
-  <div class="ia-box">
+  <div class="ia-box" data-widget="attendance" data-label="Assiduité en formation" data-wide>
     {% if show_attendance %}
     <div class="ia-row"><h2>Assiduité en formation</h2>
       <form class="ia-month" method="get"><input type="hidden" name="tab" value="students"><input type="month" name="month" min="2027-01" max="2200-12" value="{{ month }}" aria-label="Mois du relevé" required><button class="ia-btn">Afficher</button></form>
@@ -17,6 +17,7 @@
       {% if tracking_open %}<a class="ia-link" href="{{ company_home }}?tab=students">Voir le mois en cours</a>{% endif %}
     {% endif %}
   </div>
+  <div class="hw-alternants" data-widget="students" data-label="Mes alternants" data-wide>
   <div class="ia-row"><h2>Mes alternants <span class="ia-number" data-company-total aria-live="polite">{{ students|length }}</span></h2>
   <label class="ia-search">{{ icon('search') }}<input type="search" data-company-search placeholder="Nom, BTS, tuteur…" autocomplete="off" aria-label="Rechercher un alternant"></label></div>
   <div class="ia-students">
@@ -32,10 +33,11 @@
         <a class="ia-btn ia-primary" href="{{ company_home }}?tab=planning&amp;student={{ s.id }}">{{ icon('calendar') }} Voir le planning</a>
         {% if show_attendance %}<a class="ia-btn" href="{{ company_home }}?tab=attendance&amp;student={{ s.id }}&amp;month={{ month }}">Absences et retards</a>{% endif %}
         {% if s.start_date<=day_iso %}<a class="ia-btn" href="{{ company_home }}?tab=results&amp;student={{ s.id }}">{{ icon('chart') }} Notes et bulletins</a>{% endif %}
-        <a class="ia-link" href="{{ planning_pdf_url }}?student={{ s.id }}">{{ icon('download') }} Semaine en PDF</a>
+        <a class="ia-link" target="_blank" rel="noopener" href="{{ planning_pdf_url }}?student={{ s.id }}">{{ icon('file') }} Semaine en PDF</a>
       </div>
     </article>
     {% endfor %}
   </div>
   <p data-company-empty hidden>Aucun alternant ne correspond à cette recherche.</p>
+  </div>
 </section>

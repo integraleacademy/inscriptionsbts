@@ -8,7 +8,7 @@
     <p class="student-card-help"><strong>Prêt pour votre imprimante à badges.</strong> Deux pages au format carte 86 × 54 mm : une face par page, sans marges ajoutées ni repères de découpe.</p>
     {% if not candidate_photo_url %}<p class="student-card-missing" role="status">La photo d’identité doit être ajoutée au dossier pour générer la carte.</p>{% endif %}
     {% if not row.date_naissance %}<p class="student-card-missing" role="status">Complétez la date de naissance dans l’onglet Informations.</p>{% endif %}
-    <div class="certificate-actions"><button type="submit" class="btn" name="download" value="0">Prévisualiser la carte</button><button type="submit" class="btn primary" name="download" value="1">Générer le PDF à imprimer</button></div>
+    <div class="certificate-actions"><button type="submit" class="btn primary">Ouvrir la carte en PDF ↗</button></div>
   </form>
   <div class="signed-card-copy">
     {% if signed_copy %}

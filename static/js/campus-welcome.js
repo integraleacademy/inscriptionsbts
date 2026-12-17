@@ -3,7 +3,6 @@
     'use strict';
     const dialog = document.getElementById('ia-welcome');
     if (!dialog?.showModal) return;
-    const replay = document.querySelector('.ia-replay');
     const key = 'ia-campus-flight-' + dialog.dataset.space + (document.body.dataset.testRoot ? '-test' : '');
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
     const find = (name)=>dialog.querySelector('.ia-launch-' + name);
@@ -506,8 +505,6 @@
     find('skip').addEventListener('click', ()=>dialog.close());
     find('discover').addEventListener('click', dismiss);
     dialog.addEventListener('close', clean);
-    replay.hidden = false;
-    replay.addEventListener('click', show);
     window.addEventListener('pagehide', ()=>{
         if (dialog.open) dialog.close();
         clean();

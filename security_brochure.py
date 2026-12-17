@@ -68,7 +68,7 @@ def _spread_preview():
 
 def send_security_brochure(*, preview):
     if not preview:
-        return send_file(BROCHURE, as_attachment=True)
+        return send_file(BROCHURE, as_attachment=False)
     content, etag = _spread_preview()
     return send_file(BytesIO(content), mimetype='application/pdf', etag=etag,
                      download_name=f'{BROCHURE.stem}-doubles-pages.pdf')

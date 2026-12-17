@@ -48,10 +48,10 @@
   <section class="teach-card teach-panel" id="panel-documents" role="tabpanel" aria-labelledby="tab-documents" {% if course.tracking %}hidden{% endif %}>
     <div class="teach-section-heading"><div><h2>Les documents du cours</h2><p>Supports, exercices et ressources partagés avec les étudiants.</p></div></div>
     {% if teacher %}<form id="teach-document-form" class="teach-upload"><label>Déposer un document<input type="file" name="file" required accept=".pdf,.docx,.pptx,.xlsx,.txt,.png,.jpg,.jpeg,.webp"></label><p>PDF, Word, PowerPoint, Excel, texte ou image · 20 Mo par fichier · 100 Mo par cours.</p><button class="teach-button primary" type="submit">Ajouter au cours</button></form>{% endif %}
-    <div id="teach-document-list" class="teach-document-list">{% for doc in state.documents %}<div class="teach-document-row"><a href="{{ g.student_preview_prefix }}{{ '/formateur' if teacher else '/espace' }}/documents/{{ doc.id }}">{{ doc.filename }}</a><small>{{ (doc.size/1024)|round(0)|int }} Ko</small>{% if teacher %}<button type="button" class="teach-button subtle" data-delete-document="{{ doc.id }}">Retirer</button>{% endif %}</div>{% else %}<p class="teach-empty">Aucun document partagé pour le moment.</p>{% endfor %}</div>
+    <div id="teach-document-list" class="teach-document-list">{% for doc in state.documents %}<div class="teach-document-row"><a target="_blank" rel="noopener" href="{{ g.student_preview_prefix }}{{ '/formateur' if teacher else '/espace' }}/documents/{{ doc.id }}">{{ doc.filename }}</a><small>{{ (doc.size/1024)|round(0)|int }} Ko</small>{% if teacher %}<button type="button" class="teach-button subtle" data-delete-document="{{ doc.id }}">Retirer</button>{% endif %}</div>{% else %}<p class="teach-empty">Aucun document partagé pour le moment.</p>{% endfor %}</div>
   </section>
   <p><a class="teach-back" href="{{ g.student_preview_prefix }}{{ '/formateur' if teacher else '/espace' }}/devoirs-notes">Accéder aux devoirs et aux notes →</a></p>
   <noscript><p class="teach-info">Activez JavaScript pour ouvrir les onglets et enregistrer vos modifications.</p></noscript>
 </div>
-<script src="{{ url_for('static', filename='js/teaching.js') }}?v=5" defer></script>
+<script src="{{ url_for('static', filename='js/teaching.js') }}?v=6" defer></script>
 {% endblock %}

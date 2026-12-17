@@ -32,7 +32,7 @@ def add_assessment(conn, id_, day, *, subject='s1', promo='p1', scale=20, coeffi
 
 @pytest.fixture
 def reports(campus, monkeypatch):
-    monkeypatch.setattr(report_cards.teaching, 'now_paris', lambda: datetime(2026,12,16,10))
+    monkeypatch.setattr(report_cards.teaching, 'now_paris', lambda: datetime(2027,1,16,10))
     with application.db() as conn:
         conn.execute("UPDATE candidats SET nom='ALPHA' WHERE id='onsite'")
         conn.execute("UPDATE candidats SET nom='BÊTA' WHERE id='remote'")
@@ -56,7 +56,7 @@ def reports(campus, monkeypatch):
 def pdf_text(reply):
     assert reply.status_code == 200 and reply.mimetype == 'application/pdf'
     assert reply.headers['Cache-Control'] == 'private, no-store'
-    assert 'attachment' in reply.headers['Content-Disposition']
+    assert 'inline' in reply.headers['Content-Disposition']
     return '\n'.join(p.extract_text() for p in PdfReader(BytesIO(reply.data)).pages)
 
 
@@ -95,6 +95,7 @@ def test_individual_pdfs_and_isolated_comments(reports):
     for token in ('Bulletin scolaire','Appréciation générale','Participation active','Bilan positif','10,67'):
         assert token in bulletin
     for doc in (sheet, bulletin):
+        assert 'Visa de la direction' in doc and 'Clément VAILLANT' in doc
         assert 'Camille ALPHA' in doc and '15,33' in doc and '12,67' in doc
         assert not any(word in doc for word in ('Avis BÊTA','Confidentiel','Non communiqué','Autre groupe','@example'))
     assert 'Bilan positif' not in c.get(INDEX+SHEET.replace('semestre=1','semestre=2')).text
@@ -288,3 +289,21 @@ def test_ci_shared_coefficient_is_scoped_to_the_exam():
     assert not subject_rule(dict(coefficient=7), 'CI', 'Autre matière')['shared_unit']
     assert not subject_rule(dict(coefficient=7, exam_unit='U5'), 'CI', english)['shared_unit']
     assert not subject_rule(dict(coefficient=0), 'CI', english)['shared_unit']
+
+
+def test_admin_opening_and_group_in_browser(reports,monkeypatch):
+    c,headers,_=reports
+    monkeypatch.setattr(report_cards.teaching,'now_paris',lambda: datetime(2027,1,9,23,59))
+    page=c.get(INDEX+SHEET)
+    assert '10/01/2027' in page.text and 'id="rc-comments"' not in page.text
+    for action in ('appreciations','synthese','proposer','retenir'):
+        assert c.post(INDEX+SHEET,headers=headers,data=dict(APPRAISAL,action=action)).status_code==403
+    monkeypatch.setattr(report_cards.teaching,'now_paris',lambda: datetime(2027,1,10))
+    assert c.post(INDEX+SHEET,headers=headers,data=APPRAISAL).status_code==303
+    link=c.get(INDEX+TERM).text
+    assert 'promotion.pdf' in link and 'data-export target="_blank"' in link
+    batch=c.get(INDEX+'/promotion.pdf'+TERM)
+    assert 'ALPHA' in pdf_text(batch)
+    pdf=PdfReader(BytesIO(batch.data))
+    assert len(pdf.pages)>=2 and len(pdf.outline)>=2
+    assert len(pdf.pages[0].images)>=3

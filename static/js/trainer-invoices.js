@@ -115,7 +115,8 @@
     details.append(head);
     const body = e('div', null, 'ti-document-body');
     const actions = e('div', null, 'ti-document-actions');
-    const link = e('a', 'Télécharger l’original', 'trainer-button');
+    const link = e('a', 'Ouvrir l’original ↗', 'trainer-button');
+    link.target = "_blank"; link.rel = "noopener";
     link.href = `${base}/${encodeURIComponent(item.id)}/original`;
     actions.append(link);
     if (!item.archived && item.status !== 'processing') {

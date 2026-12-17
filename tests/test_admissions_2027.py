@@ -739,7 +739,7 @@ def test_admin_print_opens_inline_and_missing_person_is_404(client):
     assert client.get('/admin/print/no-such-person').status_code == 404
 
 
-def test_certificate_preview_is_inline_pdf_and_can_be_downloaded(client):
+def test_certificate_preview_is_inline_pdf_even_for_legacy_links(client):
     from pypdf import PdfReader
     seed(2027, 'certificate-preview')
     auth(client)
@@ -750,7 +750,11 @@ def test_certificate_preview_is_inline_pdf_and_can_be_downloaded(client):
         text=PdfReader(io.BytesIO(response.data)).pages[0].extract_text()
         assert '2027' in text and '2029' in text
         assert 'attachment' not in response.headers.get('Content-Disposition', '')
+        preview = client.get(f'/admin/{route}/certificate-preview?ouvrir=1')
+        assert preview.status_code == 200 and preview.mimetype == 'text/html'
+        assert 'Certificat de scolarité.docx' in preview.text
         assert client.get(f'/admin/{route}/certificate-preview?download=1').headers['Content-Disposition'].startswith('attachment;')
+    assert client.get('/admin/candidat/certificate-preview/certificat.pdf?download=1').headers['Content-Disposition'].startswith('inline;')
 
 
 def test_old_upload_links_require_admin_and_forward_private_viewer(client, tmp_path):

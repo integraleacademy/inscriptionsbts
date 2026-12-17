@@ -119,6 +119,8 @@ def register_trainer_reports(app, *, connect, person, guard, check_csrf, csrf, s
             if write:
                 if (data.get('debut'), data.get('fin')) != (term.start, term.end):
                     raise PlanningError('Les dates du semestre ont changé. Rechargez la page.', status=409)
+                if not term.appraisals_open(today):
+                    raise PlanningError('Les appréciations sont ouvertes du '+term.appraisal_start[8:]+'/'+term.appraisal_start[5:7]+'/'+term.appraisal_start[:4]+' au '+term.end[8:]+'/'+term.end[5:7]+'/'+term.end[:4]+'.',status=403)
                 roster = {s['id'] for s in teaching.roster(conn, {'groups':[{'promotion_id':pid}]}, grading=True)}
                 if request.path.endswith('/proposer'):
                     return result(dict(ok=True,text=trainer_tools.propose(app,conn,tid,scope,today,data)))
@@ -147,6 +149,6 @@ def register_trainer_reports(app, *, connect, person, guard, check_csrf, csrf, s
             completed = sum(bool(s['comment']) for s in students)
         return secure(app.make_response(render_template('trainer_reports.html', scope=scope, args=args,
             title='Appréciations du semestre · Intégrale Academy', trainer=who, csrf_token=csrf(),
-            students=students, draft=draft,
+            students=students, draft=draft, today=today,
             subject_info=report['subjects'][0] if report['subjects'] else None,
             completed=completed, average=report['average'], number=reports.number)))

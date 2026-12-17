@@ -245,7 +245,7 @@ def test_document_upload_download_revocation_and_content_validation(env):
     fid=response.json['id']
     student=logged(env,'student','c1')
     download=student.get('/espace/documents/'+fid)
-    assert download.status_code==200 and download.headers['Content-Disposition'].startswith('attachment;')
+    assert download.status_code==200 and download.headers['Content-Disposition'].startswith('inline;')
     assert logged(env,'student','c2').get('/espace/documents/'+fid).status_code==404
     assert logged(env,identity='t2').get('/formateur/documents/'+fid).status_code==404
     assert client.post('/formateur/cours/own/documents',data={'file':(BytesIO(b'<script>'),'fake.pdf')},headers=headers).status_code==400

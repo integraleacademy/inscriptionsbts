@@ -21,7 +21,7 @@ STAFF = {'X-CSRF-Token':'csrf'}
 def users(reports,monkeypatch):
     admin,_,sent = reports
     monkeypatch.setattr(application.app,'secret_key','offline-portal-results-secret')
-    monkeypatch.setattr(company_portal,'today',lambda:date(2026,12,16))
+    monkeypatch.setattr(company_portal,'today',lambda:date(2027,1,16))
     with admin.session_transaction() as state:
         state.update(admin_ok=True,_campus_csrf='csrf')
     with application.db() as conn:
@@ -66,13 +66,16 @@ def test_current_results_then_individual_approval_and_withdrawal(users):
                      (admin,EMP.replace('/entreprise','/entreprise/consultation/co'))]:
         page=who.get(path)
         assert page.status_code==200
-        assert 'Devoir initial' in page.text and 'Avis individuel' in page.text
+        assert ('Devoir initial' in page.text) == ('/entreprise' in path)
+        assert 'document=releve.pdf' not in page.text and 'document=bulletin.pdf' not in page.text
         for secret in ['Confidentiel','Non communiqué','BÊTA','Semestre suivant','Bilan positif','Participation active']:
             assert secret not in page.text
         assert who.get(path+DOC).status_code==404
+        assert who.get(path+DETAIL).status_code==404
+    release(admin)
+    for who,path in [(student,HOME),(employer,EMP)]:
         detail=pdf_text(who.get(path+DETAIL))
         assert 'Avis individuel' in detail and 'BÊTA' not in detail and 'Bilan positif' not in detail
-    release(admin)
     assert admin.post(INDEX+SHEET,headers=STAFF,data=dict(APPRAISAL,version='1',generale='Nouveau texte')).status_code in (302,303)
     for who,path in [(student,HOME),(employer,EMP)]:
         for content in [who.get(path).text,pdf_text(who.get(path+DOC))]:
@@ -80,6 +83,7 @@ def test_current_results_then_individual_approval_and_withdrawal(users):
             assert 'Nouveau texte' not in content and 'BÊTA' not in content
     release(admin,action='retirer')
     for who,path in [(student,HOME),(employer,EMP)]:
+        assert who.get(path+DETAIL).status_code==404
         assert who.get(path+DOC).status_code==404 and 'Bilan positif' not in who.get(path).text
     assert not sent
 
@@ -103,7 +107,7 @@ def test_shared_release_stale_data_sessions_contract_and_company_scope(users):
     with application.db() as conn:
         conn.execute("UPDATE company_students SET start_date='2026-11-30' WHERE candidate_id='onsite'")
     assert employer.get(EMP+DOC).status_code==404
-    assert 'Devoir initial' not in pdf_text(employer.get(EMP+DETAIL))
+    assert employer.get(EMP+DETAIL).status_code==404
     assert 'Evaluation collective' in employer.get(EMP).text
     with application.db() as conn:
         conn.execute("UPDATE company_students SET end_date='2026-12-15' WHERE candidate_id='onsite'")
@@ -152,7 +156,7 @@ def test_private_work_appears_in_teacher_tasks_only(users,monkeypatch):
     from test_trainer_reports import assessment,BOOK
     import planning_portal
     from datetime import datetime
-    monkeypatch.setattr(planning_portal,'_now_paris',lambda:datetime(2026,12,16,10,tzinfo=planning_portal.PARIS))
+    monkeypatch.setattr(planning_portal,'_now_paris',lambda:datetime(2027,1,16,10,tzinfo=planning_portal.PARIS))
     admin,student,employer,trainer,_=users
     item=assessment(trainer)
     start=trainer.get('/formateur').text
@@ -177,3 +181,17 @@ def test_publish_from_default_dashboard_has_explicit_promotion_and_term(users):
         assert form['action']==INDEX+TERM
         assert admin.post(form['action'],data=fields(admin,'',action),headers=STAFF).status_code==303
         assert student.get(HOME+DOC).status_code==(200 if action=='publier' else 404)
+
+
+def test_new_grade_detail_waits_for_republication(users):
+    admin,student,employer,_,_=users
+    release(admin)
+    with application.db() as conn:
+        conn.execute("UPDATE teaching_grades SET comment='Mise à jour' WHERE candidate_id='onsite' AND homework_id='Devoir initial'")
+    assert 'Mise à jour' not in student.get(HOME).text
+    for who,path in [(student,HOME),(employer,EMP)]:
+        assert 'Mise à jour' not in pdf_text(who.get(path+DETAIL))
+    assert 'À republier' in admin.get(INDEX+TERM).text
+    release(admin)
+    assert 'Mise à jour' in student.get(HOME).text
+    assert 'Mise à jour' in pdf_text(student.get(HOME+DETAIL))

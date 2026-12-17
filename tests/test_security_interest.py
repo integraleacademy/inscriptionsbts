@@ -29,7 +29,7 @@ def test_brochure_opens_inline_in_a_new_tab_before_sending_a_callback_request(cl
     page = BeautifulSoup(client.get(PATH).data, 'html.parser')
     assert 'au centre de formation et en entreprise' in page.get_text()
     link = page.select_one('a.brochure-link')
-    assert 'Télécharger la brochure 2027' in link.get_text()
+    assert 'Ouvrir la brochure 2027' in link.get_text()
     assert link['target'] == '_blank' and 'noopener' in link['rel']
     assert not link.has_attr('download')
     brochure = client.get(link['href'])
@@ -37,7 +37,7 @@ def test_brochure_opens_inline_in_a_new_tab_before_sending_a_callback_request(cl
     assert brochure.headers['Content-Disposition'] == 'inline; filename=Brochure-Parcours-securite-alternance-2027-doubles-pages.pdf'
     assert brochure.data.startswith(b'%PDF-')
     download = client.get(PATH + '/brochure')
-    assert download.headers['Content-Disposition'].startswith('attachment;')
+    assert download.headers['Content-Disposition'].startswith('inline;')
     assert download.data == BROCHURE.read_bytes()
 
 

@@ -117,7 +117,7 @@ def tasks(conn,tid,today):
         return rosters[pid]
     for pid,group in groups.items():
         term=default_term(report_cards.semesters(conn,group),today)
-        if not term or not term.start<=today<=term.end:
+        if not term or not term.appraisals_open(today):
             continue
         roster=members(pid)
         if not roster:

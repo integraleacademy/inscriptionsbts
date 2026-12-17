@@ -243,7 +243,7 @@ def overview(conn, row, events, now=None, *, sync=False, details=False):
             exams.append(dict(title=l['title'], day=l['date'], days=(date.fromisoformat(l['date'])-now.date()).days))
     group = groups[0] if len(groups)==1 else None
     available = not enrollment_message(row)
-    has_card = available and (bool(row.get('fichiers_photo') and row['fichiers_photo'] not in ('[]','null'))
+    has_card = available and (bool(getattr(g,'campus_test_time',None)) or bool(row.get('fichiers_photo') and row['fichiers_photo'] not in ('[]','null'))
         or _has_table(conn,'student_card_copies') and bool(conn.execute('SELECT 1 FROM student_card_copies WHERE candidate_id=?',(cid,)).fetchone()))
     try:
         wallet = has_card and _has_table(conn,'student_wallet_signing') and bool(current_signer(conn,current_app.secret_key))

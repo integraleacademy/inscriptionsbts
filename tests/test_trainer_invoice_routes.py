@@ -93,7 +93,7 @@ def test_upload_is_durable_private_and_duplicate_safe(setup):
     assert len(list((tmp/'invoices').iterdir()))==1
     original=client.get('/admin/formateurs/t1/factures/'+first['id']+'/original')
     assert original.data==content
-    assert 'attachment' in original.headers['Content-Disposition']
+    assert 'inline' in original.headers['Content-Disposition']
     assert 'no-store' in original.headers['Cache-Control']
     assert client.get('/admin/formateurs/t2/factures/'+first['id']+'/original').status_code==404
     assert upload(client,content,month='2026-11').get_json()['month']=='2026-10'

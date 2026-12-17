@@ -6,7 +6,7 @@ import time
 import pytest
 
 import teaching
-from test_teaching import env, logged, portal_db
+from test_teaching import env as base_env, logged, portal_db
 from test_gradebook import page_state, create, grades
 from test_report_cards import application, campus, client, pdf_text, INDEX, SHEET
 
@@ -16,6 +16,12 @@ BASE = '/formateur/appreciations'
 SCOPE = BASE + '?promotion=p1&semestre=1&matiere=s1'
 OLD_SCOPE = SCOPE.replace(BASE, LEGACY)
 HEADERS = {'X-CSRF-Token':'csrf'}
+
+
+@pytest.fixture
+def env(base_env,monkeypatch):
+    monkeypatch.setattr(teaching,'now_paris',lambda:datetime(2027,1,16,10,tzinfo=teaching.PARIS))
+    return base_env
 
 
 def change(cid='c1', text='Participation constructive.', initial=''):
@@ -168,12 +174,12 @@ def test_revocation_changed_dates_and_wrong_evaluation_block_writes(env):
     assert submit(c,forged).status_code==400
     assert grades(c,item,students=marks(),publish=True).status_code==404
     with env[1]() as conn:
-        conn.execute("INSERT INTO report_card_dates VALUES('p1','2026-09-01','2027-01-07')")
+        conn.execute("INSERT INTO report_card_dates VALUES('p1','2026-09-01','2027-01-22')")
     assert submit(c).status_code==409
-    assert submit(c,fin='2027-01-07').status_code==200
+    assert submit(c,fin='2027-01-22').status_code==200
     with env[1]() as conn:
         conn.execute("UPDATE planning_subjects SET trainer_id='t2' WHERE id='s1'")
-    assert submit(c,fin='2027-01-07').status_code==403
+    assert submit(c,fin='2027-01-22').status_code==403
     assert 'Aucune matière ne vous est attribuée' in c.get(BASE).text
 
 
@@ -195,7 +201,7 @@ def test_trainer_write_to_real_bulletin_and_transcript(campus,monkeypatch):
     monkeypatch.setattr(application.app,'secret_key','offline-portal-reports-secret')
     with admin.session_transaction() as state:
         state['admin_ok']=True
-    monkeypatch.setattr(teaching,'now_paris',lambda:datetime(2026,12,16,10))
+    monkeypatch.setattr(teaching,'now_paris',lambda:datetime(2027,1,16,10))
     with application.db() as conn:
         teaching.schema(conn)
         conn.execute("UPDATE trainers SET password_hash='fixture-only' WHERE id='t1'")
@@ -232,10 +238,22 @@ def test_administrator_can_preview_but_not_write_as_trainer(campus,monkeypatch):
     assert admin.post('/admin/formateurs/t1/espace', data={'csrf_token':'csrf'}).status_code==303
     page=admin.get(BASE)
     assert page.status_code==200 and 'Consultation administrateur' in page.text
-    assert '<fieldset disabled' in page.text
+    assert '<fieldset disabled' in page.text or 'Ouverture le ' in page.text or 'Saisie terminée le ' in page.text
     assert submit(admin,changes=[change('onsite')]).status_code==403
     assert create(admin, evaluation_date='2026-12-14').status_code==403
     with application.db() as conn:
         assert not conn.execute('SELECT * FROM report_card_comments').fetchone()
         assert not conn.execute('SELECT * FROM teaching_grades').fetchone()
     assert not sent
+
+
+def test_three_week_window_including_limits(env,monkeypatch):
+    c=logged(env)
+    for when in [datetime(2027,1,9,23,59),datetime(2027,2,1)]:
+        monkeypatch.setattr(teaching,'now_paris',lambda:when)
+        assert 'data-appraisal' not in c.get(SCOPE).text
+        assert submit(c).status_code==403
+    for today in (10,31):
+        monkeypatch.setattr(teaching,'now_paris',lambda:datetime(2027,1,today))
+        assert 'data-appraisal' in c.get(SCOPE).text
+        assert submit(c,changes=[change(text=str(today), initial='' if today==10 else '10')]).status_code==200

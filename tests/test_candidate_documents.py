@@ -154,3 +154,20 @@ def test_candidate_directory_cannot_alias_another_candidate(docs):
     (upload / 'alice').rmdir()
     (upload / 'alice').symlink_to(upload / 'bob', target_is_directory=True)
     assert client.get('/admin/candidat/alice/document/CV_bob.pdf').status_code == 404
+
+
+def test_local_preview_for_classroom_files(docs, tmp_path):
+    from zipfile import ZipFile
+    from candidate_documents import open_document
+    _,_,_,app=docs
+    files=(('pptx','ppt/slides/slide1.xml','<p><t>&lt;test&gt;</t></p>'),
+           ('xlsx','xl/worksheets/sheet1.xml','<row><c r="A1" t="inlineStr"><is><t>&lt;test&gt;</t></is></c></row>'))
+    for ext,entry,xml in files:
+        path=tmp_path/('course.'+ext)
+        with ZipFile(path,'w') as archive:
+            archive.writestr(entry, '<root>'+xml+'</root>')
+        with app.test_request_context('/formateur/documents/123'):
+            response=open_document(path,path.name)
+            assert response.mimetype=='text/html' and '&lt;test&gt;' in response.get_data(as_text=True)
+            assert 'attachment' not in response.headers.get('Content-Disposition','')
+            assert 'no-store' in response.headers['Cache-Control']

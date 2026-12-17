@@ -22,4 +22,4 @@
 .ia-test-bar{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 16px;background:#fff2cd;padding:8px 12px;color:#473b24;font:600 13px/1.4 system-ui,sans-serif}
 .ia-test-bar a{color:inherit;text-decoration:underline;text-underline-offset:3px;padding:4px 0}
 .ia-test-bar a[aria-current]{text-decoration:none;font-weight:850}
-body[data-test-root] :is(.teach-ai,.teach-upload,.trp-assist,.ia-adviser,.bts-contact,[data-book],.sw-school-document-actions,[data-install],.sw-help,[href^="mailto:"],[href^="tel:"]){display:none!important}
+body[data-test-root] :is(.teach-ai,.teach-upload,.trp-assist,.ia-adviser,.bts-contact,[data-book],[data-install],.sw-help,[href^="mailto:"],[href^="tel:"]){display:none!important}

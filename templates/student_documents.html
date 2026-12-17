@@ -21,8 +21,7 @@
       </div>
       {% if calendar %}
       <div class="sw-calendar-actions">
-        <a class="sw-button primary" href="{{ url_for('student_calendar_document', download=1) }}">{{ icon('download') }} Télécharger mon calendrier</a>
-        <a class="sw-link" href="{{ url_for('student_calendar_document') }}" target="_blank" rel="noopener">Ouvrir le PDF ↗</a>
+        <a class="sw-button primary" href="{{ url_for('student_calendar_document') }}" target="_blank" rel="noopener">{{ icon('calendar') }} Ouvrir mon calendrier ↗</a>
       </div>
       {% endif %}
     </section>
@@ -47,7 +46,7 @@
           <p class="sw-school-document-notice" data-card-image-error hidden>L’image n’a pas pu être chargée. <a class="sw-link" href="{{ url_for('student_documents') }}">Réessayer</a></p>
           <div class="sw-face-links">
             {% if wallet_available %}<a class="sw-link" href="{{ url_for('student_card_wallet', face=face) }}">Ajouter le {{ face }} seul à Cartes</a>{% endif %}
-            <a class="sw-link" href="{{ url_for('student_card_image', face=face, download=1) }}">{{ icon('download') }} Télécharger le {{ face }} · PNG</a>
+            <a class="sw-link" target="_blank" rel="noopener" href="{{ url_for('student_card_image', face=face) }}">{{ icon('file') }} Ouvrir le {{ face }} · PNG</a>
           </div>
         </figure>
         {% endfor %}
@@ -58,10 +57,12 @@
         {% endif %}
       {% if wallet_available %}
       <p class="sw-card-instruction">Le bouton ajoute les deux faces de ta carte du ministère. Pour agrandir une face depuis Cartes, ouvre les détails de la carte, puis « Carte en grand ».</p>
+      {% elif g.campus_test_time %}
+      <p class="sw-card-instruction">Cette carte est un spécimen. L’ajout à Cartes Apple est désactivé pour ce profil fictif.</p>
       {% elif wallet_error %}
       <p class="sw-school-document-notice" role="status">{{ wallet_error }}</p>
       {% else %}
-      <p class="sw-school-document-notice">L’ajout à Cartes Apple est momentanément indisponible. Tu peux présenter ta carte en grand ou télécharger le PDF.</p>
+      <p class="sw-school-document-notice">L’ajout à Cartes Apple est momentanément indisponible. Tu peux présenter ta carte en grand ou ouvrir le PDF.</p>
       {% endif %}
       </div>
       <details class="sw-card-info">
@@ -77,13 +78,12 @@
     <section class="sw-card sw-school-document" aria-labelledby="certificate-heading">
       <div class="sw-school-document-top"><span class="sw-school-document-symbol">{{ icon('file') }}</span><span class="sw-badge {{ 'pending' if certificate_error else 'accepted' }}">{{ 'Indisponible' if certificate_error else 'Disponible · PDF' }}</span></div>
       <h2 id="certificate-heading">Mon certificat de scolarité</h2>
-      <p>Le document officiel qui atteste de ta scolarité à Intégrale Academy.</p>
+      <p>{{ 'Exemple de certificat sans valeur officielle.' if g.campus_test_time else 'Le document officiel qui atteste de ta scolarité à Intégrale Academy.' }}</p>
       <dl class="sw-details">
         <div><dt>Étudiant</dt><dd>{{ person_name(row.nom, row.prenom) }}</dd></div>
         <div><dt>Formation</dt><dd>{{ program_name(row.bts) }} · {{ year }}–{{ year + 2 }}</dd></div>
       </dl>
-      {% if g.campus_test_time %}<p>Le certificat officiel est désactivé pour ce profil fictif.</p>
-      {% elif certificate_error %}
+      {% if certificate_error %}
       <p class="sw-school-document-notice">{{ certificate_error }}</p>
       {% else %}
       <div class="sw-school-document-actions">

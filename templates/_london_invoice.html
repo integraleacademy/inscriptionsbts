@@ -4,7 +4,7 @@
     <h3>Facture de frais de mobilité internationale</h3>
     <p data-invoice-message role="status" aria-live="polite"></p>
     <button type="button" class="btn" data-invoice-refresh hidden>Actualiser la facture</button>
-    <a class="btn primary" data-invoice-download href="{{ url_for('london_invoice_pdf', cid=row.id) }}" download hidden>Télécharger le PDF</a>
+    <a class="btn primary" data-invoice-download href="{{ url_for('london_invoice_pdf', cid=row.id) }}" target="_blank" rel="noopener" hidden>Ouvrir le PDF ↗</a>
     <template data-invoice-template>
       <form method="post" action="{{ url_for('london_invoice', cid=row.id) }}">
         <input type="hidden" name="csrf_token" value="{{ campus_csrf() }}">
@@ -42,4 +42,4 @@
     </template>
   </div>
 </section>
-<script defer src="{{ url_for('static', filename='js/london-invoice.js') }}?v=1"></script>
+<script defer src="{{ url_for('static', filename='js/london-invoice.js') }}?v=2"></script>

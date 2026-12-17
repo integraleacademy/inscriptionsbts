@@ -99,7 +99,7 @@ def publish(conn, report, selected, action):
             [(*key,cid) for cid,_ in changes])
     conn.executemany("""INSERT INTO report_publication_log(action,promotion_id,year_start,semester,candidate_id,digest)
                       VALUES(?,?,?,?,?,?)""", [(action,*key,item[0],item[1]) for item in changes])
-    return ('Bulletins publiés' if action == 'publier' else 'Publications retirées') + f' ({len(changes)}).'
+    return ('Relevés et bulletins publiés' if action == 'publier' else 'Publications retirées') + f' ({len(changes)}).'
 
 
 def _approved(conn, group, term, cid, grant, company_id):
@@ -117,6 +117,10 @@ def _approved(conn, group, term, cid, grant, company_id):
         if not first <= saved['issued'] <= last or any(not first<=g['day']<=last
                 for row in student['subjects'] for g in row['grades']):
             return None
+    # Original publications already include every mark inside its subject.
+    # Rebuild the chronological view only from the signed-off snapshot.
+    student['grades'] = sorted((g for row in student['subjects'] for g in row['grades']),
+                               key=lambda g: (g['day'],g['title']))
     return dict(report=head, student=student, date=saved['issued'],
                 comments={s['subject']['id']:s['comment'] for s in student['subjects']})
 
@@ -149,14 +153,12 @@ def personal(conn, cid, today, *, grant=None, company_id=None):
             abort(404)
         return None
     approved = _approved(conn,group,term,cid,grant,company_id)
-    if document == 'bulletin.pdf':
+    if document:
         if not approved:
             abort(404)
         return rc._download(approved['report'],approved['student'],document)
     trend=[]
     for part in terms:
-        if document and part != term:
-            continue
         period=replace(part,start=max(part.start,start),end=min(part.end,end))
         data=rc.build_report(conn,group,period,today,candidate_id=cid)
         if len(data['students'])!=1:
@@ -165,10 +167,6 @@ def personal(conn, cid, today, *, grant=None, company_id=None):
         if part==term:
             current,person=data,student
         trend.append(dict(term=part,average=student['average'],count=student['count']))
-    if document:
-        if not person['eligible'] and not any(g['comment'] for g in person['grades']):
-            abort(404)
-        return rc._download(current,person,document)
     return dict(report=current, person=person, term=term, trend=trend, approved=approved,
                 clipped=term!=current['term'], number=rc.number,
                 has_detail=person['eligible'] or any(g['comment'] for g in person['grades']))

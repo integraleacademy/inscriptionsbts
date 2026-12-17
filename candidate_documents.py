@@ -245,14 +245,103 @@ def _docx_blocks(path):
     return blocks
 
 
+def _office_blocks(path, suffix):
+    """Read selected text from slides/sheets locally. Never evaluate formulas or links."""
+    from lxml.etree import fromstring, XMLParser
+    blocks = []
+    remaining = 120000
+    with zipfile.ZipFile(path) as archive:
+        files = archive.infolist()
+        if len(files)>2000 or sum(f.file_size for f in files)>32*1024*1024:
+            raise ValueError('Fichier trop volumineux')
+
+        def read(name):
+            raw = archive.read(name)
+            tree = fromstring(raw, parser=XMLParser(resolve_entities=False,no_network=True,load_dtd=False))
+            if tree.getroottree().docinfo.doctype:
+                raise ValueError('Type de document inconnu')
+            return tree
+
+        def text(el):
+            return ''.join(t.text or '' for t in el.iter('{*}t'))
+
+        def take(value):
+            nonlocal remaining
+            value = value[:min(3000,remaining)]
+            remaining -= len(value)
+            return value
+
+        names = set(archive.namelist())
+        slides = suffix == '.pptx'
+        base = 'ppt/slides/slide' if slides else 'xl/worksheets/sheet'
+        names_by_number = sorted((int(m[1]),n) for n in names
+                                 if (m:=re.fullmatch(base+r'(\d{1,5})\.xml',n)))
+        strings = []
+        if not slides and 'xl/sharedStrings.xml' in names:
+            strings = [text(si) for si in read('xl/sharedStrings.xml').iter('{*}si')]
+        for index,name in names_by_number[:80]:
+            if remaining<=0:
+                break
+            root = read(name)
+            blocks.append(dict(kind='paragraph', heading=True,
+                               text=('Diapositive ' if slides else 'Feuille ')+str(index)))
+            if slides:
+                for paragraph in root.iter('{*}p'):
+                    if remaining <= 0 or len(blocks)>4000:
+                        break
+                    content = take(text(paragraph))
+                    if content:
+                        blocks.append(dict(kind='paragraph', text=content))
+            else:
+                rows = []
+                for row in root.iter('{*}row'):
+                    if len(rows)>=300 or remaining<=0:
+                        break
+                    cells = []
+                    for cell in row.iterchildren('{*}c'):
+                        ref = re.match('[A-Z]+',cell.get('r',''))
+                        col = 0
+                        for letter in ref[0][:3] if ref else '':
+                            col = col*26+ord(letter)-64
+                        if col>30 or len(cells)>=30:
+                            break
+                        cells.extend(['']*max(0,col-1-len(cells)))
+                        value = cell.findtext('{*}v','') or ''
+                        if cell.get('t')=='s':
+                            value = strings[int(value)] if value.isdecimal() and len(value)<=7 and int(value)<len(strings) else ''
+                        elif cell.get('t')=='inlineStr':
+                            value = text(cell)
+                        cells.append(take(value))
+                    if cells:
+                        rows.append(cells)
+                blocks.append(dict(kind='table', rows=rows))
+    if not blocks:
+        raise ValueError('Contenu illisible')
+    return blocks
+
+
+def open_document(path, title):
+    """Call only after permissions and the stored file have been checked."""
+    suffix = Path(path).suffix.lower()
+    mime = {'.pdf':'application/pdf','.png':'image/png','.jpg':'image/jpeg',
+            '.jpeg':'image/jpeg','.webp':'image/webp','.txt':'text/plain'}.get(suffix)
+    if not mime and request.args.get('download') != '1':
+        return document_preview_response(path, title=title)
+    response = send_file(path, as_attachment=not mime, download_name=title,
+                         mimetype=mime or 'application/octet-stream', conditional=False)
+    response.headers['Content-Security-Policy'] = "default-src 'none'; frame-ancestors 'self'"
+    return _private(response)
+
+
 def document_preview_response(path, *, title=None, download_url=None):
     """Used after an authenticated certificate generator, or the private route."""
-    filename = os.path.basename(path)
+    filename = os.path.basename(path) if isinstance(path,(str,os.PathLike)) else title
     blocks = []
     error = None
-    if filename.lower().endswith('.docx'):
+    suffix = Path(filename).suffix.lower()
+    if suffix in ('.docx','.pptx','.xlsx'):
         try:
-            blocks = _docx_blocks(path)
+            blocks = _docx_blocks(path) if suffix=='.docx' else _office_blocks(path,suffix)
         except (OSError, ValueError, KeyError, RuntimeError, zipfile.BadZipFile, PackageNotFoundError, XMLSyntaxError):
             error = 'L’aperçu de ce document n’est pas disponible. Vous pouvez ouvrir le fichier original après l’avoir téléchargé.'
     else:

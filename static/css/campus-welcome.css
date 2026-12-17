@@ -11,7 +11,6 @@
 #ia-welcome button { width:auto;height:auto;text-transform:none;letter-spacing:normal;font-family:inherit; }
 #ia-welcome .ia-launch-skip { background:none;border:0;padding:0;box-shadow:none }
 #ia-welcome h2.ia-launch-title { font-family:system-ui,sans-serif;line-height:1;text-align:center;text-transform:none;color:#fff9ec;margin:0;padding:0 }
-.ia-portal button.ia-replay:not([hidden]){display:block;color:#465e79;background:transparent;padding:10px 18px;font:650 13px/1.5 Manrope,sans-serif;cursor:pointer;margin:12px auto;border:0;box-shadow:none}
 #ia-welcome {
   font:500 16px/1.4 system-ui,sans-serif;
   border-radius:0;

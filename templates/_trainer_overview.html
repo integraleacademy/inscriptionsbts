@@ -1,11 +1,11 @@
-<div class="ia-home ia-teacher">
+<div class="ia-home ia-teacher" data-home="trainer" data-owner="{{ trainer.id }}" data-preview="{{ 1 if trainer_admin_preview else 0 }}">
   <header class="ia-welcome"><div><h1>Bonjour {{ first_name(trainer.prenom) }}<span>.</span></h1>
     <p>Espace formateur · {{ portal_today.today_label|capitalize }} · Heure de Paris</p></div>
     {% if not trainer_admin_preview and not g.campus_test_time %}<form method="post" action="{{ url_for('trainer_logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="ia-btn">{{ icon('arrow') }} Me déconnecter</button></form>{% endif %}
   </header>
   <div class="ia-layout">
     <div class="ia-aside">
-    <section class="ia-box ia-agenda">
+    <section class="ia-box ia-agenda" data-widget="agenda" data-label="Mon agenda">
       <div class="ia-row"><h2>Mon agenda</h2><a href="/formateur/planning" class="ia-link">Mon planning {{ icon('arrow') }}</a></div>
       {% set focus=portal_today.courses|selectattr('live_state')|list|first %}
       {% set highlight=not focus and overview.next %}
@@ -48,7 +48,7 @@
     </section>
     </div>
     <div class="ia-aside">
-      <section class="ia-box tr-tasks">
+      <section class="ia-box tr-tasks" data-widget="tasks" data-label="À faire">
         <div class="ia-row"><h2>À faire</h2></div>
         {% set calls=portal_today.courses|rejectattr('kind','equalto','event')|selectattr('phase','equalto','during')|rejectattr('rollcall_done')|list if overview.tracking_open else [] %}
         {% for c in calls %}<a class="ia-item" href="/formateur/cours/{{ c.id }}#appel">{{ icon('clock') }} Faire l’appel · {{ c.display_subject_name }}</a>{% endfor %}
@@ -60,7 +60,7 @@
         </details>{% endif %}
         {% if not calls and not overview.marks and not overview.appraisals %}<p class="ia-clear">{{ icon('check') }} Aucune évaluation ou appréciation en attente.</p>{% endif %}
       </section>
-      <section class="ia-box">
+      <section class="ia-box" data-widget="logbook" data-label="Cahier de texte">
         {% if overview.tracking_open %}<div class="ia-row"><h2>Cahier de texte à compléter</h2><span class="ia-number">{{ overview.waiting|length }}</span></div>
         <small>Cours terminés ces sept derniers jours</small>
         {% for c in overview.waiting[:3] %}<a class="ia-item" href="/formateur/cours/{{ c.id }}#cahier"><span class="ia-tile ia-amber">{{ icon('book') }}</span><span><b>{{ c.display_subject_name }}</b><small>{{ c.date_label|capitalize }} · {{ c.start }}</small></span>{{ icon('arrow') }}</a>

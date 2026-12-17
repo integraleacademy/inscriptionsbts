@@ -357,10 +357,10 @@ def register_trainer_invoices(app, db_connect, require_admin):
         path = root() / record['storage_name']
         if not path.is_file():
             raise InvoiceError('Le fichier original est introuvable sur le serveur.', 404)
-        response = send_file(path, mimetype=record['mime'], as_attachment=True, download_name=record['filename'], conditional=False)
+        response = send_file(path, mimetype=record['mime'], as_attachment=False, download_name=record['filename'], conditional=False)
         response.headers['Cache-Control'] = 'private, no-store'
         response.headers['X-Content-Type-Options'] = 'nosniff'
-        response.headers['Content-Security-Policy'] = "default-src 'none'; sandbox"
+        response.headers['Content-Security-Policy'] = "default-src 'none'; frame-ancestors 'self'"
         response.vary.add('Cookie')
         return response
 

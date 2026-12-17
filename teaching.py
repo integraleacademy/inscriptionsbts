@@ -710,9 +710,8 @@ def register_teaching(app, db_connect, uploads_dir, require_admin):
             path = Path(uploads_dir())/'teaching'/row['storage_name']
             if not path.is_file():
                 abort(404)
-        response = send_file(path, as_attachment=True, download_name=row['filename'], mimetype='application/octet-stream', conditional=False)
-        response.headers['Content-Security-Policy'] = "default-src 'none'; sandbox"
-        return secure(response)
+        from candidate_documents import open_document
+        return secure(open_document(path, row['filename']))
 
     @app.post('/formateur/cours/<course_id>/document-supprimer')
     @guard

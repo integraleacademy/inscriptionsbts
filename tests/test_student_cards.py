@@ -77,7 +77,7 @@ def test_card_has_original_artwork_identity_correct_address_and_print_settings(s
     assert current_row() == before
 
 
-def test_download_uses_the_latest_saved_crop_and_does_not_mark_card_sent(student):
+def test_pdf_uses_the_latest_saved_crop_and_does_not_mark_card_sent(student):
     student.get('/admin/candidat/card-student')
     original = student.get('/admin/candidat/card-student/photo?original=1')
     with student.session_transaction() as state:
@@ -87,7 +87,7 @@ def test_download_uses_the_latest_saved_crop_and_does_not_mark_card_sent(student
     assert student.post('/admin/candidat/card-student/photo-crop', json=crop, headers=headers).status_code == 200
     before = current_row()
     response = student.get('/admin/candidat/card-student/carte-etudiante.pdf?download=1&format=carte')
-    assert response.headers['Content-Disposition'].startswith('attachment;')
+    assert response.headers['Content-Disposition'].startswith('inline;')
     assert 'Carte_etudiante_DUPONT_Eleonore.pdf' in response.headers['Content-Disposition']
     front = PdfReader(BytesIO(response.data)).pages[0]
     # The synthetic crop is blue throughout; a raw source would contain a red border.
@@ -153,4 +153,4 @@ def test_documents_tab_generates_badges_directly_without_a_format_choice(student
     assert not form.select('[name=format]')
     assert 'imprimante à badges' in form.get_text()
     assert 'En A4' not in form.get_text()
-    assert [b['value'] for b in form.select('button[name=download]')] == ['0','1']
+    assert not form.select('button[name=download]') and 'Ouvrir la carte en PDF' in form.get_text()

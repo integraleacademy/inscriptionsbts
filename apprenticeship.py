@@ -286,7 +286,7 @@ def register_apprenticeship(app,connect,require_admin):
             if not row:abort(404)
             load(conn,row['dossier_id'])
         content=secret(app).decrypt(row['content'])
-        response=send_file(BytesIO(content),mimetype='application/pdf',as_attachment=request.args.get('download')=='1',download_name=f'{row["kind"]}-{row["dossier_id"]}-v{row["revision"]}.pdf')
+        response=send_file(BytesIO(content),mimetype='application/pdf',as_attachment=False,download_name=f'{row["kind"]}-{row["dossier_id"]}-v{row["revision"]}.pdf')
         response.headers['Content-Security-Policy']="sandbox; default-src 'none'"
         return response
 

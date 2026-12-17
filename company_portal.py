@@ -736,7 +736,7 @@ def register_company_portal(app, db_connect, send_mail, require_admin, upload_di
             if not week:
                 abort(404)
             from planning_pdf import build_portal_planning_pdf
-            return send_file(BytesIO(build_portal_planning_pdf(week)), mimetype='application/pdf', as_attachment=True, download_name='planning-alternant-'+week['week_start']+'.pdf')
+            return send_file(BytesIO(build_portal_planning_pdf(week)), mimetype='application/pdf', as_attachment=False, download_name='planning-alternant-'+week['week_start']+'.pdf')
         if export_csv:
             buffer = StringIO()
             writer = csv.writer(buffer, delimiter=';')

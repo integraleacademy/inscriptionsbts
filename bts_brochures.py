@@ -157,7 +157,7 @@ def register_brochures(app, connect, require_admin, send):
             if not row or row['bts'] not in PROGRAMMES:
                 abort(404)
             filename = f"BTS_{row['bts']}_2027.pdf"
-            response = send_file(ASSETS / filename, mimetype='application/pdf', as_attachment=True,
+            response = send_file(ASSETS / filename, mimetype='application/pdf', as_attachment=False,
                                  download_name=filename, conditional=True)
             if request.method == 'GET' and response.status_code in (200, 206):
                 conn.execute('UPDATE bts_brochure_requests SET downloaded_at=COALESCE(downloaded_at,?) WHERE token=?',

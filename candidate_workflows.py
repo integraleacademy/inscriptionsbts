@@ -215,7 +215,7 @@ def register_candidate_workflows(app, db_connect, send_mail, send_sms, log_event
             abort(404)
         file = files[index]
         response = send_file(io.BytesIO(base64.b64decode(file['content'])), mimetype='application/pdf',
-                             download_name=file['name'], as_attachment=request.args.get('download') == '1')
+                             download_name=file['name'], as_attachment=False)
         response.headers['Cache-Control'] = 'private, no-store'
         response.headers['X-Content-Type-Options'] = 'nosniff'
         return response

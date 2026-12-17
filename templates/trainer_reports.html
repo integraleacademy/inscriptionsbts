@@ -5,7 +5,7 @@
 <div class="trp">
   <header class="trp-top">
     <h1>Appréciations du semestre</h1>
-    <p>Choisissez la promotion, le semestre et la matière. Vous pouvez rédiger les appréciations même si aucune note n’est encore publiée.</p>
+    <p>La saisie ouvre trois semaines avant la fin du semestre. Les notes se saisissent dans « Devoirs et notes ».</p>
   </header>
   {% if not scope %}
     <div class="trp-card">Aucune matière ne vous est attribuée. Contactez l’école pour vérifier vos affectations.</div>
@@ -31,7 +31,14 @@
         <span>Moyenne de la classe <b>{{ number(average) }}{{ ' / 20' if average is not none }}</b></span>
       </div>
     </section>
-    {% if not students %}
+    {% if not term.appraisals_open(today) %}
+      <section class="trp-card">
+        <h2>{{ 'Ouverture le ' ~ (term.appraisal_start|dmy) if today < term.appraisal_start else 'Saisie terminée le ' ~ (term.end|dmy) }}</h2>
+        <p>Pour cette matière, la période de saisie va du {{ term.appraisal_start|dmy }} au {{ term.end|dmy }} inclus.</p>
+        {% if today>term.end %}<p>Pour une correction, contactez la responsable des BTS.</p>{% endif %}
+        {% for s in students if s.comment %}<p><b>{{ s.name }}</b> · {{ s.comment }}</p>{% endfor %}
+      </section>
+    {% elif not students %}
       <p class="trp-card">Aucun étudiant confirmé n’est inscrit dans cette promotion.</p>
     {% else %}
       <p class="trp-note">Pour saisir ou corriger une note, ouvrez <a href="/formateur/devoirs-notes">Devoirs et notes</a>.</p>

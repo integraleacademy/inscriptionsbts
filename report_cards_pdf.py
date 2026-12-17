@@ -3,6 +3,9 @@ from datetime import date
 from functools import lru_cache
 from io import BytesIO
 from pathlib import Path
+from zipfile import ZipFile
+
+from flask import g, has_request_context
 from xml.sax.saxutils import escape
 
 from reportlab.lib.colors import HexColor
@@ -11,7 +14,7 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
-from reportlab.platypus import (BaseDocTemplate, Frame, KeepTogether, LongTable,
+from reportlab.platypus import (BaseDocTemplate, Frame, Image, KeepTogether, LongTable,
                                PageTemplate, Paragraph, Spacer, Table, TableStyle)
 
 from report_cards import number
@@ -33,58 +36,29 @@ def _resources():
         pdfmetrics.registerFont(TTFont(font, str(path)))
 
 
-def _academy_mark(canvas):
-    # Vector contours of the Academy bird from the official site's launch-bird.ts.
-    canvas.saveState()
-    canvas.translate(MARGIN, HEIGHT-21)
-    canvas.scale(.48, -.48)
-    canvas.setFillColor('#FFCC66')
-    bird = canvas.beginPath()
-    bird.moveTo(24.5, 94.9)
-    bird.curveTo(24.6, 94.9, 26.1, 94.2, 27.9, 93.5)
-    bird.curveTo(41.9, 87.9, 54.6, 78.5, 62.2, 67.9)
-    bird.curveTo(65.4, 63.4, 69.3, 55.5, 70.7, 50.5)
-    bird.curveTo(71.3, 48.5, 71.8, 46.5, 71.8, 46.1)
-    bird.curveTo(71.8, 45.5, 71, 45.3, 67.1, 44.7)
-    bird.curveTo(48.6, 41.9, 31.6, 34.1, 20.4, 23.4)
-    bird.curveTo(14.1, 17.5, 8.8, 9.9, 6.2, 3.4)
-    bird.lineTo(5.4, 1.1)
-    bird.lineTo(7.9, 3.4)
-    bird.curveTo(14.2, 9, 19.2, 13.2, 23.4, 16.1)
-    bird.curveTo(44.5, 31.1, 66.1, 38.3, 84.9, 36.6)
-    bird.curveTo(87.8, 36.3, 90.2, 36.2, 90.3, 36.3)
-    bird.curveTo(90.6, 36.5, 89, 42.9, 87.7, 46.9)
-    bird.curveTo(82.8, 61.8, 73.6, 74.2, 61.5, 82.3)
-    bird.curveTo(51.3, 89.2, 41.2, 92.7, 26, 94.9)
-    bird.curveTo(25.1, 95, 24.4, 95, 24.5, 94.9)
-    bird.close()
-    bird.moveTo(31.4, 82.5)
-    bird.curveTo(37.3, 76.2, 42.2, 68.3, 44.8, 61)
-    bird.curveTo(45.5, 59.1, 46, 57.5, 45.9, 57.5)
-    bird.curveTo(45.9, 57.5, 43.9, 56.7, 41.5, 55.7)
-    bird.curveTo(23, 48.5, 8.8, 36.1, 2.9, 21.8)
-    bird.curveTo(1.8, 19.1, 0.2, 14.2, 0.6, 14.6)
-    bird.curveTo(0.7, 14.7, 1.9, 16.3, 3.3, 18.3)
-    bird.curveTo(16, 35.4, 36.6, 47.4, 58.2, 50.3)
-    bird.lineTo(62.2, 50.8)
-    bird.lineTo(61.4, 52.8)
-    bird.curveTo(57.6, 62.5, 50, 72.4, 41.5, 78.8)
-    bird.curveTo(38.5, 81, 29.5, 86, 28.5, 86)
-    bird.curveTo(28.3, 86, 29.6, 84.4, 31.4, 82.5)
-    bird.close()
-    bird.moveTo(75.3, 30.7)
-    bird.curveTo(72.3, 30.2, 64.2, 28.3, 63.5, 27.8)
-    bird.curveTo(62.7, 27.3, 65.3, 24.3, 68.6, 21.8)
-    bird.curveTo(73.9, 17.7, 79.4, 16, 86.1, 16.3)
-    bird.curveTo(90.9, 16.6, 94.3, 17.5, 97.4, 19.6)
-    bird.lineTo(99.6, 21)
-    bird.lineTo(98.4, 21.2)
-    bird.curveTo(95.5, 21.8, 93.4, 24, 92.5, 27.6)
-    bird.curveTo(92, 29.3, 91.7, 29.7, 90.5, 30.2)
-    bird.curveTo(88.7, 31, 79.1, 31.3, 75.3, 30.7)
-    bird.close()
-    canvas.drawPath(bird, fill=1, stroke=0)
-    canvas.restoreState()
+ROOT = Path(__file__).parent
+
+
+@lru_cache(maxsize=1)
+def _direction_assets():
+    # The same two images, in the same order, as the school's certificate.
+    # Keep the originals in the existing protected document pipeline.
+    with ZipFile(ROOT / 'static/templates/certificat_scolarite_presentiel.docx') as source:
+        return tuple(source.read(f'word/media/image{i}.png') for i in (1, 2))
+
+
+def _visa():
+    content = [_p('Visa de la direction', 9, NAVY, True, TA_CENTER),
+               Spacer(1, 3), _p('Clément VAILLANT · Directeur général', 8, MUTED, False, TA_CENTER)]
+    if has_request_context() and getattr(g,'campus_test_time',None):
+        return content + [Spacer(1, 12), _p('SPÉCIMEN · Sans valeur officielle',8,MUTED,True,TA_CENTER)]
+    seal, signature = _direction_assets()
+    content.append(Table([[Image(BytesIO(seal),width=113,height=39.46,mask='auto'),
+                           Image(BytesIO(signature),width=74,height=41.43,mask='auto')]],
+                         colWidths=[116,76], rowHeights=[45], hAlign='CENTER',
+                         style=[('VALIGN',(0,0),(-1,-1),'MIDDLE'),
+                                ('LEFTPADDING',(0,0),(-1,-1),1),('RIGHTPADDING',(0,0),(-1,-1),1)]))
+    return content
 
 
 def _date(value):
@@ -113,17 +87,16 @@ def _stationery(canvas, doc, report, student, title):
     canvas.rect(0, HEIGHT-88, WIDTH, 88, fill=1, stroke=0)
     canvas.setFillColor('#F4C564')
     canvas.rect(0, HEIGHT-91, WIDTH, 3, fill=1, stroke=0)
-    _academy_mark(canvas)
+    canvas.drawImage(str(ROOT / 'static/academy-official-logo.png'), MARGIN, HEIGHT-69,
+                     width=167, height=50, preserveAspectRatio=True, mask='auto')
     right = WIDTH - MARGIN
-    canvas.setFont(BOLD, 9.5)
-    canvas.drawString(MARGIN+62, HEIGHT-33, 'INTÉGRALE ACADEMY')
     canvas.setFillColor(WHITE)
-    canvas.setFont(BOLD, 21)
-    canvas.drawString(MARGIN+62, HEIGHT-60, title)
+    canvas.setFont(BOLD, 19)
+    canvas.drawRightString(right, HEIGHT-32, title)
     canvas.setFont(BOLD, 13)
-    canvas.drawRightString(right, HEIGHT-37, f'Semestre {term.number}   /   {term.year_label}')
+    canvas.drawRightString(right, HEIGHT-52, f'Semestre {term.number}   /   {term.year_label}')
     canvas.setFont(REG, 10)
-    canvas.drawRightString(right, HEIGHT-57, f'Du {_date(term.start)} au {_date(term.end)}')
+    canvas.drawRightString(right, HEIGHT-69, f'Du {_date(term.start)} au {_date(term.end)}')
     canvas.setStrokeColor(LINE)
     canvas.line(MARGIN, 43, right, 43)
     canvas.setFont(REG, 8.5)
@@ -149,7 +122,7 @@ def _summary(report, student):
     if not student['eligible']:
         data.extend([Spacer(1, 5), _p('Aperçu sans résultat publié', 9, '#89550B', True)])
     elif report.get('approved'):
-        data.extend([Spacer(1,5),_p('Bulletin validé par la direction', 9, BLUE, True)])
+        data.extend([Spacer(1,5),_p('Document validé par la direction', 9, BLUE, True)])
     elif term.end >= report['today']:
         data.extend([Spacer(1, 5), _p('Résultats provisoires', 9, '#89550B', True)])
     avg = number(student['average']) + (' / 20' if student['average'] is not None else '')
@@ -204,19 +177,19 @@ def _results(student, detail):
     ]))
 
 
-def _conclusion(student):
-    if student['overall']:
-        comment = [_p(student['overall'], 10)]
-    else:
-        comment = [Spacer(1, 38)]
-    return Table([[[_p('Appréciation générale', 10.5, NAVY, True), Spacer(1, 7), *comment],
-                   [_p('Visa de la direction', 9, MUTED, True, TA_CENTER), Spacer(1, 48)]]],
-                 colWidths=[BODY - 134, 134], style=[
-                     ('VALIGN', (0,0), (-1,-1), 'TOP'), ('BOX', (0,0), (-1,-1), .7, HexColor(LINE)),
-                     ('LINEBEFORE', (1,0), (1,0), .7, HexColor(LINE)),
-                     ('TOPPADDING', (0,0), (-1,-1), 10), ('BOTTOMPADDING', (0,0), (-1,-1), 10),
-                     ('LEFTPADDING', (0,0), (-1,-1), 11), ('RIGHTPADDING', (0,0), (-1,-1), 11)
-                 ])
+def _conclusion(student, detail):
+    visa = _visa()
+    if detail:
+        return Table([[visa]], colWidths=[216], hAlign='RIGHT', style=[
+            ('BOX',(0,0),(-1,-1),.7,HexColor(LINE)),
+            ('TOPPADDING',(0,0),(-1,-1),8), ('BOTTOMPADDING',(0,0),(-1,-1),5)])
+    text = [_p('Appréciation générale', 10.5, NAVY, True), Spacer(1, 7),
+            _p(student['overall'] or '—', 10)]
+    return Table([[text,visa]], colWidths=[BODY-216,216], style=[
+        ('VALIGN',(0,0),(-1,-1),'TOP'), ('BOX',(0,0),(-1,-1),.7,HexColor(LINE)),
+        ('LINEBEFORE',(1,0),(1,0),.7,HexColor(LINE)),
+        ('TOPPADDING',(0,0),(-1,-1),9), ('BOTTOMPADDING',(0,0),(-1,-1),6),
+        ('LEFTPADDING',(0,0),(-1,-1),10), ('RIGHTPADDING',(0,0),(-1,-1),10)])
 
 
 def render_pdf(report, student, *, detail=False):
@@ -249,8 +222,7 @@ def render_pdf(report, student, *, detail=False):
                     _p('Les moyennes en français et en anglais ont le même poids. '
                        'Si une seule est disponible, elle compte pour toute l’épreuve.', 8.5, MUTED), Spacer(1, 6)])
     end.append(_p(total + method, 8.5, MUTED))
-    if not detail:
-        end.extend([Spacer(1, 15), _conclusion(student)])
+    end.extend([Spacer(1, 12), _conclusion(student,detail)])
     story.append(KeepTogether(end))
     doc.build(story)
     return output.getvalue()

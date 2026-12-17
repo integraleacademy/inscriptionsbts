@@ -4,7 +4,7 @@
 {% set prefix = g.student_preview_prefix or '' %}
 {% set timetable = portal_today %}
 {% set school = hub.group %}
-<div class="candidate-portal student-workspace ia-home">
+<div class="candidate-portal student-workspace ia-home" data-home="student" data-owner="{{ row.id }}" data-preview="{{ 1 if g.student_preview else 0 }}">
   <header class="ia-welcome">
     <div class="ia-greeting"><span class="ia-initials candidate-portrait">{{ person_initials(row.nom,row.prenom) }}{% if candidate_photo_url %}<img data-candidate-photo src="{{ candidate_photo_url }}" alt="Ta photo d’identité">{% endif %}</span><div><h1>Bonjour {{ first_name(row.prenom) }}<span>.</span></h1>
       <p>{{ program_name(row.bts) }} · {{ school.nom if school and school.nom and program_name(row.bts) not in school.nom else 'Rentrée ' ~ year }}{% if school and school.niveau %} · {{ '1re' if school.niveau == 1 else '2e' }} année{% endif %}</p>
@@ -13,7 +13,7 @@
   </header>
   {% if statut not in ['confirmee','reconfirmee','rentree'] %}<div class="ia-box ia-notice">{{ explication_statut }}</div>{% endif %}
   <div class="ia-layout">
-    <section class="ia-box portal-today ia-agenda" aria-label="Ton planning de la semaine" data-week>
+    <section class="ia-box portal-today ia-agenda" data-widget="agenda" data-label="Mon agenda" aria-label="Ton planning de la semaine" data-week>
       <div class="ia-row"><h2>{{ timetable.week_title }}</h2><a class="ia-link" href="{{ prefix }}/espace/planning">Ton planning {{ icon('arrow') }}</a></div>
       {% if timetable.assigned %}
       <div class="ia-days" role="group" aria-label="Choisir le jour">
@@ -64,20 +64,20 @@
     </section>
     <div class="ia-aside">
       {% if hub.zoom %}
-      <section class="ia-box ia-room">
+      <section class="ia-box ia-room" data-widget="zoom" data-label="Ma salle Zoom">
         <h2>Ma salle Zoom</h2>
         <p>{{ program_name(row.bts) }} · {{ '1re' if hub.zoom.year==1 else '2e' }} année</p>
         <div class="ia-actions"><a href="{{ hub.zoom.url }}" target="_blank" rel="noopener noreferrer" class="ia-btn ia-primary">{{ icon('video') }} Rejoindre le cours</a><span>Code d’accès <b>{{ hub.zoom.code }}</b></span></div>
       </section>
       {% endif %}
-      <section class="ia-box ia-tasks"><div class="ia-row"><h2>À faire</h2><span class="ia-number" data-todo-count>{{ hub.tasks|length }}</span></div>
+      <section class="ia-box ia-tasks" data-widget="tasks" data-label="À faire"><div class="ia-row"><h2>À faire</h2><span class="ia-number" data-todo-count>{{ hub.tasks|length }}</span></div>
         <template data-task><a class="ia-item"><span class="ia-tile">{{ icon('book') }}</span><span class="ia-tile ia-amber">{{ icon('clock') }}</span><span><b></b><small></small></span>{{ icon('arrow') }}</a></template>
         <div data-todo>{% for t in hub.tasks[:3] %}<a class="ia-item" href="{{ prefix }}{{ t.href }}"><span class="ia-tile{% if t.icon=='clock' %} ia-amber{% endif %}">{{ icon(t.icon) }}</span><span><b>{{ t.title }}</b><small>{{ t.detail }}</small></span>{{ icon('arrow') }}</a>
         {% else %}<p class="ia-clear">{{ icon('check') }} Tout est à jour.</p>{% endfor %}</div>
         <details data-extra-tasks {% if hub.tasks|length<=3 %}hidden{% endif %}><summary>Voir les autres actions</summary><div>{% for t in hub.tasks[3:] %}<a class="ia-item" href="{{ prefix }}{{ t.href }}"><span><b>{{ t.title }}</b><small>{{ t.detail }}</small></span>{{ icon('arrow') }}</a>{% endfor %}</div></details>
         {% if hub.pending %}<a class="ia-link" href="{{ prefix }}/espace/absences?status=pending">{{ hub.pending }} demande{{ 's' if hub.pending>1 }} en cours de traitement</a>{% endif %}
       </section>
-      <section class="ia-box ia-adviser">
+      <section class="ia-box ia-adviser" {% if not g.campus_test_time %}data-widget="advisor" data-label="Responsable des BTS"{% endif %}>
         <div class="ia-person"><img alt="" src="{{ url_for('static',filename='admissions/aurelie.webp') }}" width="48" height="48"><div><small>Responsable des BTS</small><b>{{ adviser.name }}</b></div></div>
         <div data-rdv role="status" hidden></div>
         <div class="ia-actions"><a class="ia-btn" href="mailto:{{ adviser.email }}">{{ icon('mail') }} Écrire</a>
@@ -86,19 +86,19 @@
       </section>
     </div>
   </div>
-  <section class="ia-box sw-home-documents">
+  <section class="ia-box sw-home-documents" data-widget="documents" data-label="Mes documents" data-wide>
     <div class="ia-row"><h2>Mes documents</h2><a class="ia-link" href="{{ prefix }}/espace/documents">Tout voir {{ icon('arrow') }}</a></div>
     <div class="ia-quick">
       <div class="ia-student-card">
-        <a class="ia-item" href="{{ url_for('student_card_document',reference=hub.card,face='recto') if hub.card else prefix ~ '/espace/documents#ma-carte' }}"><span class="ia-tile">{{ icon('card') }}</span><span><b>Ma carte étudiante</b><small>{{ 'Présenter ma carte' if hub.card else 'Voir comment obtenir ma carte' }}</small></span></a>
-        {% if hub.wallet %}<a class="sw-wallet-badge" href="{{ url_for('student_card_wallet_bundle') }}"><img src="{{ url_for('static',filename='ajouter-a-cartes-apple.svg') }}" width="143" height="44" alt="Ajouter à Cartes Apple"></a>{% endif %}
+        <a class="ia-item" target="_blank" rel="noopener" href="{{ url_for('student_card_document',reference=hub.card,face='recto') if hub.card else prefix ~ '/espace/documents#ma-carte' }}"><span class="ia-tile">{{ icon('card') }}</span><span><b>Ma carte étudiante</b><small>{{ 'Présenter ma carte' if hub.card else 'Voir comment obtenir ma carte' }}</small></span></a>
+        {% if g.campus_test_time and hub.card %}<a class="ia-link" target="_blank" rel="noopener" href="{{ url_for('student_card_document', reference=hub.card, face='recto') }}">Aperçu de la carte · Spécimen</a>{% elif hub.wallet %}<a class="sw-wallet-badge" href="{{ url_for('student_card_wallet_bundle') }}"><img src="{{ url_for('static',filename='ajouter-a-cartes-apple.svg') }}" width="143" height="44" alt="Ajouter à Cartes Apple"></a>{% endif %}
       </div>
-      <a class="ia-item" href="{{ url_for('student_certificate') if hub.documents and not g.campus_test_time else prefix ~ '/espace/documents' }}" {% if hub.documents %}target="_blank" rel="noopener"{% endif %}><span class="ia-tile">{{ icon('file') }}</span><span><b>Certificat de scolarité</b><small>{{ 'Indisponible en test' if g.campus_test_time else 'Ouvrir le PDF' if hub.documents else 'Après confirmation' }}</small></span></a>
-      <a class="ia-item" href="{{ url_for('student_calendar_document',download=1) if hub.calendar else prefix ~ '/espace/documents' }}"><span class="ia-tile">{{ icon('calendar') }}</span><span><b>Calendrier d’alternance</b><small>{{ 'Télécharger le PDF · ' ~ hub.calendar.label if hub.calendar else 'Calendrier indisponible' }}</small></span></a>
+      <a class="ia-item" href="{{ url_for('student_certificate') if hub.documents else prefix ~ '/espace/documents' }}" {% if hub.documents %}target="_blank" rel="noopener"{% endif %}><span class="ia-tile">{{ icon('file') }}</span><span><b>Certificat de scolarité</b><small>{{ 'Ouvrir le spécimen' if g.campus_test_time else 'Ouvrir le PDF' if hub.documents else 'Après confirmation' }}</small></span></a>
+      <a class="ia-item" target="_blank" rel="noopener" href="{{ url_for('student_calendar_document') if hub.calendar else prefix ~ '/espace/documents' }}"><span class="ia-tile">{{ icon('calendar') }}</span><span><b>Calendrier d’alternance</b><small>{{ 'Ouvrir le PDF · ' ~ hub.calendar.label if hub.calendar else 'Calendrier indisponible' }}</small></span></a>
     </div>
     {% if hub.calendar and hub.calendar.note %}<small>{{ hub.calendar.note }}</small>{% endif %}
   </section>
-  <section class="ia-box"><div class="ia-row"><h2>Ma progression</h2><a class="ia-link" href="{{ prefix }}/espace/resultats">Mes résultats {{ icon('arrow') }}</a></div>
+  <section class="ia-box" data-widget="progress" data-label="Ma progression" data-wide><div class="ia-row"><h2>Ma progression</h2><a class="ia-link" href="{{ prefix }}/espace/resultats">Mes résultats {{ icon('arrow') }}</a></div>
     <div class="ia-stats{% if not hub.tracking_open %} ia-pair-stats{% endif %}">
       {% if hub.tracking_open %}<a href="{{ prefix }}/espace/absences"><span>Assiduité</span><strong>{{ (('%g'|format(hub.progress.percent))|replace('.',',')) ~ ' %' if hub.progress.recorded else '—' }}</strong><small>Appels validés</small></a>{% endif %}
       <a href="{{ prefix }}/espace/resultats"><span>Moyenne{% if hub.semester %} du semestre {{ hub.semester }}{% endif %}</span><strong>{{ (('%g'|format(hub.average))|replace('.',',')) ~ ' / 20' if hub.average is not none else '—' }}</strong><small>{{ hub.graded }} note{{ 's' if hub.graded!=1 }} publiée{{ 's' if hub.graded!=1 }}</small></a>
@@ -109,7 +109,7 @@
     {% for exam in hub.exams %}<a class="ia-item" href="{{ prefix }}/espace/planning?date={{ exam.day }}"><span class="ia-chip ia-amber">{{ 'J−' ~ exam.days if exam.days else 'Aujourd’hui' }}</span><span><b>{{ exam.title }}</b><small>{{ exam.day|hub_date }}</small></span>{{ icon('arrow') }}</a>{% endfor %}
   </section>
   <div class="ia-pair">
-    <section class="ia-box" id="alternance"><h2>Mon alternance</h2>
+    <section class="ia-box" id="alternance" data-widget="employer" data-label="Mon alternance"><h2>Mon alternance</h2>
       {% if hub.company %}
       <h3>{{ hub.company.name }}</h3><p>{{ hub.company.period_label }}{% if hub.company.tutor %} · Tuteur ou tutrice {{ hub.company.tutor }}{% endif %}</p>
       {% else %}<p>{{ 'L’école n’a pas encore renseigné ton entreprise.' if not hub.contract else 'L’école doit encore vérifier les informations de ton entreprise.' }}</p>{% endif %}
@@ -119,13 +119,13 @@
         {% include '_alternance_actions.html' %}
       {% endif %}
     </section>
-    <section class="ia-box" id="messages"><h2>Messages de l’équipe</h2>
+    <section class="ia-box" id="messages" data-widget="messages" data-label="Messages de l’équipe"><h2>Messages de l’équipe</h2>
       {% if commentaire %}<p class="sw-preline">{{ commentaire }}</p>{% endif %}
       {% for message in hub.messages %}<details><summary>{{ message.subject or 'Message de l’école' }} · {{ message.day }}</summary><p class="sw-preline">{{ message.body }}</p></details>
       {% else %}{% if not commentaire %}<p>Tu n’as pas de nouveau message de l’école.</p>{% endif %}{% endfor %}
     </section>
   </div>
-  <details class="ia-box" id="profil"><summary><span class="ia-initials">{{ person_initials(row.nom,row.prenom) }}</span> Mon dossier {{ icon('chevron-down') }}</summary>
+  <details class="ia-box" id="profil" data-widget="profile" data-label="Mon profil" data-wide><summary><span class="ia-initials">{{ person_initials(row.nom,row.prenom) }}</span> Mon dossier {{ icon('chevron-down') }}</summary>
     <p>{{ program_name(row.bts) }} · Rentrée {{ year }} · {{ labels.get(statut,'Dossier en cours') }}</p>
     <p>{{ row.numero_dossier or 'Numéro en cours d’attribution' }} · {{ row.email }}</p>
     {% if not g.campus_test_time %}<a class="ia-link" href="{{ prefix }}/espace/mot-de-passe">Mon compte {{ icon('arrow') }}</a>{% endif %}

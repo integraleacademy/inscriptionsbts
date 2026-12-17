@@ -176,7 +176,7 @@ def test_pdf_and_csv_are_scoped_and_csv_neutralizes_formulas(env):
     client=logged(env)
     response=client.get('/entreprise/planning.pdf?student=s1&date=2027-04-19')
     assert response.status_code==200 and response.data.startswith(b'%PDF')
-    assert 'attachment' in response.headers['Content-Disposition']
+    assert 'inline' in response.headers['Content-Disposition']
     with env[1]() as conn:
         conn.execute("UPDATE candidats SET nom='=FORMULA()' WHERE id='s1'")
     response=client.get('/entreprise/absences.csv?month=2027-04')

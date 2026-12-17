@@ -9,7 +9,7 @@ import json
 import time
 from zipfile import ZipFile
 
-from flask import abort, flash, jsonify, redirect, render_template, request, send_file, session, url_for
+from flask import abort, flash, g, jsonify, redirect, render_template, request, send_file, session, url_for
 from werkzeug.utils import secure_filename
 
 from person_names import person_name
@@ -56,6 +56,13 @@ class Term:
     @property
     def year_label(self):
         return self.year_start[:4] + '–' + self.year_end[:4]
+
+    @property
+    def appraisal_start(self):
+        return max(self.start,(date.fromisoformat(self.end)-timedelta(weeks=3)).isoformat())
+
+    def appraisals_open(self, today):
+        return self.appraisal_start <= today <= self.end
 
     @property
     def last_cutoff(self):
@@ -266,7 +273,18 @@ def _download(report, student, document):
     term = report['term']
     suffix = f"{term.year_start[:4]}-{term.year_end[:4]}_S{term.number}"
     data = BytesIO()
-    if document == 'promotion.zip':
+    if document == 'promotion.pdf':
+        if student or not report['eligible']:
+            abort(400)
+        from pypdf import PdfWriter
+        batch = PdfWriter()
+        for person in report['students']:
+            if person['eligible']:
+                batch.append(BytesIO(render_pdf(report, person)), outline_item=person['name'])
+        batch.write(data)
+        filename = f"Bulletins_{secure_filename(report['promotion']['nom'])[:70]}_{suffix}.pdf"
+        mimetype = 'application/pdf'
+    elif document == 'promotion.zip':
         if student or not report['eligible']:
             abort(400, 'Aucun lot de bulletins à générer pour cette sélection.')
         with ZipFile(data, 'w') as archive:
@@ -285,7 +303,7 @@ def _download(report, student, document):
         data.write(render_pdf(report, student, detail=detail))
         mimetype = 'application/pdf'
     data.seek(0)
-    return send_file(data, mimetype=mimetype, as_attachment=True, download_name=filename)
+    return send_file(data, mimetype=mimetype, as_attachment=document=='promotion.zip', download_name=filename)
 
 
 def _generate(app, conn, report, student):
@@ -348,7 +366,7 @@ def register_reports(app, db_connect, guard):
             return jsonify(error=str(error)), error.status
 
     @app.route('/admin/bulletins', methods=['GET', 'POST'])
-    @app.get('/admin/bulletins/<any("releve.pdf","bulletin.pdf","promotion.zip"):document>',
+    @app.get('/admin/bulletins/<any("releve.pdf","bulletin.pdf","promotion.pdf","promotion.zip"):document>',
              endpoint='admin_grade_export')
     def admin_reports(document=None):
         write = request.method == 'POST'
@@ -383,12 +401,18 @@ def register_reports(app, db_connect, guard):
             report = build_report(conn, promotion, term, today) if term else None
             student = _selected(report['students'], 'id', cid) if cid and report else None
             configured = False
+            can_review = bool(term and today >= term.appraisal_start)
             if report and document != 'releve.pdf':
                 report_appreciations.attach(conn, report, [student] if student else report['students'])
-                configured = subject_references.key_configured(conn)
+                configured = can_review and not getattr(g,'campus_test_time',None) and subject_references.key_configured(conn)
             if write:
                 if request.form.get('debut') != term.start or request.form.get('fin') != term.end:
                     abort(409, 'Les dates du semestre ont changé. Rechargez la page.')
+                action = request.form.get('action')
+                if action in ('synthese','proposer','retenir','appreciations') and not can_review:
+                    abort(403, 'La saisie ouvre trois semaines avant la fin du semestre.')
+                if getattr(g,'campus_test_time',None) and action in ('synthese','proposer','retenir'):
+                    abort(403)
                 if request.form.get('action') == 'synthese' and student:
                     return _generate(app, conn, report, student)
                 if request.form.get('action') in ('proposer', 'retenir') and student:
@@ -425,8 +449,8 @@ def register_reports(app, db_connect, guard):
                 targets = [student]
             else:
                 targets = [s for s in report['students'] if s['eligible']]
-            jobs = [s for s in targets if s['fingerprint'] and not s['overall']]
-            if (student and requested == 'bulletin.pdf') or (not student and requested == 'promotion.zip'):
+            jobs = [s for s in targets if can_review and s['fingerprint'] and not s['overall']]
+            if (student and requested == 'bulletin.pdf') or (not student and requested in ('promotion.pdf','promotion.zip')):
                 download = url_for('admin_grade_export', document=requested, promotion=promotion['id'],
                                    semestre=term.number, etudiant=cid)
         if document:
@@ -439,4 +463,4 @@ def register_reports(app, db_connect, guard):
         return render_template('admin_reports.html', title='Notes et bulletins · Intégrale Academy',
                                promotions=promotions, promotion=promotion, terms=terms, term=term,
                                report=report, student=student, grade_number=number, today=today,
-                               configured=configured, jobs=jobs, download=download, release=release, concerns=concerns)
+                               can_review=can_review, configured=configured, jobs=jobs, download=download, release=release, concerns=concerns)

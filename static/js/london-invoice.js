@@ -71,7 +71,7 @@
             && ['first_name', 'last_name', 'deca', 'dossier'].every(key => receipt[key] === form.elements[key].value.trim());
           await show(receipt, matches);
           if (!matches && receipt.status === 'issued') {
-            note('Une facture existe déjà pour ce séjour : ' + receipt.number + ' · ' + total(receipt) + '. Vous pouvez télécharger son PDF.');
+            note('Une facture existe déjà pour ce séjour : ' + receipt.number + ' · ' + total(receipt) + '. Vous pouvez ouvrir son PDF.');
           }
         } catch (error) {
           if (error.fields?.length) {
@@ -89,23 +89,6 @@
       });
     }
     form.hidden = false;
-  }
-  async function downloadPdf() {
-    note('Téléchargement du PDF Qonto…');
-    for (let attempt = 0; attempt < 6; attempt++) {
-      const response = await fetch(panel.dataset.pdfUrl, {headers:{Accept:'application/pdf'}, cache:'no-store'});
-      if (response.ok && response.headers.get('Content-Type')?.includes('application/pdf')) {
-        const url = URL.createObjectURL(await response.blob());
-        const a = document.createElement('a');
-        a.href = url; a.download = 'Facture-mobilite-' + invoice.number.replace(/[^\w.-]/g, '-') + '.pdf';
-        document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 30000);
-        note('Facture ' + invoice.number + ' · ' + total(invoice) + ' · ' + invoice.payer + '. PDF téléchargé.');
-        return;
-      }
-      if (response.status !== 409 || attempt === 5) break;
-      await new Promise(resolve => setTimeout(resolve, 2000));
-    }
-    throw new Error('La facture ' + invoice.number + ' est créée. Utilisez « Télécharger le PDF » pour récupérer le document.');
   }
   function total(data) {
     return euros(data.amount).toLocaleString('fr-FR', {style:'currency', currency:'EUR'});
@@ -128,7 +111,7 @@
     }
     download.hidden = false;
     note('Facture ' + invoice.number + ' · ' + total(invoice) + ' · ' + invoice.payer + '.');
-    if (autoDownload) await downloadPdf();
+    if (autoDownload) download.focus();
   }
   async function load(downloadWhenFound = false) {
     if (busy) return;
@@ -138,12 +121,32 @@
     } catch (error) { note(error.message); refresh.hidden = false; }
     finally { busy = false; refresh.disabled = false; }
   }
-  download.addEventListener('click', async event => {
+  download.addEventListener('click',async event => {
+    if (busy || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    const viewer = window.open('about:blank','_blank');
+    if (!viewer) return;
     event.preventDefault();
-    if (busy) return;
+    viewer.opener = null;
+    viewer.document.title = 'Facture de mobilité';
+    viewer.document.body.textContent = 'Préparation du PDF…';
     busy = true;
-    try { await downloadPdf(); } catch (error) { note(error.message); }
-    finally { busy = false; }
+    try {
+      for (let attempt=0;attempt<6 && !viewer.closed;attempt++) {
+        const response = await fetch(download.href, {headers:{Accept:'application/pdf'},cache:'no-store'});
+        if (response.ok && response.headers.get('Content-Type')?.includes('application/pdf')) {
+          const url = URL.createObjectURL(await response.blob());
+          viewer.location.replace(url);
+          setTimeout(() => URL.revokeObjectURL(url),120000);
+          return;
+        }
+        if (response.status!==409 || attempt===5) throw Error();
+        await new Promise(resolve => setTimeout(resolve,2000));
+      }
+    } catch {
+      const msg='Le PDF est encore indisponible. Réessayez depuis la fiche.';
+      note(msg);
+      if (!viewer.closed) viewer.document.body.textContent=msg;
+    } finally { busy=false; }
   });
   refresh.addEventListener('click', () => load(invoice?.status === 'pending'));
   function opened() {

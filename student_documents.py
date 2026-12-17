@@ -5,6 +5,7 @@ from functools import wraps
 from io import BytesIO
 import re
 
+from pathlib import Path
 from flask import abort, g, redirect, render_template, request, send_file, session, url_for
 from werkzeug.exceptions import NotFound
 from werkzeug.utils import secure_filename
@@ -83,6 +84,25 @@ def register_student_documents(app, db_connect, upload_dir):
     def certificate_content(row):
         if not row.get('nom') or not row.get('prenom'):
             raise ValueError('Identité incomplète.')
+        if getattr(g, 'campus_test_time', None):
+            from reportlab.pdfgen.canvas import Canvas
+            from reportlab.lib.pagesizes import A4
+            output = BytesIO()
+            page = Canvas(output, pagesize=A4)
+            page.setTitle("Certificat de scolarité · Spécimen")
+            page.setFillColorRGB(.07,.17,.29)
+            page.rect(0,720,A4[0],122,fill=1,stroke=0)
+            page.drawImage(str(Path(app.static_folder)/'academy-official-logo.png'),48,744,210,74,
+                           preserveAspectRatio=True,anchor='w',mask='auto')
+            page.setFont('Helvetica-Bold',23)
+            page.drawString(48,614,'Certificat de scolarité')
+            page.setFont('Helvetica',14)
+            page.drawString(48,550, f"{row['prenom']} {row['nom']} est inscrite en BTS {row['bts']}")
+            page.drawString(48,523, "à Intégrale Academy pour l’année scolaire 2026-2027.")
+            page.setFont('Helvetica-Bold',12)
+            page.drawString(48,140,'SPÉCIMEN · Profil fictif sans valeur officielle')
+            page.save()
+            return output.getvalue()
         from pypdf import PdfReader, PdfWriter
         source = PdfReader(BytesIO(certificate_pdf(row)))
         writer = PdfWriter()
@@ -100,6 +120,10 @@ def register_student_documents(app, db_connect, upload_dir):
         return photo
 
     def card_document(row):
+        if getattr(g, 'campus_test_time', None):
+            dates = student_card_dates(row, today=g.campus_test_time.date())
+            pdf = student_card_pdf(row, None, start=dates['start'], end=dates['end'], specimen=True)
+            return StudentCard(pdf, date.fromisoformat(dates['start']), date.fromisoformat(dates['end']), False)
         with closing(db_connect()) as conn:
             copy = signed_card(conn, row['id'])
         if copy:
@@ -113,8 +137,6 @@ def register_student_documents(app, db_connect, upload_dir):
             raise ValueError('L’équipe doit compléter tes informations avant de rendre ta carte disponible. Contacte l’école.') from None
 
     def availability(row):
-        if getattr(g, 'campus_test_time', None):
-            return 'Profil fictif', 'La carte officielle et son ajout à Cartes Apple sont désactivés pour ce profil fictif.', None
         message = enrollment_message(row)
         certificate_error = card_error = message
         card = None
@@ -145,7 +167,7 @@ def register_student_documents(app, db_connect, upload_dir):
         return render_template(
             'student_documents.html', title='Mes documents · Intégrale Academy', row=row,
             year=candidate_year(row), calendar=calendar, certificate_error=certificate_error, card_error=card_error,
-            wallet_available=not card_error and wallet_signer() is not None, wallet_error=wallet_error,
+            wallet_available=not getattr(g,"campus_test_time",None) and not card_error and wallet_signer() is not None, wallet_error=wallet_error,
             reference=card_reference(row['id']), card=card, card_facts=CARD_FACTS, card_info=card_information(row, card) if card else {},
         ), status
 
@@ -176,7 +198,7 @@ def register_student_documents(app, db_connect, upload_dir):
         name = secure_filename(f"{calendar.code}_{row['nom']}_{row['prenom']}")[:120]
         return send_file(BytesIO(calendar_pdf(calendar, row, placement)), mimetype='application/pdf',
                          download_name=f'Calendrier_{name}_{calendar.span}.pdf',
-                         as_attachment=request.args.get('download') == '1', conditional=False)
+                         as_attachment=False, conditional=False)
 
     @app.get(WALLET_PRESENTATION_PATH)
     @app.get(WALLET_PDF_PATH)

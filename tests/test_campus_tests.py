@@ -87,9 +87,18 @@ def test_attendance_grades_and_reset_for_all_three_spaces(campus):
     assert response.status_code==200
     for url in ('/espace/resultats','/entreprise?tab=results'):
         page=c.get(ROOT+url).text
-        assert 'Excellent exemple' in page and 'Avis privé' not in page
+        assert ('Excellent exemple' in page)==('/entreprise' in url) and 'Avis privé' not in page
         assert '15,25' in page
-    pdf=c.get(ROOT+'/espace/resultats?semestre=1&document=bulletin.pdf')
+    admin=ROOT+'/admin/bulletins?promotion=mos&semestre=1&etudiant=camille'
+    docs=ROOT+'/espace/resultats?semestre=1&document='
+    assert all(c.get(docs+key+'.pdf').status_code==404 for key in ('releve','bulletin'))
+    form=BeautifulSoup(c.get(admin).data,'html.parser').select_one('#rc-publish form')
+    data={i['name']:i['value'] for i in form.select('input')}
+    assert c.post(admin,data=dict(data,csrf_token='wrong')).status_code==400
+    assert c.post(admin,data=data).status_code==303
+    assert 'Excellent exemple' in c.get(ROOT+'/espace/resultats').text
+    assert c.get(docs+'releve.pdf').status_code==200
+    pdf=c.get(docs+'bulletin.pdf')
     assert pdf.status_code==200 and pdf.mimetype=='application/pdf'
     for page in PdfReader(BytesIO(pdf.data)).pages:
         assert 'DOCUMENT FICTIF' in page.extract_text()
@@ -97,6 +106,25 @@ def test_attendance_grades_and_reset_for_all_three_spaces(campus):
     assert c.get(CALL+'/state').json['attendance']['version']==0
     assert '2 absences enregistrées' in visible(c.get(ROOT+'/entreprise?tab=attendance'))
     assert '14,5' in c.get(ROOT+'/espace/resultats').text
+    assert c.get(docs+'bulletin.pdf').status_code==404
+
+
+def test_private_specimens(campus):
+    c,_=campus
+    soup=BeautifulSoup(c.get(ROOT+'/espace/documents').data,'html.parser')
+    assert len(soup.select('img[data-student-card-image]'))==2
+    for image in soup.select('img[data-student-card-image]'):
+        assert c.get(image['src']).mimetype=='image/png'
+    assert not soup.select('[href*=wallet]')
+    for link in soup.select('.sw-school-document-actions a, .sw-card-tools a, .sw-face-links a'):
+        assert link['target']=='_blank'
+        doc=c.get(link['href'])
+        assert doc.status_code==200
+        if doc.mimetype=='application/pdf':
+            for page in PdfReader(BytesIO(doc.data)).pages:
+                assert 'SPÉCIMEN' in page.extract_text()
+    assert c.get(ROOT+'/admin/bulletins/promotion.zip?promotion=mos&semestre=1').status_code==403
+    assert c.get(ROOT+'/admin/candidat/camille').status_code==404
 
 
 def test_active_future_and_expired_employers():

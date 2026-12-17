@@ -35,7 +35,7 @@
 {% elif active_tab == 'planning' %}
 <section class="co-panel ia-company-week">
   <div class="ia-company-tools"><strong>{{ person_name(selected_student.nom,selected_student.prenom) }}</strong>
-    <a class="co-button small" href="{{ planning_pdf_url }}?student={{ selected }}&amp;date={{ week.date_input }}">{{ icon('file') }} Semaine en PDF</a>
+    <a class="co-button small" target="_blank" rel="noopener" href="{{ planning_pdf_url }}?student={{ selected }}&amp;date={{ week.date_input }}">{{ icon('file') }} Semaine en PDF</a>
     <button class="co-button small" type="button" data-company-expand aria-pressed="false" hidden>Agrandir</button>
   </div>
   <details class="ia-company-filter"><summary>Changer d’alternant ou de date</summary>

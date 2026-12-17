@@ -634,11 +634,9 @@
     e.preventDefault(); if (!exportForm.reportValidity()) return;
     dialogWork(exportDialog, 'rooms-export-error', async () => {
       const start = exportForm.elements.start.value, end = exportForm.elements.end.value;
-      const response = await fetch('/admin/salles/export.pdf?' + new URLSearchParams({start, end}), {credentials: 'same-origin'});
-      if (!response.ok) { const data = await response.json().catch(() => ({})); throw new Error(data.message || 'Le PDF n’a pas pu être créé.'); }
-      const url = URL.createObjectURL(await response.blob()), link = document.createElement('a');
-      link.href = url; link.download = 'planning-salles-' + frenchDate(start).replaceAll('/', '-') + '-' + frenchDate(end).replaceAll('/', '-') + '.pdf';
-      document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); exportDialog.close();
+      if (end < start) throw new Error('Choisissez une date de fin après la date de début.');
+      window.open('/admin/salles/export.pdf?' + new URLSearchParams({start, end}), '_blank', 'noopener');
+      exportDialog.close();
     });
   });
 

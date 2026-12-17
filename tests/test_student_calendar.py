@@ -53,13 +53,14 @@ def read(response):
     return [p.extract_text() for p in pdf.pages]
 
 
-def test_document_and_week_links_download_current_online_dates_only(assigned):
+def test_document_and_week_links_open_current_online_dates_only(assigned):
     for source in ('/espace/documents', '/espace/planning'):
         page = assigned.get(source)
         assert page.status_code == 200
-        assert BeautifulSoup(page.data,'html.parser').select_one(f'a[href="{DOWNLOAD}"]')
-    response = assigned.get(DOWNLOAD)
-    assert response.headers['Content-Disposition'].startswith('attachment;')
+        assert BeautifulSoup(page.data,'html.parser').select_one(f'a[href="{URL}"][target="_blank"]')
+    response = assigned.get(URL)
+    assert assigned.get(DOWNLOAD).headers['Content-Disposition'].startswith('inline;')
+    assert response.headers['Content-Disposition'].startswith('inline;')
     assert 'Calendrier_MOS_DUPONT_Alice_2026-2028.pdf' in response.headers['Content-Disposition']
     first, second = read(response)
     for page in (first, second):
@@ -145,8 +146,8 @@ def test_preview_preserves_the_admin_scope(assigned, monkeypatch):
     assert preview.get(link+URL).status_code == 403
     auth(preview)
     for source in ('/espace/documents','/espace/planning'):
-        assert link+DOWNLOAD in preview.get(link+source).text
-    page, = read(preview.get(link+DOWNLOAD))
+        assert link+URL in preview.get(link+source).text
+    page, = read(preview.get(link+URL))
     assert 'Bob MARTIN' in page and 'BTS MCO' in page and 'DUPONT' not in page
     assert 'Entreprise test' not in page and 'Alice' not in page
     assert preview.get(DOWNLOAD).status_code == 302

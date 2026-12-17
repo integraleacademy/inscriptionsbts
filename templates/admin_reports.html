@@ -1,9 +1,9 @@
 {% extends 'base.html' %}
 {% from 'ui_icons.html' import icon %}
-{% block page_styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/admin-reports.css') }}?v=4">{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/admin-reports.css') }}?v=5">{% endblock %}
 {% macro export_link(file, label, cid=None, primary=False) %}
-  <a class="rc-btn{% if primary %} rc-primary{% endif %}" data-export
-     href="{{ url_for('admin_grade_export', document=file, promotion=promotion.id, semestre=term.number, etudiant=cid) }}">{{ icon('download') }}{{ label }}</a>
+  <a class="rc-btn{% if primary %} rc-primary{% endif %}" data-export target="_blank" rel="noopener"
+     href="{{ url_for('admin_grade_export', document=file, promotion=promotion.id, semestre=term.number, etudiant=cid) }}">{{ icon('file') }}{{ label }}</a>
 {% endmacro %}
 {% macro hidden_fields(action) %}
   <input type="hidden" name="csrf_token" value="{{ campus_csrf() }}">
@@ -28,14 +28,13 @@
     </div>
     {% elif report and report.eligible %}
     <div class="rc-batch">
-      {{ export_link('promotion.zip', 'Télécharger les bulletins (' ~ report.eligible ~ ')', primary=True) }}
-      <p>Un PDF par étudiant dans un fichier ZIP.</p>
+      {{ export_link('promotion.pdf', 'Ouvrir les bulletins (' ~ report.eligible ~ ')', primary=True) }}
     </div>
     {% endif %}
   </header>
 
   {% if concerns %}
-  <details class="rc-panel rc-release">
+  <details class="rc-panel rc-release rc-alert">
     <summary>Signalements à traiter · Toutes les promotions ({{ concerns|length }})</summary>
     {% for c in concerns %}
     <article>
@@ -51,7 +50,7 @@
   </details>
   {% endif %}
 
-  {% if term and (download or jobs) %}
+  {% if term and configured and (download or jobs) %}
   <div id="rc-ai" data-download="{{ download or '' }}" data-csrf="{{ campus_csrf() }}"
        data-start="{{ term.start }}" data-end="{{ term.end }}" data-ready="{{ 1 if configured else 0 }}">
     {% if configured %}
@@ -60,16 +59,11 @@
       {% endfor %}
     {% endif %}
     <div class="rc-info rc-line" id="rc-progress" role="status" {% if configured and not download %}hidden{% endif %}>
-      {% if not configured %}
-        <span>L’IA n’est pas connectée. Les bulletins restent disponibles avec les appréciations déjà enregistrées.</span>
-        <a class="rc-link" href="/admin/parametres#openai">Configurer OpenAI</a>
-      {% else %}
         <span id="rc-message">Préparation des appréciations…</span>
         <button type="button" class="rc-btn" id="rc-retry" hidden>Réessayer</button>
-        {% if download %}<a class="rc-link" id="rc-skip" href="{{ download }}&amp;sans_ia=1" hidden>Télécharger sans les appréciations manquantes</a>{% endif %}
-      {% endif %}
+        {% if download %}<a class="rc-link" id="rc-skip" href="{{ download }}&amp;sans_ia=1" hidden>Ouvrir sans les appréciations manquantes</a>{% endif %}
     </div>
-    {% if download %}<noscript>Activez JavaScript pour la rédaction automatique ou <a href="{{ download }}&amp;sans_ia=1">téléchargez les bulletins sans les appréciations manquantes</a>.</noscript>{% endif %}
+    {% if download %}<noscript>Activez JavaScript pour la rédaction automatique ou <a href="{{ download }}&amp;sans_ia=1">ouvrez les bulletins sans les appréciations manquantes</a>.</noscript>{% endif %}
   </div>
   {% endif %}
 
@@ -134,7 +128,11 @@
     <div><p>Évaluations publiées</p><strong>{{ report.assignment_count }}</strong></div>
     <div><p>Moyenne de la classe</p><strong>{{ average(report.average) }}</strong></div>
   </section>
+  {% if not can_review %}<p class="rc-window">{{ icon('calendar') }} Saisie des appréciations du {{ term.appraisal_start|dmy }} au {{ term.end|dmy }}.</p>{% endif %}
   {% include '_report_publication.html' %}
+  {% if report.provisional or report.excluded or report.shared_u4 or report.draft_count %}
+  <details class="rc-context">
+    <summary>Vérifier les coefficients et les évaluations{% if report.draft_count %} · {{ report.draft_count }} en brouillon{% endif %}</summary>
   {% if report.provisional %}
     <p class="rc-warning">* Coefficient provisoire de 1 pour {{ report.provisional|join(', ') }}. Complétez le coefficient d’examen dans <a href="/admin/matieres">Matières</a>.</p>
   {% endif %}
@@ -148,32 +146,38 @@
   {% if report.draft_count %}
     <p class="rc-warning">{{ report.draft_count }} évaluation{{ 's' if report.draft_count > 1 }} en brouillon. Seuls les résultats publiés par les formateurs figurent dans les relevés et bulletins.</p>
   {% endif %}
+  </details>
+  {% endif %}
   {% if not student %}
     <section class="rc-panel rc-directory">
       <div class="rc-line">
-        <h2>Relevés de notes</h2>
+        <h2>Résultats des étudiants</h2>
         <label class="rc-search" hidden>{{ icon('search') }}<input type="search" aria-label="Rechercher un étudiant" placeholder="Rechercher un étudiant" autocomplete="off"></label>
       </div>
       {% if not report.students %}
         <div class="rc-empty"><h3>Aucun étudiant inscrit dans cette promotion.</h3><a class="rc-link" href="{{ url_for('admin_enrollments', promotion=promotion.id) }}">Vérifier les inscriptions {{ icon('arrow') }}</a></div>
       {% else %}
-        {% if not report.eligible %}
-          <p class="rc-info">Aucun résultat publié pour ce semestre. Ouvrez un relevé pour préparer les appréciations ou téléchargez un aperçu du bulletin.</p>
-        {% elif report.eligible < report.students|length %}
-          <p class="rc-info">Le fichier ZIP contient uniquement les bulletins avec au moins une note, une absence à une évaluation ou une dispense.</p>
-        {% endif %}
+        {% if not report.eligible %}<p class="rc-info">Aucun résultat publié pour ce semestre. Vous pouvez déjà consulter les aperçus.</p>{% endif %}
+        <div class="rc-status-tabs" role="group" aria-label="Filtrer les résultats" hidden>
+          {% for value,label in [('all','Tous'), ('waiting','Sans résultat'),('draft','Non publiés'),('changed','À republier'),('published','Publiés')] %}
+          <button type="button" aria-pressed="{{ 'true' if not loop.index0 else 'false' }}" data-filter="{{ value }}">{{ label }} <span></span></button>
+          {% endfor %}
+        </div>
         <table class="rc-table">
-          <thead><tr><th>Étudiant</th><th>Notes</th><th>Moyenne</th><th>Appréciation générale</th><th><span class="sr-only">Documents</span></th></tr></thead>
+          <thead><tr><th>Étudiant</th><th>Notes</th><th>Moyenne</th><th>Publication</th><th><span class="sr-only">Documents</span></th></tr></thead>
           <tbody>
           {% for s in report.students %}
             {% set detail = url_for('admin_reports', promotion=promotion.id, semestre=term.number, etudiant=s.id) %}
-            <tr data-student="{{ s.name }}">
+            <tr data-student="{{ s.name }}" data-state="{{ 'changed' if s.revised else 'published' if s.issued else 'draft' if s.eligible else 'waiting' }}">
               <th scope="row"><a href="{{ detail }}">{{ s.name }}</a></th>
               <td data-label="Notes">{{ s.count }}</td>
               <td data-label="Moyenne"><b>{{ average(s.average) }}</b></td>
-              <td data-label="Appréciation">{% if s.issued %}<small>{{ "À republier" if s.revised else "Publié" }} · {{ s.issued|dmy }}</small><br>{% endif %}<span data-summary-for="{{ s.id }}" class="rc-pill {{ 'rc-done' if s.overall }}">{{ 'Personnalisée' if s.manual else 'Rédigée par l’IA' if s.overall else 'Automatique à l’ouverture' if s.fingerprint and configured else 'À rédiger' if s.fingerprint else 'En attente de résultats' }}</span></td>
+              <td data-label="Publication">
+                <span class="rc-pill {{ 'rc-change' if s.revised else 'rc-done' if s.issued }}">{{ 'À republier' if s.revised else 'Publié le ' ~ (s.issued|dmy) if s.issued else 'Non publié' if s.eligible else 'Sans résultat' }}</span>
+                {% if can_review and s.eligible %}<small data-summary-for="{{ s.id }}">{{ 'Appréciation rédigée' if s.overall else 'Sans appréciation générale' }}</small>{% endif %}
+              </td>
               <td><div class="rc-actions">
-                <a class="rc-link" href="{{ detail }}" aria-label="Voir le relevé de {{ s.name }}">Voir le relevé {{ icon('arrow') }}</a>
+                <a class="rc-link" href="{{ detail }}" aria-label="Voir le relevé de {{ s.name }}">Ouvrir {{ icon('arrow') }}</a>
                 {{ export_link('bulletin.pdf', 'Bulletin PDF' if s.eligible else 'Aperçu PDF', s.id) }}
               </div></td>
             </tr>
@@ -185,18 +189,20 @@
     </section>
   {% else %}
     {% if not student.eligible %}<p class="rc-info">Aucun résultat publié pour cet étudiant. L’aperçu permet de vérifier le bulletin avant la saisie des notes.</p>{% endif %}
+    {% if can_review %}
     <form method="post" id="rc-comments" action="{{ url_for('admin_reports', promotion=promotion.id, semestre=term.number, etudiant=student.id) }}">
       {{ hidden_fields('appreciations') }}
       <input type="hidden" name="version" value="{{ student.version }}">
+      {% endif %}
       <div class="rc-line rc-subject-head">
         <h2>Résultats par matière</h2>
         <div class="rc-actions">
-          <a class="rc-link" href="#bilan">{{ icon('edit') }} Appréciation générale</a>
-          <a class="rc-link" href="{{ url_for('admin_candidate_sheet', cid=student.id) }}#pedagogie">Fiche de l’étudiant {{ icon('arrow') }}</a>
+          {% if can_review %}<a class="rc-link" href="#bilan">{{ icon('edit') }} Appréciation générale</a>{% endif %}
+          {% if not g.campus_test_time %}<a class="rc-link" href="{{ url_for('admin_candidate_sheet', cid=student.id) }}#pedagogie">Fiche de l’étudiant {{ icon('arrow') }}</a>{% endif %}
         </div>
       </div>
       {% for row in student.subjects %}
-        <details class="rc-panel rc-subject" {% if row.grades or row.comment %}open{% endif %}>
+        <details class="rc-panel rc-subject">
           <summary>
             <span>{{ row.subject.name }}<small>{{ 'Épreuve commune ' ~ row.subject.shared_unit if row.subject.shared_unit else 'Coef. matière ' ~ row.subject.display_coef }} · {{ row.subject.trainers or 'Aucun formateur renseigné' }}</small></span>
             <span>{{ average(row.average) }}<small>Classe · {{ grade_number(row.subject.average) }}</small></span>
@@ -209,11 +215,14 @@
             {% if g.comment %}<p class="rc-comment">{{ g.comment }}</p>{% endif %}
           </div>
           {% else %}<p class="rc-muted">Aucune évaluation publiée pour cette matière.</p>{% endfor %}
+          {% if can_review %}
           <label class="rc-field">Appréciation du bulletin · {{ row.subject.name }}
             <textarea name="matiere_{{ row.subject.id }}" maxlength="500" rows="2" placeholder="Appréciation du semestre pour cette matière (facultatif)">{{ row.comment }}</textarea>
           </label>
+          {% elif row.comment %}<p class="rc-comment">{{ row.comment }}</p>{% endif %}
         </details>
       {% else %}<p class="rc-info">Aucune matière au planning ni évaluation publiée sur cette période.</p>{% endfor %}
+      {% if can_review %}
       <section id="bilan" class="rc-panel rc-general">
         <div class="rc-line">
           <h2><label for="rc-overall">Appréciation générale du bulletin</label></h2>
@@ -225,9 +234,9 @@
             <button class="rc-btn rc-primary" type="submit">Enregistrer les appréciations</button>
           </div>
         </div>
-        <label class="rc-mode"><input id="rc-auto" type="checkbox" name="automatique" value="1" {% if not student.manual %}checked{% endif %}> Rédaction automatique par l’IA</label>
-        <p id="rc-mode-help">Une note publiée, un commentaire sur un devoir ou une appréciation dans une seule matière suffit pour générer un texte. Décochez la case pour le personnaliser.</p>
-        {% if not configured %}<p><a href="/admin/parametres#openai">Configurer OpenAI pour générer une appréciation</a></p>{% endif %}
+        <label class="rc-mode"><input id="rc-auto" type="checkbox" name="automatique" value="1" {% if not student.manual and configured %}checked{% endif %} {% if not configured %}disabled{% endif %}> Rédaction automatique par l’IA</label>
+        <p id="rc-mode-help">{% if configured %}Une seule note ou appréciation suffit. Décochez la case pour écrire votre propre texte.{% elif g.campus_test_time %}En mode test, la saisie est manuelle.{% else %}Saisissez votre appréciation ci-dessous.{% endif %}</p>
+        {% if not configured and not g.campus_test_time %}<p><a href="/admin/parametres#openai">Configurer OpenAI pour générer une appréciation</a></p>{% endif %}
         <p id="rc-proposal-status" role="status" hidden></p>
         <div id="rc-proposal" hidden>
           <h3>Proposition de l’IA</h3>
@@ -246,9 +255,10 @@
         <button class="rc-btn rc-primary" type="submit">Enregistrer les appréciations</button>
       </div>
     </form>
+    {% elif student.overall %}<p class="rc-info">{{ student.overall }}</p>{% endif %}
   {% endif %}
-    <p class="rc-method">Les notes publiées sont ramenées sur 20. Chaque devoir compte selon son coefficient dans la moyenne de sa matière. La moyenne générale est ensuite calculée avec les coefficients d’examen des matières notées. Les absences, les dispenses et les travaux non notés ne comptent pas. La moyenne de la classe est la moyenne des résultats individuels.</p>
+    <details class="rc-context"><summary>Comment les moyennes sont-elles calculées ?</summary><p class="rc-method">Les notes publiées sont ramenées sur 20. Chaque devoir compte selon son coefficient dans la moyenne de sa matière. La moyenne générale est ensuite calculée avec les coefficients d’examen des matières notées. Les absences, les dispenses et les travaux non notés ne comptent pas. La moyenne de la classe est la moyenne des résultats individuels.</p></details>
   {% endif %}
 </div>
-<script src="{{ url_for('static', filename='js/admin-reports.js') }}?v=4" defer></script>
+<script src="{{ url_for('static', filename='js/admin-reports.js') }}?v=5" defer></script>
 {% endblock %}

@@ -144,6 +144,7 @@
     if (!state.documents.length) list.append(el('p', 'Aucun document partagé pour le moment.', 'teach-empty'));
     state.documents.forEach(doc => {
       const row = el('div', undefined, 'teach-document-row'), link = el('a', doc.filename);
+      link.target = '_blank'; link.rel = 'noopener';
       link.href = portalRoot + '/formateur/documents/' + encodeURIComponent(doc.id);
       const remove = el('button', 'Retirer', 'teach-button subtle'); remove.type = 'button'; remove.dataset.deleteDocument = doc.id;
       row.append(link, el('small', Math.round(doc.size / 1024) + ' Ko'), remove); list.append(row);

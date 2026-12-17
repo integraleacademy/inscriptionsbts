@@ -14,7 +14,7 @@
 {% set is_admin_settings = request.path == '/admin/parametres' or request.endpoint == 'admin_student_wallet' %}
 {% set is_planning_catalog = request.path in ['/admin/matieres', '/admin/salles'] %}
 {% set is_portal_planning = request.endpoint in ['trainer_planning', 'student_planning'] %}
-{% set is_admin = (request.path.startswith('/admin') and 'login' not in request.path) or request.path.startswith('/parcoursup') %}
+{% set is_admin = not g.campus_test_time and ((request.path.startswith('/admin') and 'login' not in request.path) or request.path.startswith('/parcoursup')) %}
 {% set is_student_portal = portal_path.startswith('/espace/') and (not is_student_auth or request.endpoint == 'student_change_password') %}
 {% set has_student_navigation = is_student_portal and student_session and (request.endpoint != 'espace_candidat' or (row and student_session.candidate_id == row.id)) %}
 {% set show_bts_contact = has_student_navigation or is_student_auth or is_trainer_space or is_company_auth or request.endpoint == 'company_dashboard' %}
@@ -106,8 +106,10 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
   <script defer src="{{ url_for('static',filename='js/academy-portals.js') }}?v=4"></script>
   {% endif %}
   {% if welcome_role %}
-  <link rel="stylesheet" href="{{ url_for('static',filename='css/campus-welcome.css') }}?v=2">
-  <script defer src="{{ url_for('static',filename='js/campus-welcome.js') }}?v=2"></script>
+  <link rel="stylesheet" href="{{ url_for('static',filename='css/home-layout.css') }}?v=1">
+  <script defer src="{{ url_for('static',filename='js/home-layout.js') }}?v=1"></script>
+  <link rel="stylesheet" href="{{ url_for('static',filename='css/campus-welcome.css') }}?v=3">
+  <script defer src="{{ url_for('static',filename='js/campus-welcome.js') }}?v=3"></script>
   {% endif %}
   {% if is_portal_planning or (request.endpoint=='company_dashboard' and active_tab=='planning') %}
   <link rel="stylesheet" href="{{ url_for('static',filename='css/academy-week.css') }}?v=1">
@@ -118,7 +120,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
   <meta name="theme-color" content="#23364e">
   <meta name="apple-mobile-web-app-capable" content="yes">
   {% endif %}
-  {% if g.campus_test_time or request.endpoint=='admin_tests' %}<link rel="stylesheet" href="{{ url_for('static',filename='css/campus-tests.css') }}?v=1">{% endif %}
+  {% if g.campus_test_time or request.endpoint=='admin_tests' %}<link rel="stylesheet" href="{{ url_for('static',filename='css/campus-tests.css') }}?v=2">{% endif %}
 </head>
 
 <body {% if g.campus_test_time %}data-test-root="{{ request.script_root }}" data-test-clock="{{ g.campus_test_time.isoformat() }}" {% elif planning_sync_config %}data-planning-sync-url="{{ planning_sync_config.url }}" data-planning-sync-revision="{{ planning_sync_config.revision }}"{% endif %} class="academy-ui {% if has_student_navigation or is_trainer_portal or request.endpoint == 'company_dashboard' %}ia-portal {% endif %}{% if daily_login %}daily-login-page daily-role-{{ daily_login.role }} daily-tone-{{ daily_login.tone }}{% endif %} {% if is_student_auth %}student-auth-page{% endif %} {% if has_student_navigation %}student-portal-page{% endif %} {% if is_trainer_space %}trainer-space-page{% endif %} {% if is_trainer_portal %}trainer-portal-page{% endif %} {% if is_admin %}workspace-page{% endif %} {% block body_class %}{% endblock %}">
@@ -149,7 +151,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
   {% if g.campus_test_time %}
   <nav class="ia-test-bar" aria-label="Profils fictifs">
     <strong>TEST · 21/01/2027 à 10 h</strong>
-    {% for link,name in [('/espace/mon-dossier','Étudiante'),('/formateur','Formatrice'),('/entreprise','Entreprise')] %}
+    {% for link,name in [('/admin/bulletins','Notes et bulletins'),('/espace/mon-dossier','Étudiante'),('/formateur','Formatrice'),('/entreprise','Entreprise')] %}
     <a href="{{ request.script_root }}{{ link }}" {% if request.path.split('/')[1]==link.split('/')[1] %}aria-current="true"{% endif %}>{{ name }}</a>
     {% endfor %}
     <a href="/admin/tests">Quitter le test</a>
@@ -189,7 +191,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
     <script src="{{ url_for('static', filename='js/subject-catalog.js') }}?v=4" defer></script>
     {% else %}
     <script src="{{ url_for('static', filename='js/planning-catalog.js') }}?v=7" defer></script>
-    {% if request.path == '/admin/salles' %}<script src="{{ url_for('static', filename='js/room-schedule.js') }}?v=17" defer></script><script src="{{ url_for('static', filename='js/room-promotions.js') }}?v=4" defer></script>{% endif %}
+    {% if request.path == '/admin/salles' %}<script src="{{ url_for('static', filename='js/room-schedule.js') }}?v=18" defer></script><script src="{{ url_for('static', filename='js/room-promotions.js') }}?v=4" defer></script>{% endif %}
     {% endif %}
   {% elif is_portal_planning %}
     <script src="{{ url_for('static', filename='js/portal-planning.js') }}?v=2" defer></script>

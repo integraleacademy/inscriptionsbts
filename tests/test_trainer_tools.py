@@ -2,7 +2,8 @@
 import json
 import re
 import subject_references
-from test_teaching import env, logged, portal_db
+from test_teaching import logged, portal_db
+from test_trainer_reports import env, base_env
 from test_gradebook import grades, create, page_state
 from test_report_appreciations import answer
 from test_trainer_reports import (BOOK, HEADERS, BASE, SCOPE, change, assessment,

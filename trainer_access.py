@@ -764,7 +764,7 @@ def register_trainer_access(app, db_connect, send_mail, require_admin, *, upload
                 (secrets.token_urlsafe(18),trainer['id'],cid,people[0]['promotion_id'],category,content,
                  datetime.now(timezone.utc).isoformat()))
             conn.commit()
-        flash('Signalement transmis à l’équipe BTS dans son espace de suivi.', 'success')
+        flash('Signalement enregistré dans « Notes et bulletins ». Aucun e-mail envoyé.', 'success')
         return go('trainer_dashboard')
 
     @app.get('/formateur/etudiants/<candidate_id>/photo')

@@ -11,7 +11,7 @@
   <main class="presentation">
     <header>
       <h1>Carte d’étudiant des métiers</h1>
-      <a href="{{ pdf_url }}">Ouvrir le PDF</a>
+      <a target="_blank" rel="noopener" href="{{ pdf_url }}">Ouvrir le PDF</a>
     </header>
     <input class="control" type="radio" name="face" id="recto" aria-label="Recto" {% if initial_face == 'recto' %}checked{% endif %}>
     <input class="control" type="radio" name="face" id="verso" aria-label="Verso" {% if initial_face == 'verso' %}checked{% endif %}>

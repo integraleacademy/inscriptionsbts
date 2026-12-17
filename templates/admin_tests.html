@@ -9,7 +9,7 @@
   </header>
   <div class="tests-grid">
     {% for path,role,name,symbol,description in [
-      ('espace/mon-dossier','Étudiante','Camille LEROY','person','Consulter ses notes, son bulletin, ses absences et ses retards.'),
+      ('espace/mon-dossier','Étudiante','Camille LEROY','person','Présenter sa carte, consulter ses notes, ses documents et ses absences.'),
       ('formateur','Formatrice','Lucie BERNARD','book','Faire l’appel, remplir le cahier de texte et publier les notes de Camille et de Noé MARTIN.'),
       ('entreprise','Entreprise','Horizon Sécurité','briefcase','Vérifier le planning, les absences et les résultats de Camille depuis le compte de son employeur.')] %}
     <a href="/admin/tests/{{ path }}">
@@ -20,6 +20,11 @@
     </a>
     {% endfor %}
   </div>
+  <section>
+    <h2>Publier les résultats de Camille</h2>
+    <p>Ouvre <a href="/admin/tests/admin/bulletins?promotion=mos&amp;semestre=1&amp;etudiant=camille">Notes et bulletins en mode test</a>. Après publication, vérifie que le relevé et le bulletin apparaissent dans <a href="/admin/tests/espace/resultats">les résultats de Camille</a>. Tu peux ensuite retirer la publication.</p>
+    <p><a href="/admin/tests/espace/documents#ma-carte">Voir la carte étudiante et le certificat de Camille</a></p>
+  </section>
   <section>
     <h2>Essayer le suivi d’une absence</h2>
     <p>Dans l’espace de Lucie, ouvre <a href="/admin/tests/formateur/cours/cours-21#appel">l’appel de 9 h</a>. Indique que Camille est absente et valide. Consulte ensuite le relevé de <a href="/admin/tests/espace/absences">Camille</a> ou celui de <a href="/admin/tests/entreprise?tab=attendance">son entreprise</a>. Noé n’a pas d’entreprise et n’apparaît pas chez Horizon Sécurité.</p>

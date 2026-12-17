@@ -34,18 +34,22 @@
       </section>
     </div>
     <section class="sr-box sr-docs">
-      <div><h3>{{ 'Bulletin du semestre ' ~ current.number if approved else 'Bulletin en attente de publication' }}</h3>
-      {% if approved %}<p>Validé par la direction le {{ date_fr(approved.date) }} · Moyenne du bulletin {{ num(approved.student.average) }}{{ ' / 20' if approved.student.average is not none }}</p>
-      {% elif employer %}<p>Les appréciations seront visibles après validation du bulletin si toutes ses évaluations relèvent de la période de rattachement.</p>
-      {% else %}<p>Les appréciations du semestre seront disponibles dès que la direction aura publié ton bulletin.</p>{% endif %}</div>
+      <div><h3>{{ 'Documents du semestre ' ~ current.number if approved else 'Relevé et bulletin en attente de publication' }}</h3>
+      {% if approved %}<p>Publiés par la direction le {{ date_fr(approved.date) }} · Moyenne validée {{ num(approved.student.average) }}{{ ' / 20' if approved.student.average is not none }}</p>
+      {% elif employer %}<p>Ces documents seront accessibles après publication si la période de rattachement couvre toutes les évaluations.</p>
+      {% else %}<p>Tu pourras ouvrir ton relevé de notes et ton bulletin dès que la direction les aura publiés. Les notes de tes devoirs restent dans « Devoirs et notes ».</p>{% endif %}</div>
+      {% if approved %}
       <div class="sr-actions">
-        {% if results.has_detail %}<a class="sr-button" href="{{ base ~ current.number }}&amp;document=releve.pdf">{{ icon('download') }} Relevé de notes PDF</a>{% endif %}
-        {% if approved %}<a class="sr-button sr-main" href="{{ base ~ current.number }}&amp;document=bulletin.pdf">{{ icon('download') }} Bulletin PDF</a>{% endif %}
+        <a class="sr-button" target="_blank" rel="noopener" href="{{ base ~ current.number }}&amp;document=releve.pdf">{{ icon('file') }} Relevé de notes PDF ↗</a>
+        <a class="sr-button sr-main" target="_blank" rel="noopener" href="{{ base ~ current.number }}&amp;document=bulletin.pdf">{{ icon('file') }} Bulletin PDF ↗</a>
       </div>
+      {% endif %}
       {% if approved and approved.student.overall %}<div class="sr-general"><h3>Appréciation générale</h3><p>{{ approved.student.overall }}</p></div>{% endif %}
     </section>
-    <h3 class="sr-section">Résultats par matière</h3>
-    {% if not results.has_detail %}<p>Aucun résultat publié pour ce semestre.</p>{% endif %}
+    {% if approved or employer %}
+    {% if approved and not employer %}{% set person = approved.student %}{% endif %}
+    <h3 class="sr-section">Résultats par matière{% if approved and not employer %} · Relevé publié le {{ date_fr(approved.date) }}{% endif %}</h3>
+    {% if not results.has_detail and not approved %}<p>Aucun résultat publié pour ce semestre.</p>{% endif %}
     {% for row in person.subjects %}
       {% set subject = row.subject %}
       {% set comment = approved.comments.get(subject.id) if approved else '' %}
@@ -61,5 +65,6 @@
     {% if person.units.get('U4') %}<p>En BTS CI, les deux matières de l’épreuve U4 donnent une seule moyenne de {{ num(person.units.U4.average) }} sur 20, de coefficient 7.</p>{% endif %}
     {% if results.report.excluded %}<p class="sr-method">Les matières de coefficient zéro sont exclues de la moyenne générale.</p>{% endif %}
     <p class="sr-method">Les notes sont ramenées sur 20 et pondérées par le coefficient du devoir. Les moyennes par matière comptent ensuite selon leur coefficient d’examen. Les absences, les dispenses et les travaux non notés ne comptent pas.{% if results.report.provisional %} * Coefficient provisoire.{% endif %}</p>
+    {% endif %}
   {% endif %}
 </section>

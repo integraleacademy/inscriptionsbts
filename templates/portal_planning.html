@@ -9,7 +9,7 @@
   <header class="ia-sheet-head">
     <div><h1>Mon planning</h1>{% if schedule.promotion_label %}<small>{{ schedule.promotion_label }}</small>{% endif %}</div>
     <div class="ia-sheet-tools">
-      {% if not is_teacher and schedule.calendar %}<a href="{{ url_for('student_calendar_document', download=1) }}">{{ icon('download') }} Calendrier d’alternance · PDF</a>{% endif %}
+      {% if not is_teacher and schedule.calendar %}<a target="_blank" rel="noopener" href="{{ url_for('student_calendar_document') }}">{{ icon('file') }} Calendrier d’alternance · PDF</a>{% endif %}
       {% if schedule.pdf_url %}<a href="{{ g.student_preview_prefix }}{{ schedule.pdf_url }}" target="_blank" rel="noopener">{{ icon('file') }} {{ 'Ouvrir le PDF' if is_teacher else 'Planning de la semaine · PDF' }}</a>{% endif %}
     </div>
   </header>

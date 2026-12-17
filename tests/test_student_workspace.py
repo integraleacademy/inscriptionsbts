@@ -137,7 +137,7 @@ def test_files_private_scoped_and_persist_outside_dossier_cleanup(env):
         doc=dict(conn.execute('SELECT * FROM absence_files').fetchone())
     path='/espace/absences/documents/'+doc['id']
     assert owner.get(path).status_code==200
-    assert 'attachment' in owner.get(path).headers['Content-Disposition']
+    assert 'inline' in owner.get(path).headers['Content-Disposition']
     assert owner.get(path).data.startswith(b'%PDF-')
     assert student(env,'s2').get(path).status_code==404
     assert env[0].test_client().get(path).status_code==403
