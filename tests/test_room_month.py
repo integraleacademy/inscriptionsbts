@@ -68,3 +68,18 @@ def test_public_paris_calendar_limits_data_to_dated_room(app, client, db, monkey
     assert all(v is None for v in public.get(endpoint, query_string={'mois': '2026-12'}).json['days'].values())
     assert public.get(endpoint, query_string={'mois': '2099-01'}).status_code == 400
     assert public.get(BASE + '/rooms/disponibilites').status_code == 403
+
+
+def test_week_only_offers_real_rooms_and_keeps_old_assignments_visible(client,db):
+    url = BASE+'/rooms/schedule?start=2027-01-04&end=2027-01-10'
+    with db() as conn:
+        conn.execute("INSERT INTO planning_rooms VALUES('r4','Salle à définir',1)")
+    empty = client.get(url).json
+    assert all(r['id']!='r4' for r in empty['rooms'] + empty['room_periods'])
+    assert reserve(client).status_code==200
+    with db() as conn:
+        conn.execute("UPDATE planning_room_reservations SET room_id='r4' WHERE room_id='r2'")
+    data = client.get(url).json
+    assert next(r for r in data['rooms'] if r['id']=='r4')['placeholder']
+    assert all(r['id']!='r4' for r in data['room_periods'])
+    assert any(slot['room_id']=='r4' for slot in data['reservations'])

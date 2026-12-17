@@ -188,7 +188,7 @@
       return;
     }
     const [hour, mins] = timeField.value.split(':').map(Number), minute = 60*hour + mins;
-    const items = rooms.filter(r => validOn(r,day));
+    const items = rooms.filter(r => !r.placeholder && validOn(r,day));
     const list = document.createDocumentFragment();
     let free = 0, occupied = 0;
     for (const room of items) {
@@ -307,7 +307,7 @@
           });
           cell.append(card);
         }
-        if (room.id && room.active) {
+        if (room.id && room.active && !room.placeholder) {
           const create = node('button', bookings.length ? '+ Ajouter un créneau' : 'Libre · + Réserver', 'room-create' + (bookings.length ? '' : ' room-free'));
           create.type = 'button'; create.setAttribute('aria-label', 'Créer un créneau · ' + room.name + ' · ' + label(day));
           cell.classList.add('room-can-create'); cell.append(create);
@@ -318,7 +318,7 @@
     }
     table.append(body); updateSelection();
     const conflicts = reservations.filter(b => b.conflict).length;
-    let status = new Set(rooms.map(r => r.id)).size + ' salle(s) · ' + reservations.length + ' réservation(s) · du ' + frenchDate(start) + ' au ' + frenchDate(add(start, 6)) + '.';
+    let status = new Set(rooms.filter(r=>!r.placeholder).map(r => r.id)).size + ' salle(s) · ' + reservations.length + ' réservation(s) · du ' + frenchDate(start) + ' au ' + frenchDate(add(start, 6)) + '.';
     if (conflicts) status += ' ⚠ ' + conflicts + ' réservation(s) en chevauchement à corriger.';
     if (!result.connected) status += ' Liaison avec les sessions non configurée.';
     else if (!result.ready) status += ' Première synchronisation des sessions nécessaire.';
@@ -375,7 +375,7 @@
   function dropTarget(cell) {
     const booking = dragging?.booking, bookings = dragging?.bookings;
     const room = rooms.find(r => r.id && r.id === cell?.dataset.roomId && validOn(r, cell.dataset.date));
-    if (!booking || !room?.active) return {message: 'Choisissez une salle active.'};
+    if (!booking || !room?.active || room.placeholder) return {message: 'Choisissez une salle active.'};
     if (cell.dataset.date !== booking.date) return {message: 'Restez dans la colonne du ' + frenchDate(booking.date) + ' pour changer uniquement la salle.'};
     if (bookings.every(b => b.room_id === room.id)) return {message: (bookings.length > 1 ? 'Tous ces créneaux sont déjà affectés à ' : 'Ce créneau est déjà affecté à ') + room.name + '.'};
     if (bookings.some(b => !roomPeriods.some(r => r.id === room.id && validOn(r, b.date)))) return {message: 'Cette salle est fermée pour une partie de la sélection.'};

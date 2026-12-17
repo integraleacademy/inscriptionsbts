@@ -453,7 +453,14 @@ def register(app, connect, guard, result, fail, transact, serializer):
             with closing(connect()) as conn:
                 from planning_room_calendar import snapshot
                 conn.execute('BEGIN')
-                return result(snapshot(conn,start.isoformat(),end.isoformat()),sync_warning=warning)
+                data = snapshot(conn,start.isoformat(),end.isoformat())
+                # Match monthly availability. Keep old bookings accessible for
+                # reassignment without counting placeholder labels as capacity.
+                used = {slot['room_id'] for slot in data['reservations']}
+                data['room_periods'] = [r for r in data['room_periods'] if is_physical_room(r['name'])]
+                data['rooms'] = [r if is_physical_room(r['name']) else dict(r,placeholder=True)
+                                 for r in data['rooms'] if r['id'] in used or is_physical_room(r['name'])]
+                return result(data,sync_warning=warning)
         except PlanningError as exc:
             return fail(exc)
 

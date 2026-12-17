@@ -19,6 +19,7 @@ async function fixture(unassigned = false, dated = false) {
     base('course:untouched', '07', 'r1'), base('course:next-week', '11', 'r2'),
     base('unavailable:closed', '05', 'r3', {source: 'unavailable', formation: 'UNAVAILABLE', title: 'Travaux'})];
   const rooms = ['r1', 'r2', 'r3', 'r4', 'r5'].map(id => ({id, name: 'Salle ' + id, active: id !== 'r4'}));
+  rooms.push({id:'pending-room',name:'Salle à définir',active:true,placeholder:true});
   if (dated) {
     rooms.push({id:'old',name:'Annexe Vernèdes',active:true,valid_before:'2027-01-01'},
       {id:'paris',name:'Atelier Modulable Paris',active:true,valid_before:'2027-01-01'},
@@ -86,6 +87,8 @@ async function run() {
   try {
     const instant = id => f.doc.querySelector('#rooms-glance [data-room="' + id + '"]');
     const hour = time => { f.$('rooms-time').value = time; f.event(f.$('rooms-time'), 'input'); };
+    assert.equal(instant('pending-room'), null);
+    assert.ok(!f.cell('pending-room').querySelector('.room-create'));
     hour('08:15');
     assert.match(instant('r1').textContent, /Libre.*09:00/);
     hour('09:00');
