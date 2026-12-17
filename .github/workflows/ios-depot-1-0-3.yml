@@ -132,13 +132,123 @@ jobs:
           set -euo pipefail
           umask 077
           : "${UPLOAD_TOKEN:?Autorisation absente}"
-          cd "$RUNNER_TEMP/distribution"
-          if ! xcrun iTMSTransporter -m upload -jwt "$UPLOAD_TOKEN" -assetFile "$PWD/export/IntegraleAcademy.ipa" -v informational >transfer.log 2>&1; then
-            echo "::error::Échec du transfert à Apple."
-            grep -Eo '(ITMS-[0-9]+|ERROR ITMS-[0-9]+|HTTP [0-9]{3}|STATE_ERROR\.[A-Z0-9_.]+|[Tt]oken has expired|[Aa]uthentication failed|[Ii]nvalid [Tt]oken)' transfer.log | sort -u | head -8 || true
-            exit 1
-          fi
-          echo "Transfert à Apple terminé. Vérifier le traitement dans App Store Connect."
+          python3 -I - <<'PY'
+          import http.client as http
+          import json
+          import os
+          import re
+          import sys
+          import time
+          from pathlib import Path
+          from urllib.parse import urlsplit
+          from zipfile import ZipFile
+          from plistlib import loads
+          import base64
+          
+          app = '6843347477'
+          ipa = Path(os.environ['RUNNER_TEMP']) / 'distribution/export/IntegraleAcademy.ipa'
+          with ZipFile(ipa) as archive:
+              info = loads(archive.read("Payload/IntegraleAcademy.app/Info.plist"))
+          assert info['CFBundleIdentifier'] == 'com.integraleacademy.campus'
+          assert (info['CFBundleShortVersionString'], info['CFBundleVersion']) == ('1.0', '3')
+          jwt = os.environ.pop('UPLOAD_TOKEN')
+          assert json.loads(base64.urlsafe_b64decode(jwt.split('.')[1] + '==='))['exp'] > time.time() + 90
+          host = 'api.appstoreconnect.apple.com'
+          
+          def short_label(value):
+              return re.sub(r'[^a-zA-Z0-9._ -]', '', str(value))[:70]
+          
+          def request(method, path, record=None):
+              assert path.startswith(('/v1/apps/'+app+'/buildUploads','/v1/buildUploads','/v1/buildUploadFiles'))
+              headers = {'Authorization': 'Bearer ' + jwt, 'Accept': 'application/json'}
+              body = None
+              if record is not None:
+                  headers['Content-Type'] = 'application/json'
+                  body = json.dumps({'data':record}).encode()
+              client = http.HTTPSConnection(host, timeout=60)
+              try:
+                  client.request(method, path, body=body, headers=headers)
+                  reply = client.getresponse()
+                  raw = reply.read()
+                  if reply.status not in (200, 201, 202, 204):
+                      print('::error::Apple',method,path.split('?')[0].split('/')[2],reply.status)
+                      try:
+                          for error in json.loads(raw).get('errors',[])[:3]:
+                              print(short_label(error.get('code','')),short_label(error.get('title','')),short_label(error.get('source',{}).get('pointer','')))
+                      except Exception:
+                          pass
+                      raise SystemExit(1)
+                  return json.loads(raw)['data'] if raw else {}
+              finally:
+                  client.close()
+          
+          def ref(kind, identifier):
+              return {'data': {'type':kind, 'id':identifier}}
+          
+          def state(item):
+              value=item['attributes'].get('state',{})
+              return value.get('state') if isinstance(value,dict) else value
+          
+          previous = request("GET", "/v1/apps/"+app+"/buildUploads?limit=10")
+          for existing in previous:
+              a = existing['attributes']
+              if (a.get('platform'), a.get('cfBundleShortVersionString'), a.get('cfBundleVersion')) == ('IOS','1.0','3'):
+                  current = state(existing)
+                  print('Envoi 1.0 (3) déjà présent chez Apple', short_label(current))
+                  if current in ('COMPLETE','PROCESSING','ACCEPTED','UPLOAD_COMPLETE'):
+                      sys.exit(0)
+                  raise SystemExit('État à contrôler avant un nouvel envoi.')
+          print('Aucun doublon observé. Création de la demande de transfert.',flush=True)
+          upload = request('POST','/v1/buildUploads', {
+              'type':'buildUploads',
+              'attributes': {'platform':'IOS','cfBundleShortVersionString':'1.0','cfBundleVersion':'3'},
+              'relationships': {'app': ref('apps',app)}
+          })
+          size = ipa.stat().st_size
+          file = request('POST', '/v1/buildUploadFiles', {
+              'type':'buildUploadFiles',
+              'attributes': {'fileName':ipa.name,'fileSize':size,'assetType':'ASSET','uti':'com.apple.ipa'},
+              'relationships': {'buildUpload':ref('buildUploads',upload['id'])}
+          })
+          parts = sorted(file['attributes']['uploadOperations'], key=lambda p:p['offset'])
+          assert parts and sum(op['length'] for op in parts)==size
+          print('Fichier réservé chez Apple. Nombre de parties',len(parts),flush=True)
+          with ipa.open('rb') as binary:
+              for op in parts:
+                  url = urlsplit(op['url'])
+                  assert op['method']=='PUT' and url.scheme=='https' and url.hostname and not url.username
+                  assert url.port in (None,443)
+                  assert binary.tell()==op['offset'] and op['length']>0
+                  data = binary.read(op['length'])
+                  headers = {h['name']:h['value'] for h in op['requestHeaders']}
+                  assert len(data)==op['length']
+                  for attempt in range(3):
+                      conn = http.HTTPSConnection(url.hostname, timeout=85)
+                      try:
+                          conn.request('PUT',url.path+('?' + url.query if url.query else ''),body=data,headers=headers)
+                          answer=conn.getresponse()
+                          answer.read()
+                          if answer.status in (200,201,204): break
+                          print('Réponse de stockage Apple',answer.status)
+                          if answer.status<500 and answer.status!=429: raise SystemExit(1)
+                      except (OSError,http.HTTPException) as exc:
+                          print('Reprise du bloc',type(exc).__name__)
+                      finally:
+                          conn.close()
+                      time.sleep(2**attempt)
+                  else:
+                      raise SystemExit('Bloc non transmis')
+              assert binary.tell()==size
+          result = request('PATCH','/v1/buildUploadFiles/'+file['id'],{
+              'type':'buildUploadFiles','id':file['id'],'attributes':{'uploaded':True}
+          })
+          status = result.get('attributes',{}).get('assetDeliveryState') or {}
+          print('Confirmation du transfert du fichier', short_label(status.get('state','OK')),flush=True)
+          if status.get('state')=='FAILED': raise SystemExit(1)
+          progress=request('GET','/v1/buildUploads/'+upload['id'])
+          print('Réponse App Store Connect pour 1.0 (3)',short_label(state(progress)))
+          if state(progress)=='FAILED': raise SystemExit(1)
+          PY
       - name: Retirer le trousseau, le profil et les fichiers temporaires
         if: always()
         run: |
