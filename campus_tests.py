@@ -23,7 +23,7 @@ ORAL_REMINDER = 'Pense à préparer ton oral de vendredi. Les consignes sont dan
 # Only local school operations. Never proxy login, public documents, uploads,
 # AI, messaging, signers, external appointments or background jobs.
 READ = frozenset({
-    'student_dashboard', 'espace_candidat', 'student_results', 'student_documents',
+    'personal_memos', 'student_dashboard', 'espace_candidat', 'student_results', 'student_documents',
     'student_calendar_document', 'student_company', 'student_absences',
     'student_absence_detail', 'student_absence_guide', 'student_absence_bulk',
     'student_news', 'student_planning', 'student_planning_month', 'student_planning_pdf',
@@ -34,7 +34,7 @@ READ = frozenset({
     'company_attendance_csv', 'student_card_document', 'student_card_image', 'student_certificate',
     'admin_reports', 'admin_grade_export',
 })
-WRITE = frozenset({'teaching_save', 'gradebook_save', 'gradebook_grades', 'trainer_reports',
+WRITE = frozenset({'personal_memos', 'teaching_save', 'gradebook_save', 'gradebook_grades', 'trainer_reports',
                    'trainer_concern', 'student_news', 'trainer_availability_preview',
                    'trainer_availability_commit', 'admin_reports', 'resolve_teaching_concern'})
 

@@ -18,7 +18,9 @@
     <form method="post" action="{{ url_for('company_logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="co-button small">Me déconnecter</button></form>
   {% endif %}
 </header>
-{% if not students %}<section class="co-panel co-empty">{{ icon('person') }}<h2>Votre espace est prêt</h2><p>L’école ajoutera ici vos alternants une fois leur inscription confirmée.</p><a class="co-button primary" href="tel:+33422470768">Contacter l’école</a></section>
+{% if not students %}
+{% if active_tab=='students' and memo_path %}<div class="ia-home ia-company" data-home="company" data-owner="{{ company.id }}">{% include '_personal_memos.html' %}</div>{% endif %}
+<section class="co-panel co-empty">{{ icon('person') }}<h2>Votre espace est prêt</h2><p>L’école ajoutera ici vos alternants une fois leur inscription confirmée.</p><a class="co-button primary" href="tel:+33422470768">Contacter l’école</a></section>
 {% elif active_tab == 'students' %}
 {% include '_employer_overview.html' %}
 {% elif active_tab == 'results' %}

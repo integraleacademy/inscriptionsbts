@@ -13,6 +13,9 @@
 <details class="ia-shortcuts" data-dropdown>
   <summary aria-label="Accès rapides" title="Accès rapides">{{ icon('grid') }}<span>Accès rapides</span></summary>
   <nav class="ia-pop" aria-label="Accès rapides">
+    {% if memo_path %}
+      <a data-memo-link href="{{ memo_path }}{{ '/mon-dossier' if memo_path=='/espace' else '?tab=students' if memo_path=='/entreprise' else '' }}#pense-betes">{{ icon('memo') }} Mes pense-bêtes <b data-memo-due hidden></b></a>
+    {% endif %}
     {% for path,label,symbol in links %}
       <a href="{{ root }}{{ path }}">{{ icon(symbol) }} {{ label }}</a>
     {% endfor %}

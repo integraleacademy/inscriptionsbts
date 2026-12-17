@@ -1,0 +1,54 @@
+{% from 'ui_icons.html' import icon %}
+<section class="ia-box memo-board" id="pense-betes" data-widget="memos" data-label="Mes pense-bêtes"
+         data-memo-csrf="{{ student_csrf_token if memo_path=='/espace' else csrf_token }}" aria-labelledby="memo-heading">
+  <div class="ia-row">
+    <h2 id="memo-heading">Mes pense-bêtes</h2>
+    <span class="memo-private">{{ icon('memo-lock') }} {{ 'Privé pour ce compte' if memo_path=='/entreprise' else 'Privé' }}</span>
+  </div>
+  <div class="memo-actions">
+    {% for key, symbol, label, action in [('note','memo','Note','Ajouter une note'),('task','check','Tâche','Ajouter une tâche'),('reminder','bell','Rappel','Créer un rappel')] %}
+    <button type="button" data-new-memo="{{ key }}" aria-label="{{ action }}">{{ icon(symbol) }}{{ label }}</button>
+    {% endfor %}
+  </div>
+  <div class="memo-message" role="status" aria-live="polite"></div>
+  <div class="memo-list" data-memo-list></div>
+  <details data-memo-history hidden><summary></summary><div class="memo-list"></div></details>
+  <noscript>Activez JavaScript pour utiliser les pense-bêtes</noscript>
+  <template data-memo-card>
+    <div class="memo-card">
+      <div class="memo-line">
+        <input type="checkbox" class="memo-check">
+        <span class="memo-text"></span>
+        <button type="button" class="memo-icon" data-memo-edit title="Modifier">{{ icon('edit') }}</button>
+      </div>
+      <div class="memo-time" hidden>{{ icon('bell') }}<time></time>
+        <button type="button" data-memo-snooze hidden>Reporter de 10 min</button>
+      </div>
+    </div>
+  </template>
+  <dialog class="memo-editor" aria-labelledby="memo-title">
+    <form autocomplete="off">
+      <div class="memo-top"><h2 id="memo-title">Ajouter une note</h2>
+        <button type="button" class="memo-icon" data-memo-close aria-label="Fermer">{{ icon('memo-x') }}</button>
+      </div>
+      <label class="memo-field"><span data-memo-label>Ma note</span>
+        <textarea name="body" autofocus rows="4" maxlength="2000" required></textarea>
+      </label>
+      <fieldset class="memo-colors"><legend>Couleur</legend>
+        {% for color, label in [('sun','Jaune'),('mint','Vert'),('sky','Bleu'),('rose','Rose')] %}
+        <label data-tint="{{ color }}" title="{{ label }}"><input type="radio" name="color" value="{{ color }}" aria-label="{{ label }}">{{ icon('check') }}</label>
+        {% endfor %}
+      </fieldset>
+      <label class="memo-field" data-memo-date hidden><span>Rappel</span>
+        <input type="datetime-local" name="when" step="60">
+        <small>Heure de Paris · Le rappel s’affiche dans cet espace à l’heure prévue ou à la prochaine connexion{% if g.campus_test_time %}. Les rappels utilisent l’heure réelle, même en mode test{% endif %}</small>
+      </label>
+      <div class="memo-error" role="alert"></div>
+      <div class="memo-controls">
+        <button type="button" data-memo-delete hidden>Supprimer</button>
+        <button type="button" data-memo-cancel>Annuler</button>
+        <button class="memo-save" type="submit">Enregistrer</button>
+      </div>
+    </form>
+  </dialog>
+</section>

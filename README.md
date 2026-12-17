@@ -336,8 +336,10 @@ d’onglet ; une sortie avec des modifications non enregistrées est signalée.
   reste privé jusqu’à sa publication. Les étudiants consultent uniquement
   leurs propres notes publiées dans **Mes résultats** (`/espace/resultats`),
   par semestre et par matière. Les consignes et les échéances restent dans
-  **Mes devoirs** (`/espace/devoirs-notes`). La publication des relevés de
-  notes, des bulletins et des appréciations du semestre relève de la direction.
+  **Mes devoirs** (`/espace/devoirs-notes`). Le relevé PDF suit les notes
+  publiées, dans la limite de la période de rattachement pour l’entreprise.
+  Seuls le bulletin et les appréciations du semestre attendent la publication
+  par la direction. Le retrait du bulletin laisse le relevé accessible.
 - **Appréciations** (`/formateur/appreciations`) permet de rédiger le texte du
   bulletin par étudiant, matière et semestre, même avant la première note.
   Les notes publiées et les moyennes sont visibles en lecture seule. La saisie
@@ -358,6 +360,19 @@ Le worker démarre dans le processus servant `python app.py` sur Render et dispo
 SMS réel ; `TEACHING_REMINDER_WORKER_DISABLED=1` désactive explicitement le worker.
 Les tests simulent les fournisseurs OpenAI et Brevo :
 `python -m pytest -q tests/test_teaching.py`.
+
+## Pense-bêtes personnels
+
+Sur l’accueil des espaces étudiant, formateur et entreprise, le bloc déplaçable
+**Mes pense-bêtes** regroupe les notes de couleur, les tâches à cocher et les
+rappels. Chaque compte retrouve ses éléments sur ses appareils. Les aperçus
+administratifs ne donnent aucun accès à ces éléments. Les profils fictifs
+utilisent leur propre base de test.
+
+Les rappels suivent l’heure réelle de Paris, y compris dans les profils fictifs.
+Une alerte s’affiche dans l’espace à l’échéance ou à son ouverture suivante.
+L’utilisateur peut la reporter de dix minutes ou cocher la tâche terminée.
+Aucun e-mail ou SMS n’est envoyé.
 
 ## Espace étudiant : absences, justificatifs et entreprise
 

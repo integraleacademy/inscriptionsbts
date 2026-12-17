@@ -78,6 +78,7 @@
         <details data-extra-tasks {% if hub.tasks|length<=3 %}hidden{% endif %}><summary>Voir les autres actions</summary><div>{% for t in hub.tasks[3:] %}<a class="ia-item" href="{{ prefix }}{{ t.href }}"><span><b>{{ t.title }}</b><small>{{ t.detail }}</small></span>{{ icon('arrow') }}</a>{% endfor %}</div></details>
         {% if hub.pending %}<a class="ia-link" href="{{ prefix }}/espace/absences?status=pending">{{ hub.pending }} demande{{ 's' if hub.pending>1 }} en cours de traitement</a>{% endif %}
       </section>
+      {% if memo_path %}{% include '_personal_memos.html' %}{% endif %}
       <section class="ia-box ia-adviser" {% if not g.campus_test_time %}data-widget="advisor" data-label="Responsable des BTS"{% endif %}>
         <div class="ia-person"><img alt="" src="{{ url_for('static',filename='admissions/aurelie.webp') }}" width="48" height="48"><div><small>Responsable des BTS</small><b>{{ adviser.name }}</b></div></div>
         <div data-rdv role="status" hidden></div>

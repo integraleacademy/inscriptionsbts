@@ -61,6 +61,7 @@
         </details>{% endif %}
         {% if not calls and not overview.marks and not overview.appraisals %}<p class="ia-clear">{{ icon('check') }} Aucune évaluation ou appréciation en attente.</p>{% endif %}
       </section>
+      {% if memo_path %}{% include '_personal_memos.html' %}{% endif %}
       <section class="ia-box" data-widget="logbook" data-label="Cahier de texte">
         {% if overview.tracking_open %}<div class="ia-row"><h2>Cahier de texte à compléter</h2><span class="ia-number">{{ overview.waiting|length }}</span></div>
         <small>Cours terminés ces sept derniers jours</small>

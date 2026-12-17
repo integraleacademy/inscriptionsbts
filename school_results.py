@@ -101,7 +101,7 @@ def publish(conn, report, selected, action):
             [(*key,cid) for cid,_ in changes])
     conn.executemany("""INSERT INTO report_publication_log(action,promotion_id,year_start,semester,candidate_id,digest)
                       VALUES(?,?,?,?,?,?)""", [(action,*key,item[0],item[1]) for item in changes])
-    return ('Relevés et bulletins publiés' if action == 'publier' else 'Publications retirées') + f' ({len(changes)}).'
+    return ('Bulletins publiés' if action == 'publier' else 'Publications retirées') + f' ({len(changes)}).'
 
 
 def _approved(conn, group, term, cid, grant, company_id):
@@ -177,8 +177,19 @@ def personal(conn, cid, today, *, grant=None, company_id=None):
         if semester is not None or document:
             abort(404)
         return None
+    if document == 'releve.pdf':
+        # The transcript follows the published gradebook, within the same
+        # enrolment/contract dates as the screen, even after bulletin withdrawal.
+        period = replace(term, start=max(term.start, start), end=min(term.end, end))
+        live = rc.build_report(conn, group, period, today, candidate_id=cid)
+        if len(live['students']) != 1 or not live['students'][0]['eligible']:
+            abort(404)
+        student = live['students'][0]
+        student['grades'] = [g for g in student['grades']
+                             if g['counted'] or g['status'] in ('absent', 'exempt')]
+        return rc._download(live, student, document)
     approved = _approved(conn,group,term,cid,grant,company_id)
-    if document:
+    if document == 'bulletin.pdf':
         if not approved:
             abort(404)
         return rc._download(approved['report'],approved['student'],document)

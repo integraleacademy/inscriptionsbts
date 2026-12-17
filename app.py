@@ -3766,6 +3766,8 @@ render_title_journey, render_bachelor_journey = register_formation_intake(
     validate_application, guided_application_fields, security_dossier_fields, attach_formation_dossier,
     save_application_draft, admissions_available, lambda: UPLOAD_DIR, log_event)
 
+import personal_memos
+personal_memos.register(app, db)
 import campus_tests
 campus_tests.register(app, db, init_db, lambda: DATA_DIR, require_admin)
 

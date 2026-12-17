@@ -200,6 +200,18 @@ def company_access_email(link, ttl):
         security_note='Ce lien est personnel, à usage unique et valable '+('30 minutes.' if ttl == 1800 else '72 heures.'))
 
 
+def get_authenticated_company(conn):
+    auth = session.get('_company_auth')
+    if not isinstance(auth, dict) or not isinstance(auth.get('expires_at'), (int, float)) or auth['expires_at'] <= time.time():
+        session.pop('_company_auth', None)
+        return None
+    row = conn.execute('SELECT id,name,contact,email,phone,version,active,password_hash FROM companies WHERE id=?', (auth.get('company_id'),)).fetchone()
+    if not row or not row['active'] or not row['password_hash'] or row['version'] != auth.get('version'):
+        session.pop('_company_auth', None)
+        return None
+    return {k: row[k] for k in ('id', 'name', 'contact', 'email', 'phone')}
+
+
 def register_company_portal(app, db_connect, send_mail, require_admin, upload_dir=None):
     from training_programs import program_name
     app.jinja_env.globals.setdefault('program_name', program_name)
@@ -245,15 +257,7 @@ def register_company_portal(app, db_connect, send_mail, require_admin, upload_di
 
     def identity(conn):
         configured()
-        auth = session.get('_company_auth')
-        if not isinstance(auth, dict) or not isinstance(auth.get('expires_at'), (int, float)) or auth['expires_at'] <= time.time():
-            session.pop('_company_auth', None)
-            return None
-        row = conn.execute('SELECT id,name,contact,email,phone,version,active,password_hash FROM companies WHERE id=?', (auth.get('company_id'),)).fetchone()
-        if not row or not row['active'] or not row['password_hash'] or row['version'] != auth.get('version'):
-            session.pop('_company_auth', None)
-            return None
-        return {k: row[k] for k in ('id', 'name', 'contact', 'email', 'phone')}
+        return get_authenticated_company(conn)
 
     def limit(conn, kind, value, maximum):
         key = app.secret_key.encode() if isinstance(app.secret_key, str) else app.secret_key

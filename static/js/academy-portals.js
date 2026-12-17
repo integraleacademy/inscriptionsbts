@@ -2,6 +2,22 @@
   'use strict';
   const one = (selector, root = document) => root.querySelector(selector);
   const all = (selector, root = document) => Array.from(root.querySelectorAll(selector));
+  // A direct link from a notification or an assignment opens just its subject.
+  if (one('.sr-student')) {
+    const revealMark = () => {
+      if (!location.hash.startsWith('#note-')) return;
+      let id;
+      try { id = decodeURIComponent(location.hash.slice(1)); } catch { return; }
+      const mark = document.getElementById(id);
+      const subject = mark?.closest('.sr-student details.sr-subject');
+      if (subject) {
+        subject.open = true;
+        requestAnimationFrame(() => mark.scrollIntoView({block:'center'}));
+      }
+    };
+    revealMark();
+    window.addEventListener('hashchange', revealMark);
+  }
   const menus = all('[data-dropdown]');
   function closeMenus(event) {
     for (const menu of menus) {
@@ -96,6 +112,8 @@
       }
     }
     for (const lesson of all('[data-teacher-lesson]')) {
+      // Re-evaluate the boundary after closing the editor without losing the draft.
+      if (one('.memo-editor[open]')) break;
       const phase = now < Date.parse(lesson.dataset.start) ? 'before' :
         now < Date.parse(lesson.dataset.end) ? 'during' : 'after';
       // Never discard work in the directory. Re-read the server's allowed actions at a boundary.

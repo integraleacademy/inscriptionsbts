@@ -19,6 +19,8 @@
 {% set has_student_navigation = is_student_portal and student_session and (request.endpoint != 'espace_candidat' or (row and student_session.candidate_id == row.id)) %}
 {% set show_bts_contact = has_student_navigation or is_student_auth or is_trainer_space or is_company_auth or request.endpoint == 'company_dashboard' %}
 {% set welcome_role = 'student' if has_student_navigation and request.endpoint in ['espace_candidat','student_dashboard'] else 'trainer' if request.endpoint=='trainer_dashboard' else 'company' if request.endpoint=='company_dashboard' and active_tab=='students' else '' %}
+{% set memo_path = '/espace' if has_student_navigation else '/formateur' if is_trainer_portal else '/entreprise' if request.endpoint=='company_dashboard' else '' %}
+{% if g.student_preview or trainer_admin_preview or company_preview or admissions_preview or request.endpoint=='student_change_password' %}{% set memo_path = '' %}{% endif %}
 {% from '_academy_logo.html' import academy_logo %}
 <!DOCTYPE html>
 <html lang="fr">
@@ -104,7 +106,11 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
   {% endif %}
   {% if has_student_navigation or is_trainer_portal or request.endpoint == 'company_dashboard' %}
   <link rel="stylesheet" href="{{ url_for('static',filename='css/academy-portals.css') }}?v=6">
-  <script defer src="{{ url_for('static',filename='js/academy-portals.js') }}?v=4"></script>
+  <script defer src="{{ url_for('static',filename='js/academy-portals.js') }}?v=5"></script>
+  {% endif %}
+  {% if memo_path %}
+  <link rel="stylesheet" href="{{ url_for('static',filename='css/personal-memos.css') }}?v=1">
+  <script defer src="{{ url_for('static',filename='js/personal-memos.js') }}?v=1" data-memo-api="{{ request.script_root }}{{ memo_path }}/pense-betes"></script>
   {% endif %}
   {% if welcome_role %}
   <link rel="stylesheet" href="{{ url_for('static',filename='css/home-layout.css') }}?v=1">

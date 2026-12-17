@@ -117,6 +117,10 @@ def test_preview_matches_a_login_and_preserves_existing_student_session(school):
         original_identity = state['_student_auth'].copy()
     auth(student)
     preview = page(open_from_sheet(student, 'alice'))
+    # Staff see the same academic dashboard, excluding the private notebook.
+    assert not preview.select_one('#pense-betes, [data-memo-link], [data-memo-api]')
+    assert actual.select_one('#pense-betes') and actual.select_one('[data-memo-link]')
+    actual.select_one('#pense-betes').decompose()
     assert preview.select_one('.candidate-portal').get_text(strip=True) == actual.select_one('.candidate-portal').get_text(strip=True)
     assert 'Bonjour Bob' in page(open_from_sheet(student, 'bob')).h1.get_text()
     assert 'Bonjour Alice' in page(student.get('/espace/mon-dossier', follow_redirects=True)).h1.get_text()

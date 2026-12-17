@@ -2,7 +2,7 @@
 {% set validation_url = url_for('admin_reports',promotion=promotion.id,semestre=term.number,etudiant=student.id if student else None) %}
 <section class="rc-panel rc-release">
   <div class="rc-line">
-    <h2>Relevés et bulletins</h2>
+    <h2>{{ 'Publication du bulletin' if student else 'Publication des bulletins' }}</h2>
     <span class="rc-pill {{ 'rc-change' if student and student.revised else 'rc-done' if release.revoke }}">
       {% if student %}{{ 'À republier' if student.revised else 'Publié le ' ~ (student.issued|dmy) if student.issued else 'Non publié' }}
       {% else %}{{ release.revoke|length }} sur {{ report.students|length }} en ligne{% endif %}
@@ -13,9 +13,9 @@
     <button class="rc-btn" type="button" id="rc-prepare-group">Préparer les appréciations avec l’IA ({{ jobs|length }})</button>
   {% endif %}
   <details id="rc-publish">
-    <summary>{{ 'Publier le relevé et le bulletin' if student else 'Publier pour la promotion (' ~ release.entries|length ~ ')' }}</summary>
+    <summary>{{ 'Publier le bulletin' if student else 'Publier pour la promotion (' ~ release.entries|length ~ ')' }}</summary>
     <p>Semestre {{ term.number }} · {{ promotion.nom }} · {{ release.entries|length }} étudiant{{ 's' if release.entries|length!=1 }} · {{ release.employers }} accès entreprise</p>
-    <p>Le relevé, le bulletin et les appréciations seront visibles par les destinataires ci-dessous. Toute modification devra être republiée. Aucun e-mail ne sera envoyé.</p>
+    <p>Le bulletin et les appréciations seront visibles par les destinataires ci-dessous. Le relevé de notes se met à jour dès qu’un formateur publie une note. Aucun e-mail ne sera envoyé.</p>
     <div class="rc-recipients">
       {% for item in release.targets if item.eligible %}
         <div><b>{{ item.name }}</b> · {{ item.recipient or 'Étudiant uniquement' }}{% if item.revised %} · Modifié{% endif %}
@@ -27,17 +27,17 @@
       {{ hidden_fields('publier') }}
       <input type="hidden" name="empreinte" value="{{ release.token }}">
       <label><input type="checkbox" name="validation" value="oui" required> J’ai vérifié les documents et leurs destinataires.</label>
-      <button class="rc-btn rc-primary" type="submit">{{ 'Publier les deux documents' if student else 'Publier pour la promotion' }}</button>
+      <button class="rc-btn rc-primary" type="submit">{{ 'Publier le bulletin' if student else 'Publier pour la promotion' }}</button>
     </form>
   </details>
   {% endif %}
   {% if release.revoke %}
   <details>
-    <summary>{{ 'Retirer les deux documents' if student else 'Retirer les publications de la promotion' }}</summary>
+    <summary>{{ 'Retirer le bulletin' if student else 'Retirer les publications de la promotion' }}</summary>
     <form method="post" class="rc-publish-form" action="{{ validation_url }}">
       {{ hidden_fields('retirer') }}
       <input type="hidden" name="empreinte" value="{{ release.token }}">
-      <label><input type="checkbox" name="validation" value="oui" required> Retirer les relevés, bulletins et appréciations du semestre des espaces étudiant et entreprise. Les notes publiées restent visibles.</label>
+      <label><input type="checkbox" name="validation" value="oui" required> Retirer les bulletins et les appréciations du semestre. Les notes publiées et le relevé restent visibles.</label>
       <button class="rc-btn" type="submit">Confirmer le retrait ({{ release.revoke|length }})</button>
     </form>
   </details>

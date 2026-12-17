@@ -70,8 +70,9 @@ def test_demo_homework_and_results_links(campus):
     assert work.select_one('[data-gradebook]')['data-student-prefix']==ROOT
     assert work.select_one('a[href="'+ROOT+'/espace/resultats"]')
     results=BeautifulSoup(c.get(ROOT+'/espace/resultats').data,'html.parser')
-    assert len(results.select('.sr-subject[open]'))==2 and len(results.select('.sr-mark'))==4
-    assert not results.select('.sr-docs a') and 'Oral de cinq minutes' not in results.text
+    assert len(results.select('.sr-subject'))==2 and not results.select('.sr-subject[open]')
+    assert len(results.select('.sr-mark'))==4
+    assert len(results.select('.sr-docs a'))==1 and 'Oral de cinq minutes' not in results.text
 
 
 def test_scope_and_write_guards(campus):
@@ -123,7 +124,8 @@ def test_attendance_grades_and_reset_for_all_three_spaces(campus):
         assert '15,25' in page
     admin=ROOT+'/admin/bulletins?promotion=mos&semestre=1&etudiant=camille'
     docs=ROOT+'/espace/resultats?semestre=1&document='
-    assert all(c.get(docs+key+'.pdf').status_code==404 for key in ('releve','bulletin'))
+    assert c.get(docs+'releve.pdf').status_code==200
+    assert c.get(docs+'bulletin.pdf').status_code==404
     form=BeautifulSoup(c.get(admin).data,'html.parser').select_one('#rc-publish form')
     data={i['name']:i['value'] for i in form.select('input')}
     assert c.post(admin,data=dict(data,csrf_token='wrong')).status_code==400
@@ -235,3 +237,19 @@ def test_portal_titles_share_the_documents_style(campus):
             assert title.get_text() == label and title.em.get_text(strip=True), path
             for heading in page.select('main h1, main h2, main h3'):
                 assert not heading.get_text(strip=True).endswith('.'), (path, heading)
+
+
+def test_personal_memos_in_three_demo_profiles(campus):
+    c,headers=campus
+    for role,home in [('espace','/espace/mon-dossier'),('formateur','/formateur'),('entreprise','/entreprise')]:
+        url=ROOT+'/'+role+'/pense-betes'
+        page=BeautifulSoup(c.get(ROOT+home,follow_redirects=True).text,'html.parser')
+        assert page.select_one('[data-memo-api]')['data-memo-api']==url
+        assert page.select_one('#pense-betes')['data-memo-csrf']==headers['X-CSRF-Token']
+        assert c.get(url).json['items']==[]
+        response=c.post(url,headers=headers,json=dict(action='create',kind='note',body=role,color='mint'))
+        assert response.status_code==200 and response.json['items'][0]['body']==role
+    assert c.get(ROOT+'/espace/pense-betes').json['items'][0]['body']=='espace'
+    with closing(application.db()) as conn:
+        if conn.execute("SELECT 1 FROM sqlite_master WHERE name='portal_memos'").fetchone():
+            assert not conn.execute('SELECT 1 FROM portal_memos').fetchone()

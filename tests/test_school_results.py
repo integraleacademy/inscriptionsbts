@@ -67,11 +67,16 @@ def test_current_results_then_individual_approval_and_withdrawal(users):
         page=who.get(path)
         assert page.status_code==200
         assert 'Devoir initial' in page.text and 'Avis individuel' in page.text
-        assert 'document=releve.pdf' not in page.text and 'document=bulletin.pdf' not in page.text
+        assert 'document=releve.pdf' in page.text and 'document=bulletin.pdf' not in page.text
+        link=BeautifulSoup(page.text,'html.parser').select_one('a[href*="document=releve.pdf"]')
+        assert link['target']=='_blank' and link['href']==path+DETAIL
         for secret in ['Confidentiel','Non communiqué','BÊTA','Semestre suivant','Bilan positif','Participation active']:
             assert secret not in page.text
         assert who.get(path+DOC).status_code==404
-        assert who.get(path+DETAIL).status_code==404
+        detail=pdf_text(who.get(path+DETAIL))
+        assert 'Devoir initial' in detail and 'Avis individuel' in detail
+        for secret in ['Confidentiel','Non communiqué','BÊTA','Bilan positif','Participation active','Travail en attente','Semestre suivant','Document validé par la direction']:
+            assert secret not in detail
     release(admin)
     for who,path in [(student,HOME),(employer,EMP)]:
         detail=pdf_text(who.get(path+DETAIL))
@@ -83,7 +88,7 @@ def test_current_results_then_individual_approval_and_withdrawal(users):
             assert 'Nouveau texte' not in content and 'BÊTA' not in content
     release(admin,action='retirer')
     for who,path in [(student,HOME),(employer,EMP)]:
-        assert who.get(path+DETAIL).status_code==404
+        assert who.get(path+DETAIL).status_code==200
         assert who.get(path+DOC).status_code==404 and 'Bilan positif' not in who.get(path).text
     assert not sent
 
@@ -107,7 +112,8 @@ def test_shared_release_stale_data_sessions_contract_and_company_scope(users):
     with application.db() as conn:
         conn.execute("UPDATE company_students SET start_date='2026-11-30' WHERE candidate_id='onsite'")
     assert employer.get(EMP+DOC).status_code==404
-    assert employer.get(EMP+DETAIL).status_code==404
+    partial=pdf_text(employer.get(EMP+DETAIL))
+    assert 'Devoir initial' not in partial and 'Evaluation collective' in partial
     assert 'Evaluation collective' in employer.get(EMP).text
     with application.db() as conn:
         conn.execute("UPDATE company_students SET end_date='2026-12-15' WHERE candidate_id='onsite'")
@@ -190,7 +196,7 @@ def test_live_feedback_updates_while_signed_report_waits_for_republication(users
         conn.execute("UPDATE teaching_grades SET comment='Mise à jour' WHERE candidate_id='onsite' AND homework_id='Devoir initial'")
     assert 'Mise à jour' in student.get(HOME).text
     for who,path in [(student,HOME),(employer,EMP)]:
-        assert 'Mise à jour' not in pdf_text(who.get(path+DETAIL))
+        assert 'Mise à jour' in pdf_text(who.get(path+DETAIL))
     assert 'À republier' in admin.get(INDEX+TERM).text
     release(admin)
     assert 'Mise à jour' in student.get(HOME).text
@@ -207,12 +213,13 @@ def test_published_marks_by_subject_then_newest_first(users):
     subjects=page.select('.sr-subject')
     assert [s.select_one('summary span').contents[0].strip()
             for s in subjects]==['Économie','Zoologie']
-    assert all(s.has_attr('open') for s in subjects)
+    assert all(not s.has_attr('open') for s in subjects)
     assert [m.text for m in subjects[0].select('.sr-mark strong')]==['Evaluation collective']
     assert [m.text for m in subjects[1].select('.sr-mark strong')]==['Oral de janvier','Sport','Justificatif','Devoir initial']
     assert [m.text for m in subjects[1].select('.sr-mark b')]==['0 / 20','Dispensé','Absent','8 / 10']
     assert '10,67 / 20' in subjects[1].select_one('summary b').text
     assert 'Travail en attente' not in page.text and 'Non communiqué' not in page.text
-    assert not page.select('.sr-docs a') and page.select_one('.sr-pending')
+    assert len(page.select('.sr-docs a'))==1
+    assert student.get(HOME.replace('semestre=1','semestre=4')+DETAIL).status_code==404
     assert 'Aucune note publiée' in student.get(HOME.replace('semestre=1','semestre=4')).text
     assert 'data-student-prefix="/consultation-etudiant/onsite"' in admin.get('/consultation-etudiant/onsite/espace/devoirs-notes').text
