@@ -1,0 +1,104 @@
+{% macro signature_form(action,label,cls='btn',person=none) %}
+  <form method="post" action="{{ url_for('london_signature_action',cid=row.id,vid=latest.id,aid=signature.id,action=action) }}" data-mobility-form>
+    {{ csrf() }}
+    {% if action=='resume' %}<input type="hidden" name="reviewed" value="yes">{% endif %}
+    {% if action=='remind' %}<input type="hidden" name="role" value="{{ person.role }}">{% endif %}
+    {% if action=='cancel' %}<label><input type="checkbox" name="cancel_confirmed" value="yes" required> Je confirme l’annulation de cette demande de signature.</label>{% endif %}
+    <button class="{{ cls }}" type="submit"
+      {% if action=='remind' %}data-confirm="Envoyer une relance par e-mail à {{ person_name(person.last_name,person.first_name) }} ({{ person.email }}) ?"{% elif action=='resume' %}data-confirm="Reprendre la transmission aux signataires affichés ?"{% endif %}>{{ label }}</button>
+    <p data-mobility-message role="alert" hidden></p>
+  </form>
+{% endmacro %}
+<p class="ln-eyebrow">Étape 1 · Convention de mobilité</p>
+{% if flow.signed %}
+  <h3>{{ 'Convention signée' if archived else 'Convention indiquée comme signée' }}</h3>
+  {% if archived %}<p>Le PDF signé est archivé dans ce dossier{% if latest.signed_at %} depuis le {{ latest.signed_at|dmy }}{% endif %}.</p>
+  {% else %}<p>Le statut a été renseigné manuellement dans le suivi du voyage. {{ 'Une copie a été déposée dans les documents.' if flow.copies else 'Aucune copie signée n’est jointe à ce dossier.' }}</p>{% endif %}
+  <div class="ln-actions">{{ signed_pdf() }}{% if not flow.cancelled %}{{ switch('opco','Voir le financement OPCO') }}{% endif %}</div>
+{% elif active %}
+  <h3>{{ 'Signatures en cours' if signature.status == 'ongoing' else signature.label }}</h3>
+  {% if signature.error %}<p class="ln-callout warn" role="alert">{{ signature.error }}</p>{% endif %}
+  {% if signature.status=='ongoing' %}
+    <p>{{ flow.received }} sur {{ flow.people|length }} signatures reçues{% if signature.sent_at %} · Invitations envoyées le {{ signature.sent_at|dmy }}{% endif %}.</p>
+    {% set missing = flow.people|rejectattr('status','equalto','signed')|map(attribute='label')|list %}
+    {% if missing %}<p><b>En attente de signature</b> · {{ missing|join(' et ') }}</p>{% endif %}
+  {% elif signature.status=='done' %}<p>Les signatures sont réunies. Le PDF signé est en cours d’archivage.</p>
+  {% elif signature.status in ['preparing','draft'] and not signature.error %}<p>Les invitations sont en préparation. Le suivi se met à jour automatiquement.</p>
+  {% else %}<p>Actualisez le suivi pour vérifier la demande existante avant toute autre action.</p>{% endif %}
+  <div class="ln-actions">
+    {{ signature_form('refresh','Actualiser le suivi des signatures') }}
+    {% if signature.can_resume and signature.error and not flow.cancelled %}{{ signature_form('resume','Reprendre la transmission','btn primary') }}{% endif %}
+    <a class="ln-link" href="{{ url_for('london_mobility_download',cid=row.id,vid=latest.id,kind='pdf') }}" target="_blank" rel="noopener">Voir la convention ↗</a>
+  </div>
+{% elif flow.cancelled %}
+  <h3>Inscription annulée</h3><p>Réactivez le voyage pour préparer la convention. Les versions précédentes restent dans les documents.</p>
+{% else %}
+  <h3>{{ 'Vérifier la convention avant l’envoi' if ready else 'Compléter le dossier avant l’envoi' }}</h3>
+  {% if signature %}
+    <p class="ln-callout warn">Dernière demande · {{ signature.label }}. Vérifiez les coordonnées avant de lancer une nouvelle demande.</p>
+  {% endif %}
+  {% if flow.copies %}
+    <p class="ln-callout warn">Une copie a déjà été classée comme convention signée. {{ switch('documents','Vérifier cette copie') }}</p>
+  {% endif %}
+  {% if auto.issues %}
+    <p>Corrigez les informations suivantes, puis revenez dans Londres pour vérifier le dossier.</p>
+    <ul class="ln-issues">{% for issue in auto.issues %}<li>{{ issue.message }} <a class="ln-link" href="{{ issue.url }}">{{ issue.label }} ↗</a></li>{% endfor %}</ul>
+  {% else %}
+    <p>Après votre confirmation, chaque destinataire recevra une invitation par e-mail et signera avec un code reçu par SMS.</p>
+  {% endif %}
+  {% if not mobility.signing.configured %}<p class="ln-callout warn">La connexion à Yousign doit être activée avant l’envoi.</p>{% endif %}
+{% endif %}
+{% if mobility.signing.sandbox %}<p class="ln-callout warn">Mode test Yousign activé.</p>{% endif %}
+
+{% if active or (archived and signature and signature.status == 'completed') or editable %}
+  <div class="ln-signers">
+    <div class="ln-line"><h4>{{ 'Signataires' if active or archived else 'Destinataires de la convention' }}</h4>
+      {% if legacy_email %}<span class="ln-badge">Code par e-mail · ancienne demande</span>{% endif %}
+    </div>
+    {% for person in flow.people %}
+      <div class="ln-person">
+        <div><small>{{ 'Étudiant' if person.role=='apprentice' else person.label }}</small>
+          <strong>{{ person_name(person.last_name,person.first_name) or 'Contact à compléter' }}</strong>
+          {% if person.role=='employer' %}<span>{{ stay.employer_name or 'Entreprise à rattacher' }}</span>{% endif %}
+        </div>
+        <div><span>{{ person.email or 'E-mail à compléter' }}</span>{% if not legacy_email %}<span>{{ person.phone_number or 'Mobile à compléter' }}</span>{% endif %}</div>
+        <div>
+          {% if active or archived %}
+            <span class="ln-badge {{ 'done' if person.status=='signed' else '' }}">{{ person.status_label }}</span>
+            {% if person.can_remind and not flow.cancelled %}
+              {{ signature_form('remind','Relancer ' ~ ('l’entreprise' if person.role=='employer' else 'l’étudiant' if person.role=='apprentice' else 'le représentant légal'),'ln-link',person) }}
+            {% endif %}
+          {% else %}
+            <a class="ln-link" href="{{ person.source_url }}" aria-label="Modifier les coordonnées · {{ person.label }}">{{ icon('edit') }} Modifier</a>
+          {% endif %}
+        </div>
+      </div>
+    {% endfor %}
+    {% if editable and stay.employer_name %}
+      <details>
+        <summary>Vérifier l’adresse et le SIRET de l’entreprise</summary>
+        <p>{{ stay.employer_name }} · SIRET {{ stay.employer_siret or 'à renseigner' }}<br>
+          {{ stay.employer_address or '' }}
+          {% if (stay.employer_postcode or '') not in (stay.employer_address or '') %}{{ stay.employer_postcode or '' }}{% endif %}
+          {% if (stay.employer_city or '')|lower not in (stay.employer_address or '')|lower %}{{ stay.employer_city or '' }}{% endif %}
+        </p>
+      </details>
+    {% endif %}
+    <p class="ln-note">Les signatures d’Intégrale Academy et de Kaplan figurent déjà sur le modèle.{% if not archived %} Le PDF signé sera archivé ici. Vous pourrez alors le transmettre à l’OPCO.{% endif %}</p>
+  </div>
+{% endif %}
+{% if editable %}
+  <form method="post" action="{{ url_for('london_automatic_send',cid=row.id) }}" data-london-send>
+    {{ csrf() }}<input type="hidden" name="reviewed_fingerprint" value="{{ auto.fingerprint }}">
+    <div class="ln-actions">
+      {% if auto.ready %}<a class="btn" href="{{ preview }}" target="_blank" rel="noopener">{{ icon('file') }} Aperçu PDF ↗</a>{% endif %}
+      <button type="button" class="btn primary" data-ln-review {% if not ready %}disabled{% endif %}>Préparer l’envoi {{ icon('arrow') }}</button>
+    </div>
+    <p class="ln-note">Aucune invitation ne part avant votre confirmation.</p>
+  </form>
+{% elif active and signature.can_cancel %}
+  <details class="london-cancel"><summary>Corriger ou annuler la demande de signature</summary>
+    <p>L’annulation désactive les liens actuels. Vous pourrez ensuite corriger les fiches et préparer une nouvelle convention.</p>
+    {{ signature_form('cancel','Annuler la demande') }}
+  </details>
+{% endif %}

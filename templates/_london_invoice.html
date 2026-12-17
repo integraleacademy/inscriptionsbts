@@ -1,18 +1,24 @@
-<section id="london-panel-facture" role="tabpanel" aria-labelledby="london-tab-facture" hidden
+<section {{ panel('facture') }} data-cancelled="{{ 1 if flow.cancelled else 0 }}"
          data-invoice-url="{{ url_for('london_invoice', cid=row.id) }}" data-pdf-url="{{ url_for('london_invoice_pdf', cid=row.id) }}">
   <div class="london-surface london-invoice">
-    <h3>Facture de frais de mobilité internationale</h3>
+    <p class="ln-eyebrow">Étape 4 · Facture Qonto</p>
+    <h3>Facturer les frais de mobilité à l’OPCO</h3>
+    {% if flow.cancelled %}<p>Le séjour est annulé. Seule la consultation d’une facture existante est possible.</p>{% endif %}
     <p data-invoice-message role="status" aria-live="polite"></p>
     <button type="button" class="btn" data-invoice-refresh hidden>Actualiser la facture</button>
     <a class="btn primary" data-invoice-download href="{{ url_for('london_invoice_pdf', cid=row.id) }}" target="_blank" rel="noopener" hidden>Ouvrir le PDF ↗</a>
     <template data-invoice-template>
       <form method="post" action="{{ url_for('london_invoice', cid=row.id) }}">
         <input type="hidden" name="csrf_token" value="{{ campus_csrf() }}">
+        <p>Vérifiez le montant pris en charge avant de créer la facture. Le budget prévisionnel du séjour est de <b>{{ flow.budget }}</b>.</p>
+        {% if not flow.agreed %}<p class="ln-callout warn">L’accord de prise en charge n’est pas encore confirmé dans le suivi. {{ switch('opco','Voir le financement') }}</p>{% endif %}
         <label>Montant à facturer (€)
           <input type="text" name="amount" inputmode="decimal" autocomplete="off" placeholder="0,00" required maxlength="12" pattern="[0-9]{1,9}([,.][0-9]{1,2})?">
         </label>
-        <button type="button" class="btn" data-invoice-next>Continuer</button>
+        <button type="button" class="btn" data-invoice-next>Continuer · vérifier les références</button>
         <div data-invoice-details hidden>
+          <h4>Vérifier le destinataire et les références</h4>
+          <p>Les données disponibles proviennent de la fiche et du contrat. Complétez les informations manquantes avant la création.</p>
           {% if mobility.contracts %}
           <label>Contrat d’apprentissage
             <select name="contract_id">
@@ -35,11 +41,11 @@
               <label hidden>{{ label }}<input name="{{ key }}" maxlength="160" disabled></label>
             {% endfor %}
           </div>
-          <p class="london-description">TVA exonérée · Le montant saisi est le total de la facture.</p>
+          <p class="london-description">Le bouton ci-dessous crée la facture dans Qonto. Le PDF sera disponible ici.</p>
           <button type="submit" class="btn primary">Générer la facture Qonto</button>
         </div>
       </form>
     </template>
   </div>
 </section>
-<script defer src="{{ url_for('static', filename='js/london-invoice.js') }}?v=2"></script>
+<script defer src="{{ url_for('static', filename='js/london-invoice.js') }}?v=3"></script>

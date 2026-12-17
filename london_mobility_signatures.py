@@ -234,6 +234,8 @@ class SignatureService:
                 from london_mobility_data import automatic_data
                 resolved = automatic_data(conn, row, convention_date=data['convention_date'])
                 if not resolved['ready']: raise SignatureError(resolved['issues'][0]['message'])
+                if raw.get('reviewed_fingerprint') and raw['reviewed_fingerprint'] != resolved['fingerprint']:
+                    raise SignatureError('Les destinataires ont changé. Vérifiez-les avant de reprendre l’envoi.')
                 current = digest(resolved['snapshot'])
             else:
                 values, _, _, selected, _ = current_settings(conn, row)

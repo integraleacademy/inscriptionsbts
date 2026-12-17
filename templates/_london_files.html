@@ -1,0 +1,52 @@
+<p class="ln-eyebrow">Dossier du voyage</p>
+<h3>Documents du séjour</h3>
+{% if not flow.count %}<p>Aucun fichier pour le moment. La convention sera classée ici lors de l’envoi, puis le PDF signé sera ajouté dès la dernière signature.</p>{% endif %}
+{% for version in mobility.versions %}
+  <div class="ln-task">
+    <div><h4>Convention du {{ version.created_at|dmy }}</h4>
+      <p>{{ 'Dernière version' if loop.first else 'Version précédente' }}{% if version.signed_id %} · Signée{% elif version.signature %} · {{ version.signature.label }}{% endif %}</p>
+    </div>
+    <div class="ln-actions">
+      {% if version.signed_id %}<a class="btn primary" href="{{ url_for('london_mobility_download',cid=row.id,vid=version.id,kind='signed') }}" target="_blank" rel="noopener">PDF signé ↗</a>{% endif %}
+      <a class="btn" href="{{ url_for('london_mobility_download',cid=row.id,vid=version.id,kind='pdf') }}" target="_blank" rel="noopener">PDF original ↗</a>
+      <a class="ln-link" target="_blank" rel="noopener" href="{{ url_for('london_mobility_download',cid=row.id,vid=version.id,kind='docx',ouvrir=1) }}">Word ↗</a>
+    </div>
+  </div>
+{% endfor %}
+{% for doc in flow.attachments %}
+  <div class="ln-task">
+    <div><h4>{{ doc.categorie }}</h4><p>{{ doc.nom_original }} · {{ doc.created_at|dmy }}</p></div>
+    <a class="ln-link" href="{{ url_for('voyage_londres_download',did=doc.id) }}" target="_blank" rel="noopener">Ouvrir ↗</a>
+  </div>
+{% endfor %}
+{% if trip and not flow.cancelled %}
+  {% if latest and not active and not archived %}
+    <details><summary>Déposer la dernière convention signée sur papier</summary>
+      <form method="post" enctype="multipart/form-data" action="{{ url_for('london_mobility_upload_signed',cid=row.id,vid=latest.id) }}" data-mobility-form>
+        {{ csrf() }}
+        <p>Cette copie sera associée à la version du {{ latest.created_at|dmy }}. Son dépôt met à jour le statut de la convention.</p>
+        <label>Copie signée · PDF de 15 Mo maximum<input type="file" name="document" required accept="application/pdf"></label>
+        <label><input type="checkbox" name="signed_confirmed" value="yes" required> J’ai vérifié toutes les signatures sur cette version.</label>
+        <button class="btn" type="submit">Enregistrer la convention signée</button><p data-mobility-message role="alert" hidden></p>
+      </form>
+    </details>
+  {% endif %}
+  <form method="post" action="{{ url_for('voyage_londres_documents',iid=trip.id) }}" enctype="multipart/form-data" data-ln-upload class="ln-upload">
+    <h4>Ajouter des justificatifs</h4>
+    <label>Catégorie<select name="categorie" required>
+      <option value="">Choisir une catégorie</option>
+      {% for category in london_categories if category!='Convention signée' or (not latest and not active) %}
+        <option>{{ category }}</option>
+      {% endfor %}
+    </select></label>
+    <label>Fichiers · PDF, JPG, PNG ou Word, 15 Mo maximum par fichier
+      <input type="file" name="documents" multiple required accept=".pdf,.jpg,.jpeg,.png,.doc,.docx">
+    </label>
+    <p class="ln-note">Un justificatif ajouté ici ne modifie aucun statut.</p>
+    <button class="btn" type="submit">Ajouter les fichiers</button>
+  </form>
+  {% if flow.copies and not flow.signed and not active %}
+    <p class="ln-callout">Après vérification de la copie et des signatures, vous pouvez actualiser le suivi manuel. {{ change('convention','Signée','Indiquer que la convention est signée') }}</p>
+  {% endif %}
+{% endif %}
+<footer class="ln-footer">{{ switch('facture','Consulter la facture Qonto') }}{% if trip %}<a class="ln-link" href="{{ group_url }}">Gérer les fichiers dans la liste des participants ↗</a>{% endif %}</footer>

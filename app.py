@@ -1683,6 +1683,14 @@ def admin_candidate_sheet(cid):
             school_context['enrollments_return_url'] = enrollment_return_url(request.args.get('return_to'))
             if row.get('bts') in BTS_LABELS:
                 school_context['london_mobility'] = london_context(conn, row)
+                if row.get('mode') == 'presentiel':
+                    from london_workflow import london_workflow
+                    trip = school_context['london_trip']
+                    if trip:
+                        trip = school_context['london_trip'] = _voyage_public_row(trip)
+                    school_context['london_flow'] = london_workflow(conn, trip, school_context['london_mobility'])
+                    school_context['london_csrf'] = _csrf_token()
+                    school_context['london_categories'] = VOYAGE_CATEGORIES
                 school_context['cyclades'] = cyclades_sheet_status(conn, row)
             annotate_candidate_statuses(conn, [row])
             current_promotion = get_candidate_promotion(conn, cid)
@@ -3553,7 +3561,7 @@ def _voyage_csrf():
     return bool(token and token == session.get("voyage_csrf"))
 
 def _voyage_rows(conn):
-    return [dict(r) for r in conn.execute("""SELECT v.*, c.nom, c.prenom, c.email, c.tel,c.mode,
+    return [dict(r) for r in conn.execute("""SELECT v.*, c.nom, c.prenom, c.email, c.tel,c.mode,c.bts,
       (SELECT COUNT(*) FROM voyage_londres_documents d WHERE d.inscription_id=v.id) document_count
       FROM voyage_londres_inscriptions v JOIN candidats c ON c.id=v.candidat_id
       ORDER BY CASE v.statut WHEN 'active' THEN 0 ELSE 1 END, c.nom COLLATE NOCASE, c.prenom COLLATE NOCASE""")]
@@ -3572,6 +3580,7 @@ def _canonical_voyage_convention(value):
 
 def _voyage_public_row(row):
     r = dict(row)
+    r["has_london_sheet"] = r.get('bts') in BTS_LABELS and r.get('mode') == 'presentiel'
     r["convention"] = _canonical_voyage_convention(r.get("convention"))
     number = r.pop("numero_passeport", None) or ""
     r["passeport_masque"] = ("••••" + number[-4:]) if number else ""
@@ -3587,8 +3596,13 @@ def voyage_londres():
 def voyage_londres_list():
     denied = _voyage_guard()
     if denied: return denied
-    conn=db(); rows=[_voyage_public_row(r) for r in _voyage_rows(conn)]; conn.close()
-    return jsonify(ok=True, inscriptions=rows)
+    from london_workflow import annotate_participants
+    with closing(db()) as conn:
+        rows=[_voyage_public_row(r) for r in _voyage_rows(conn)]
+        annotate_participants(conn,rows)
+    response = jsonify(ok=True, inscriptions=rows)
+    response.headers['Cache-Control'] = 'private, no-store'
+    return response
 
 @app.route("/admin/voyage-londres/api/recherche")
 def voyage_londres_search():
@@ -3626,8 +3640,13 @@ def voyage_londres_change(iid):
     denied=_voyage_guard()
     if denied:return denied
     if not _voyage_csrf(): return jsonify(ok=False,error="Jeton CSRF invalide"),400
-    conn=db(); current=conn.execute("SELECT * FROM voyage_londres_inscriptions WHERE id=?",(iid,)).fetchone()
+    conn=db()
+    conn.execute("BEGIN IMMEDIATE")
+    current=conn.execute("SELECT * FROM voyage_londres_inscriptions WHERE id=?",(iid,)).fetchone()
     if not current: conn.close(); return jsonify(ok=False,error="Inscription introuvable"),404
+    if request.headers.get('X-London-Version') not in (None, current['updated_at']):
+        conn.close()
+        return jsonify(ok=False, error="Le suivi du voyage a changé. Rechargez la fiche avant de continuer."), 409
     if request.method == "DELETE":
         if has_mobility_archive(conn, candidate_id=current['candidat_id']):
             conn.close()
@@ -3666,7 +3685,13 @@ def voyage_londres_passport(iid):
         try:
             if datetime.fromisoformat(expires).date() <= datetime.fromisoformat(issued).date(): raise ValueError()
         except ValueError: return jsonify(ok=False,error="L'expiration doit être postérieure à la délivrance"),400
-    conn=db(); cur=conn.execute("UPDATE voyage_londres_inscriptions SET passeport=?,numero_passeport=?,passeport_delivrance=?,passeport_expiration=?,updated_at=? WHERE id=?",(int(available),number if available else None,issued if available else None,expires if available else None,datetime.utcnow().isoformat(),iid)); conn.commit(); conn.close()
+    conn=db()
+    conn.execute("BEGIN IMMEDIATE")
+    version = request.headers.get('X-London-Version')
+    if version is not None and not conn.execute("SELECT 1 FROM voyage_londres_inscriptions WHERE id=? AND updated_at=?", (iid,version)).fetchone():
+        conn.close()
+        return jsonify(ok=False, error="Le suivi du voyage a changé. Rechargez la fiche avant de continuer."), 409
+    cur=conn.execute("UPDATE voyage_londres_inscriptions SET passeport=?,numero_passeport=?,passeport_delivrance=?,passeport_expiration=?,updated_at=? WHERE id=?",(int(available),number if available else None,issued if available else None,expires if available else None,datetime.utcnow().isoformat(),iid)); conn.commit(); conn.close()
     return (jsonify(ok=True) if cur.rowcount else (jsonify(ok=False,error="Inscription introuvable"),404))
 
 def _valid_upload(file):
@@ -3688,13 +3713,39 @@ def voyage_londres_documents(iid):
     if category not in VOYAGE_CATEGORIES: conn.close(); return jsonify(ok=False,error="Catégorie invalide"),400
     files=request.files.getlist("documents")
     if not files: conn.close(); return jsonify(ok=False,error="Aucun document"),400
-    saved=[]
+    checked = []
     for f in files:
         ok,ext=_valid_upload(f); f.seek(0,2); size=f.tell(); f.seek(0)
-        if not ok or size>15*1024*1024: conn.rollback(); conn.close(); return jsonify(ok=False,error="Format invalide ou fichier supérieur à 15 Mo"),400
-        storage=uuid.uuid4().hex+"."+ext; f.save(os.path.join(VOYAGE_DIR,storage)); saved.append(storage)
-        conn.execute("INSERT INTO voyage_londres_documents VALUES(?,?,?,?,?,?,?,?)",(uuid.uuid4().hex,iid,category,secure_filename(f.filename) or ('document.'+ext),storage,f.mimetype or 'application/octet-stream',size,datetime.utcnow().isoformat()))
-    conn.commit(); conn.close(); return jsonify(ok=True)
+        if not ok or size>15*1024*1024:
+            conn.close()
+            return jsonify(ok=False,error="Format invalide ou fichier supérieur à 15 Mo"),400
+        checked.append((f, ext, size))
+    saved = []
+    try:
+        os.makedirs(VOYAGE_DIR, exist_ok=True)
+        for f, ext, size in checked:
+            storage = uuid.uuid4().hex + "." + ext
+            path = os.path.join(VOYAGE_DIR, storage)
+            with open(path, 'xb') as handle:
+                saved.append(path)
+                f.save(handle)
+            os.chmod(path, 0o600)
+        conn.execute("BEGIN IMMEDIATE")
+        current = conn.execute("SELECT updated_at FROM voyage_londres_inscriptions WHERE id=?", (iid,)).fetchone()
+        if not current or request.headers.get('X-London-Version') not in (None, current[0]):
+            return jsonify(ok=False, error="Le suivi du voyage a changé. Rechargez la fiche avant le dépôt."), 409
+        for (f, ext, size), path in zip(checked, saved):
+            conn.execute("INSERT INTO voyage_londres_documents VALUES(?,?,?,?,?,?,?,?)",
+                         (uuid.uuid4().hex, iid, category, secure_filename(f.filename) or ('document.'+ext),
+                          os.path.basename(path), f.mimetype or 'application/octet-stream', size, datetime.utcnow().isoformat()))
+        conn.commit()
+        saved.clear()
+        return jsonify(ok=True)
+    finally:
+        conn.close()
+        for path in saved:
+            try: os.remove(path)
+            except FileNotFoundError: pass
 
 @app.route("/admin/voyage-londres/documents/<did>/telecharger")
 def voyage_londres_download(did):

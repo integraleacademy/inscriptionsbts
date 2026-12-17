@@ -1,10 +1,11 @@
 """One explicit click prepares an immutable convention and authorizes its delivery."""
 from contextlib import closing
+from io import BytesIO
 import json
 import secrets
 import threading
 
-from flask import abort, jsonify, request, session, url_for
+from flask import abort, jsonify, request, send_file, session, url_for
 from london_mobility_data import automatic_data
 from london_mobility_signatures import ACTIVE, SignatureError, public_state, now
 
@@ -45,7 +46,34 @@ def register_automation(app, connect, guard, store_file, log_event):
         guard()
         with closing(connect()) as conn:
             if not conn.execute('SELECT id FROM candidats WHERE id=?',(cid,)).fetchone(): abort(404)
-            return result(latest(conn, cid))
+            state = latest(conn, cid)
+            if state:
+                version = conn.execute('SELECT id FROM london_mobility_versions WHERE candidate_id=? ORDER BY created_at DESC LIMIT 1', (cid,)).fetchone()
+                if not version or version['id'] != state['version_id']:
+                    state = None  # The sheet only tracks the newest version.
+            return result(state)
+
+    @app.get('/admin/candidat/<cid>/londres/apercu.pdf')
+    def london_automatic_preview(cid):
+        # Use the same source, template and date as delivery, without creating an
+        # enrolment, an archive, a signature attempt or a remote request.
+        guard()
+        from london_mobility import pdf_document
+        from training_programs import BTS_LABELS
+        with closing(connect()) as conn:
+            row = conn.execute('SELECT * FROM candidats WHERE id=?', (cid,)).fetchone()
+            if not row or row['mode'] != 'presentiel' or row['bts'] not in BTS_LABELS:
+                abort(404)
+            resolved = automatic_data(conn, row)
+        if not resolved['ready'] or request.args.get('version') != resolved['fingerprint']:
+            abort(409, 'La fiche a changé. Rechargez l’onglet Londres et vérifiez les informations.')
+        try:
+            content = pdf_document(resolved['snapshot'])
+        except (OSError, RuntimeError, ValueError):
+            abort(422, 'Impossible de préparer le PDF. Vérifiez les informations du dossier.')
+        response = send_file(BytesIO(content), mimetype='application/pdf', download_name='Apercu-Londres.pdf')
+        response.headers.update({'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff'})
+        return response
 
     @app.post('/admin/candidat/<cid>/londres/preparer-et-envoyer')
     def london_automatic_send(cid):
@@ -66,8 +94,13 @@ def register_automation(app, connect, guard, store_file, log_event):
                     resolved = automatic_data(conn, row)
                     if not resolved['ready']:
                         return jsonify(ok=False,error='Certaines informations sont à compléter dans les fiches sources.',issues=resolved['issues']),422
+                    reviewed = request.form.get('reviewed_fingerprint')
+                    if reviewed is not None and reviewed != resolved['fingerprint']:
+                        raise SignatureError('Les informations ou les destinataires ont changé. Rechargez la fiche et vérifiez-les avant l’envoi.')
                     data, created = resolved['snapshot'], now()
-                    trip = conn.execute('SELECT id FROM voyage_londres_inscriptions WHERE candidat_id=?',(cid,)).fetchone()
+                    trip = conn.execute('SELECT id,convention FROM voyage_londres_inscriptions WHERE candidat_id=?',(cid,)).fetchone()
+                    if trip and trip['convention'] in ('Signée', 'Transmise OPCO'):
+                        raise SignatureError('Le suivi du voyage indique une convention déjà signée ou transmise à l’OPCO. Vérifiez les documents.')
                     version = conn.execute('SELECT * FROM london_mobility_versions WHERE candidate_id=? ORDER BY created_at DESC LIMIT 1',(cid,)).fetchone()
                     if version and version['signed_id']:
                         raise SignatureError('La convention est déjà signée et conservée dans les documents.')
@@ -89,7 +122,7 @@ def register_automation(app, connect, guard, store_file, log_event):
                                  (cid,encoded(resolved['values']),created))
                     conn.execute("UPDATE voyage_londres_inscriptions SET convention='Éditée',updated_at=? WHERE candidat_id=?",(created,cid))
                     conn.commit(); paths.clear()
-                state = service.begin(cid,vid,{},automatic=True)
+                state = service.begin(cid,vid,{'reviewed_fingerprint':resolved['fingerprint']},automatic=True)
             log_event(cid,'Convention Londres préparée pour envoi automatique avec code SMS',{'version_id':vid})
             # Persisted state is the durable queue. Polling recovers an interrupted worker.
             if not app.config.get('LONDON_AUTOMATIC_DEFER', False):

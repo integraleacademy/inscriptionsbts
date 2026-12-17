@@ -16,6 +16,7 @@ from opco_contracts import records_by_student
 from london_mobility_documents import VERSION, minor_at_signing, pdf_document, word_document
 from london_mobility_signatures import active_signature, register_signatures, signature_context, signature_schema
 
+DEFAULT_MOBILITY_END = '2027-11-12'
 FIELDS = (
     ('convention_date', 'Date de la convention', 'date'),
     ('mobility_start', 'Début du séjour', 'date'),
@@ -120,7 +121,7 @@ def current_settings(conn, row):
         values, selected = source_values(conn, row)
         chosen, warning = '', str(error)
     values.update(convention_date=datetime.now(ZoneInfo('Europe/Paris')).date().isoformat(),
-                  mobility_start='2027-11-08', mobility_end='2027-11-12', mobility_cost='1500.00', contract_id=chosen)
+                  mobility_start='2027-11-08', mobility_end=DEFAULT_MOBILITY_END, mobility_cost='1500.00', contract_id=chosen)
     values.update(saved)
     # A formerly attached contract must never be used silently.
     values['contract_id'] = chosen
@@ -253,6 +254,30 @@ def register_london_mobility(app, connect, directory, require_admin, log_event):
                 if request.form.get('revision') != str(revision) or request.form.get('source_fingerprint') != source_fingerprint(conn, row):
                     return answer(cid, 'La fiche ou la convention a changé. Rechargez-la avant de continuer.', 409)
                 action = request.form.get('action', 'save')
+                if action == 'stay':
+                    from training_programs import BTS_LABELS
+                    if row.get('bts') not in BTS_LABELS: abort(404)
+                    status = conn.execute('SELECT statut,convention FROM voyage_londres_inscriptions WHERE candidat_id=?', (cid,)).fetchone()
+                    latest = conn.execute('SELECT signed_id FROM london_mobility_versions WHERE candidate_id=? ORDER BY created_at DESC LIMIT 1', (cid,)).fetchone()
+                    if (active_signature(conn, cid) or (latest and latest['signed_id']) or
+                            (status and (status['statut'] != 'active' or status['convention'] in ('Signée','Transmise OPCO')))):
+                        return answer(cid, 'Le séjour est annulé ou la convention est déjà en signature ou signée. Rechargez la fiche.', 409)
+                    keys = ('mobility_start','mobility_end','mobility_cost')
+                    changes = {key: request.form.get(key, '') for key in keys}
+                    checks = validate(changes, row, None)
+                    if not all(checks[k] for k in keys):
+                        raise ValueError('Renseignez les deux dates et le budget du séjour.')
+                    # Keep unrelated settings intact. Re-evaluate the authoritative
+                    # company and eligible contract for the new dates on render.
+                    previous = conn.execute('SELECT payload FROM london_mobility_settings WHERE candidate_id=?',(cid,)).fetchone()
+                    payload = json.loads(previous[0]) if previous else {}
+                    payload.update({key:checks[key] for key in keys})
+                    conn.execute('''INSERT INTO london_mobility_settings VALUES(?,?,?,?)
+                        ON CONFLICT(candidate_id) DO UPDATE SET payload=excluded.payload,
+                        revision=excluded.revision, updated_at=excluded.updated_at''',(cid,encoded(payload),revision+1,stamp()))
+                    conn.commit()
+                    log_event(row, 'Séjour Londres modifié', {key:checks[key] for key in keys})
+                    return answer(cid, 'Séjour enregistré. Aucun document envoyé.')
                 if action not in {'save', 'generate', 'prefill'}: abort(400)
                 if action == 'generate' and active_signature(conn, cid):
                     raise ValueError('Une signature électronique est en cours. Annulez cette demande avant de générer une autre convention.')

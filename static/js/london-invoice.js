@@ -6,6 +6,12 @@
   const download = panel.querySelector('[data-invoice-download]');
   const template = panel.querySelector('template');
   const box = template.parentElement;
+  const badge = document.querySelector('#london-tab-facture [data-ln-status]');
+  function status(text, issued = false) {
+    if (!badge) return;
+    badge.textContent = text;
+    badge.closest('button').classList.toggle('is-done', issued);
+  }
   let form, invoice, busy = false, initialized = false;
 
   function note(text) { message.textContent = text; }
@@ -54,8 +60,11 @@
         next.hidden = true; details.hidden = false;
         (details.querySelector('input:enabled:not([readonly])') || details.querySelector('button')).focus();
       });
-      amount.addEventListener('keydown', event => {
-        if (event.key === 'Enter' && details.hidden) { event.preventDefault(); next.click(); }
+      form.addEventListener('keydown', event => {
+        if (event.key !== 'Enter' || event.target.tagName !== 'INPUT') return;
+        event.preventDefault();
+        if (details.hidden) next.click();
+        else form.querySelector('[type=submit]').focus();
       });
       form.addEventListener('submit', async event => {
         event.preventDefault();
@@ -95,9 +104,14 @@
   }
   async function show(data, autoDownload) {
     invoice = data; refresh.hidden = true; download.hidden = true;
-    if (invoice.status === 'none') { note(''); showForm(); return; }
-    if (form) form.hidden = true;
+    if (invoice.status === 'none') {
+      status('Non créée');
+      if (panel.dataset.cancelled === '1') { note('Aucune facture enregistrée.'); return; }
+      note(''); showForm(); return;
+    }
+    if (form) { form.hidden = true; delete form.dataset.lnDirty; }
     if (invoice.status === 'pending') {
+      status('Création en cours');
       refresh.hidden = false;
       note('Création en cours de vérification auprès de Qonto. Référence ' + invoice.reference + '.');
       if (autoDownload) {
@@ -109,6 +123,10 @@
       }
       return;
     }
+    if (invoice.status !== 'issued') {
+      status('À vérifier'); note('Le statut de cette facture est à vérifier.'); refresh.hidden = false; return;
+    }
+    status('Créée · ' + invoice.number, true);
     download.hidden = false;
     note('Facture ' + invoice.number + ' · ' + total(invoice) + ' · ' + invoice.payer + '.');
     if (autoDownload) download.focus();
@@ -118,7 +136,7 @@
     busy = true; refresh.disabled = true; note('Vérification de la facture…');
     try {
       await show(await result(await fetch(panel.dataset.invoiceUrl, {cache:'no-store'})), downloadWhenFound);
-    } catch (error) { note(error.message); refresh.hidden = false; }
+    } catch (error) { status('À vérifier'); note(error.message); refresh.hidden = false; }
     finally { busy = false; refresh.disabled = false; }
   }
   download.addEventListener('click',async event => {
@@ -150,9 +168,9 @@
   });
   refresh.addEventListener('click', () => load(invoice?.status === 'pending'));
   function opened() {
-    if (panel.hidden || initialized) return;
+    if (initialized || panel.closest('#panel-londres')?.hidden) return;
     initialized = true; load();
   }
-  new MutationObserver(opened).observe(panel, {attributes:true, attributeFilter:['hidden']});
+  new MutationObserver(opened).observe(panel.closest('#panel-londres') || panel, {attributes:true, attributeFilter:['hidden']});
   opened();
 })();

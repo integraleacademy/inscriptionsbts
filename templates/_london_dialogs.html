@@ -1,0 +1,59 @@
+{% if ready %}
+  <dialog class="ln-modal" data-ln-confirm aria-labelledby="ln-confirm-title">
+    <p class="ln-eyebrow">Confirmation d’envoi</p>
+    <h3 id="ln-confirm-title">Envoyer la convention pour signature ?</h3>
+    <p>{{ person_name(row.nom,row.prenom) }} · Du {{ stay.mobility_start|dmy }} au {{ stay.mobility_end|dmy }}<br>{{ stay.employer_name }} · {{ flow.budget }} de budget prévisionnel</p>
+    <p>Chaque personne ci-dessous recevra une invitation par e-mail. Elle signera avec un code reçu par SMS.</p>
+    {% for p in flow.people %}
+      <div class="ln-review-person"><strong>{{ p.label }} · {{ person_name(p.last_name,p.first_name) }}</strong>
+        <span>{{ p.email }} · {{ p.phone_number }}</span></div>
+    {% endfor %}
+    {% if not trip %}<p>Cet envoi inscrira aussi l’étudiant au voyage.</p>{% endif %}
+    {% if flow.copies %}<p class="ln-callout warn">Une copie signée a déjà été déposée. Vérifiez qu’un nouvel envoi est nécessaire.</p>{% endif %}
+    <a class="ln-link" href="{{ preview }}" target="_blank" rel="noopener">Aperçu PDF ↗</a>
+    <footer class="ln-footer"><button type="button" class="btn" data-ln-close autofocus>Retour</button>
+      <button type="button" class="btn primary" data-ln-send-now>Confirmer l’envoi à {{ flow.people|length }} signataires</button></footer>
+  </dialog>
+{% endif %}
+{% if editable %}
+  <dialog class="ln-modal" data-ln-stay-dialog aria-labelledby="ln-stay-title">
+    <h3 id="ln-stay-title">Modifier ce séjour</h3>
+    <p>Ces changements concernent uniquement {{ person_name(row.nom,row.prenom) }}. Les documents déjà créés resteront dans le dossier.</p>
+    <template data-ln-stay-template>
+      <form method="post" action="{{ url_for('london_mobility_save',cid=row.id) }}" data-mobility-form>
+        {{ csrf() }}<input type="hidden" name="action" value="stay">
+        <input type="hidden" name="revision" value="{{ mobility.revision }}">
+        <input type="hidden" name="source_fingerprint" value="{{ mobility.source_fingerprint }}">
+        <label>Départ<input type="date" name="mobility_start" required value="{{ stay.mobility_start }}"></label>
+        <label>Retour<input type="date" name="mobility_end" required value="{{ stay.mobility_end }}"></label>
+        <label>Budget prévisionnel (€)<input type="text" name="mobility_cost" inputmode="decimal" required value="{{ (stay.mobility_cost or '')|replace('.',',') }}"></label>
+        <p data-mobility-message role="alert" hidden></p>
+        <footer class="ln-footer"><button type="button" class="btn" data-ln-close>Annuler</button><button type="submit" class="btn primary">Enregistrer le séjour</button></footer>
+      </form>
+    </template>
+  </dialog>
+{% endif %}
+{% if trip and not flow.cancelled %}
+  <dialog class="ln-modal" data-ln-passport-dialog aria-labelledby="ln-passport-title">
+    <h3 id="ln-passport-title">Passeport de {{ person_name(row.nom,row.prenom) }}</h3>
+    <form data-ln-passport-form autocomplete="off">
+      <label>Numéro du passeport<input name="numero_passeport" maxlength="30" required></label>
+      <label>Date de délivrance<input type="date" name="passeport_delivrance" required></label>
+      <label>Date d’expiration<input type="date" name="passeport_expiration" required data-return="{{ stay.mobility_end }}"></label>
+      <p data-expiry-warning hidden class="ln-callout warn">Le passeport expire avant le retour prévu. Vérifiez les dates.</p>
+      <p data-mobility-message role="alert" hidden></p>
+      <footer class="ln-footer"><button type="button" class="btn" data-ln-close>Annuler</button><button class="btn primary" type="submit">Enregistrer le passeport</button></footer>
+    </form>
+  </dialog>
+{% endif %}
+<dialog class="london-dialog" id="london-transmission" aria-labelledby="london-dialog-title" aria-describedby="london-dialog-description">
+  <div class="london-dialog-art" aria-hidden="true"><span class="london-dialog-orbit"></span>{{ icon('file') }}</div>
+  <h2 id="london-dialog-title">Transmission de la convention</h2><p id="london-dialog-description"></p>
+  <ol class="london-dialog-steps">
+    <li data-stage="prepare"><span></span>Préparation du PDF</li>
+    <li data-stage="send"><span></span>Transmission à Yousign</li>
+    <li data-stage="done"><span></span>Invitations envoyées</li>
+  </ol>
+  <p class="london-dialog-note">Le suivi continue même si vous fermez cette fenêtre.</p>
+  <button type="button" class="btn" data-london-dialog-close>Continuer ma navigation</button>
+</dialog>
