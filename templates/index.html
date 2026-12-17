@@ -21,7 +21,7 @@
 {% if is_bts %}{% include 'application_choice.html' %}{% endif %}
 <div id="application-journey" class="application-layout" hidden>
   <aside class="application-aside">
-    <div class="journey-intro"><p class="eyebrow">DOSSIER DE CANDIDATURE</p><h2>Ta candidature, <br><em>pas à pas.</em></h2><p>{{ title_label or "Intégrale Academy" }}</p></div>
+    <div class="journey-intro"><p class="eyebrow">DOSSIER DE CANDIDATURE</p><h2>Ta candidature, <br><em>pas à pas</em></h2><p>{{ title_label or "Intégrale Academy" }}</p></div>
     <img class="journey-illustration" src="{{ url_for('static',filename='admissions/student-space-illustration.webp') }}" alt="Une étudiante prépare son dossier" width="1536" height="1024">
     <nav aria-label="Les chapitres de ta candidature"><ol id="step-navigation">{% for label in [formation_chapter,'Ton identité','Tes coordonnées','Ton parcours','Ton projet','Tes documents','Le récapitulatif'] %}<li><button type="button" data-group-nav="{{ loop.index0 }}" {% if not loop.first and not preview %}disabled{% endif %}><span>{{ '%02d'|format(loop.index) }}</span><span>{{ label }}</span><b aria-hidden="true">•</b></button></li>{% endfor %}</ol></nav>
     <div class="aside-help"><span>{{ bts_contact.name ~ ' · ' ~ bts_contact.role if bts_contact else 'AURÉLIE · ADMISSIONS' }}</span><a href="tel:+33487830615">04 87 83 06 15</a><a class="application-support-link" href="mailto:aurelie@integraleacademy.com">{{ 'Envoyer un e-mail' if bts_contact else 'Écrire à Aurélie' }}</a></div>
@@ -139,7 +139,7 @@
     </form>
   </div>
 </div>
-<div class="submission-overlay" role="status" aria-live="polite"><div><span class="submission-ring"></span><h2>Ton avenir prend forme.</h2><p>Transmission de ton dossier… Garde cette page ouverte.</p></div></div>
+<div class="submission-overlay" role="status" aria-live="polite"><div><span class="submission-ring"></span><h2>Ton avenir prend forme</h2><p>Transmission de ton dossier… Garde cette page ouverte.</p></div></div>
 <dialog id="application-success" class="application-celebration" aria-labelledby="celebration-title" aria-describedby="celebration-message">
   <canvas class="celebration-fireworks" aria-hidden="true"></canvas>
   <div class="celebration-content">

@@ -4,7 +4,7 @@
 {% block page_styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/enrollments.css') }}?v=6">{% endblock %}
 {% block content %}
 <div class="campus-page" data-enrollments data-csrf="{{ campus_csrf() }}">
-<header class="campus-heading"><div><p class="eyebrow">LA VIE DE L’ÉCOLE</p><h1>Les inscriptions<span>.</span></h1><p>Tous les étudiants confirmés et re-confirmés, toutes rentrées confondues.</p></div><a class="btn" href="/admin">Voir les candidatures →</a></header>
+<header class="campus-heading"><div><p class="eyebrow">LA VIE DE L’ÉCOLE</p><h1>Les inscriptions</h1><p>Tous les étudiants confirmés et re-confirmés, toutes rentrées confondues.</p></div><a class="btn" href="/admin">Voir les candidatures →</a></header>
 <div data-enrollment-stats>{% include '_enrollment_stats.html' %}</div>
 <p class="campus-muted campus-stats-caption">Tous les indicateurs correspondent aux filtres appliqués.</p>
 <div class="campus-contract-sync">

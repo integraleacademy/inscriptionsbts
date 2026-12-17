@@ -5,7 +5,7 @@
 {% block content %}
 <div class="ca-workspace">
   <header class="ca-page-heading">
-    <div><p class="ca-eyebrow">RELATIONS ENTREPRISES</p><h1>Vos entreprises <em>partenaires.</em></h1><p>Les bons contacts. Un suivi clair. Des alternants bien accompagnés.</p></div>
+    <div><p class="ca-eyebrow">RELATIONS ENTREPRISES</p><h1>Vos entreprises <em>partenaires</em></h1><p>Les bons contacts. Un suivi clair. Des alternants bien accompagnés.</p></div>
     <div class="ca-heading-actions"><a class="ca-button secondary" href="{{ url_for('admin_company_mailings') }}">{{ icon('mail') }}<span>Historique des envois</span></a><a class="ca-button secondary" href="{{ url_for('company_login') }}" target="_blank" rel="noopener">{{ icon('globe') }}<span>Voir l’espace entreprise</span></a><a class="ca-button primary" href="{{ url_for('admin_companies', view='create') }}">{{ icon('plus') }}<span>Ajouter une entreprise</span></a></div>
   </header>
   <section class="ca-metrics" aria-label="Votre réseau en chiffres">
@@ -50,8 +50,8 @@
       </tr>{% endfor %}
     </tbody></table></div>
     <footer class="ca-list-footer"><span>{{ first_result }}–{{ last_result }} sur {{ result_count }} entreprise{{ 's' if result_count != 1 else '' }}</span>{% if page_count > 1 %}<nav class="ca-pagination" aria-label="Pages des entreprises">{% if current_page > 1 %}<a class="ca-button secondary" href="{{ url_for('admin_companies', q=query, activity=activity, area=area, access=access, order=order, page=current_page-1) }}">Page précédente</a>{% endif %}<span>{{ current_page }} / {{ page_count }}</span>{% if current_page < page_count %}<a class="ca-button secondary" href="{{ url_for('admin_companies', q=query, activity=activity, area=area, access=access, order=order, page=current_page+1) }}">Page suivante</a>{% endif %}</nav>{% endif %}</footer>
-    {% elif stats.total %}<div class="ca-empty">{{ icon('search') }}<h3>Aucune entreprise ne correspond.</h3><p>Essayez un autre nom ou retirez les filtres.</p><a class="ca-button secondary" href="{{ url_for('admin_companies') }}">Afficher toutes les entreprises</a></div>
-    {% else %}<div class="ca-empty">{{ icon('briefcase') }}<h3>Votre réseau commence ici.</h3><p>Ajoutez une entreprise avec son SIRET, puis rattachez ses alternants.</p><a class="ca-button primary" href="{{ url_for('admin_companies', view='create') }}">{{ icon('plus') }}<span>Ajouter votre première entreprise</span></a></div>{% endif %}
+    {% elif stats.total %}<div class="ca-empty">{{ icon('search') }}<h3>Aucune entreprise ne correspond</h3><p>Essayez un autre nom ou retirez les filtres.</p><a class="ca-button secondary" href="{{ url_for('admin_companies') }}">Afficher toutes les entreprises</a></div>
+    {% else %}<div class="ca-empty">{{ icon('briefcase') }}<h3>Votre réseau commence ici</h3><p>Ajoutez une entreprise avec son SIRET, puis rattachez ses alternants.</p><a class="ca-button primary" href="{{ url_for('admin_companies', view='create') }}">{{ icon('plus') }}<span>Ajouter votre première entreprise</span></a></div>{% endif %}
   </section>
 </div>
 <script src="{{ url_for('static', filename='js/company-selection.js') }}?v=1" defer></script>

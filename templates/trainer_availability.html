@@ -2,12 +2,12 @@
 {% from 'ui_icons.html' import icon %}
 {% block body_class %}trainer-availability-page{% endblock %}
 {% block content %}
+{% from '_portal_heading.html' import portal_heading with context %}
 <div class="ta-app" data-trainer-availability>
   <script type="application/json" id="trainer-availability-config">{{ availability|tojson }}</script>
 
-  <header class="ta-heading">
-    <div><p class="ta-kicker">INTÉGRALE ACADEMY · ÉQUIPE PÉDAGOGIQUE</p><h1>Mes <em>indisponibilités.</em></h1><p>Indiquez les jours où vous ne pouvez pas donner cours.</p></div>
-
+  <header class="ia-page-head">
+    {{ portal_heading('Mes', 'indisponibilités', 'Indiquez les jours où vous ne pouvez pas donner cours') }}
   </header>
   <div class="ta-notice" id="ta-notice" role="status" aria-live="polite" hidden></div>
   <noscript><div class="ta-notice ta-error">Activez JavaScript pour sélectionner des dates et enregistrer vos indisponibilités.</div></noscript>

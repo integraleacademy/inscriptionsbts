@@ -1,0 +1,16 @@
+{# Common page title for all three portals. Keep names and course labels escaped. #}
+{% macro portal_heading(lead, accent=none, description='', title_id='') -%}
+  {% if accent is none %}
+    {% set words = (lead|string).split(none, 1) %}
+    {% set lead, accent = (words[0], words[1]) if words|length == 2 else ('', lead) %}
+  {% endif %}
+  <div class="ia-title">
+    <span class="ia-title-context">
+      {% if request.endpoint == 'company_dashboard' %}Mon espace entreprise{% if company_preview %} · LECTURE SEULE{% endif %}
+      {% elif request.path.startswith('/formateur') %}Mon espace formateur
+      {% else %}Mon espace étudiant{% endif %}
+    </span>
+    <h1{% if title_id %} id="{{ title_id }}"{% endif %}>{% if lead %}{{ lead }}{% endif %}{% if accent %}{% if lead %} {% endif %}<em>{{ accent }}</em>{% endif %}</h1>
+    {% if caller is defined %}<p>{{ caller() }}</p>{% elif description %}<p>{{ description }}</p>{% endif %}
+  </div>
+{%- endmacro %}

@@ -105,7 +105,7 @@
     $('catalog-stat-three').textContent = number(items.filter(item => item.diploma_codes.length > 1).length);
     $('catalog-count').textContent = items.length + ' matière' + (items.length > 1 ? 's' : '') + ' affichée' + (items.length > 1 ? 's' : '');
     $('catalog-grid').replaceChildren(...items.map(item => card(item, filter))); $('catalog-empty').hidden = !!items.length;
-    $('catalog-empty-title').textContent = state.data.subject_catalog.length ? 'Aucune matière pour ces filtres.' : 'Tout commence par une matière.';
+    $('catalog-empty-title').textContent = state.data.subject_catalog.length ? 'Aucune matière pour ces filtres' : 'Tout commence par une matière';
     $('catalog-empty-text').textContent = state.data.subject_catalog.length ? 'Modifiez la recherche ou le diplôme pour retrouver vos matières.' : 'Créez une matière et cochez ses diplômes, ou importez un référentiel officiel.';
   }
   const checkedCodes = () => [...$('catalog-diploma-choices').querySelectorAll('input:checked')].map(input => input.value);

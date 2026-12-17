@@ -1,7 +1,10 @@
 {% extends 'base.html' %}
 {% block content %}
+{% from '_portal_heading.html' import portal_heading with context %}
 <div class="student-workspace"><a class="sw-link sw-back" href="{{ g.student_preview_prefix }}/espace/absences">← Toutes mes absences</a>
-<header class="sw-heading"><p class="sw-kicker">UN SEUL ENVOI POUR PLUSIEURS JOURS</p><h1>Justifier <em>une période.</em></h1><p>Sélectionne les absences couvertes par le même justificatif. Un motif, un document et un suivi commun suffisent, même si plusieurs cours ont été manqués.</p></header>
+<header class="ia-page-head">
+  {{ portal_heading('Justifier', 'une période', 'Sélectionne les absences couvertes par le même justificatif. Un motif, un document et un suivi commun suffisent, même si plusieurs cours ont été manqués.') }}
+</header>
 {% if error %}<div class="sw-notice error" role="alert">{{ error }}</div>{% endif %}
 {% if rows %}
 {% if g.campus_test_time %}<p class="sw-muted">Tu peux consulter les justificatifs fictifs. L’envoi de documents est désactivé pendant le test.</p>{% endif %}
@@ -19,7 +22,7 @@
 <div class="sw-bulk-submit"><p data-selection-count aria-live="polite">Vérifie ta sélection avant l’envoi.</p><button type="submit" class="sw-button primary" data-bulk-submit>Envoyer ma demande groupée</button></div>
 <p class="sw-muted">Après l’envoi, tous les événements sélectionnés passent en « En cours de traitement ». L’équipe examine la demande et le justificatif commun.</p>
 {% if g.student_preview or g.campus_test_time %}</fieldset>{% endif %}</form>
-{% else %}<section class="sw-card sw-empty"><h2>Aucune nouvelle absence à justifier.</h2><p>Les événements déjà envoyés ou justifiés ne sont pas proposés à nouveau. Tu peux compléter une demande existante depuis son suivi.</p><a class="sw-button" href="{{ g.student_preview_prefix }}/espace/absences">Voir mes absences et leur suivi</a></section>{% endif %}
+{% else %}<section class="sw-card sw-empty"><h2>Aucune nouvelle absence à justifier</h2><p>Les événements déjà envoyés ou justifiés ne sont pas proposés à nouveau. Tu peux compléter une demande existante depuis son suivi.</p><a class="sw-button" href="{{ g.student_preview_prefix }}/espace/absences">Voir mes absences et leur suivi</a></section>{% endif %}
 </div>
 <script src="{{ url_for('static',filename='js/student-workspace.js') }}?v=3" defer></script>
 {% endblock %}

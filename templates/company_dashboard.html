@@ -4,12 +4,13 @@
 {% block body_class %}company-page ia-employer{% endblock %}
 {% block page_styles %}{% if active_tab=='results' %}<link rel="stylesheet" href="{{ url_for('static',filename='css/school-results.css') }}?v=1">{% endif %}{% endblock %}
 {% block content %}
+{% from '_portal_heading.html' import portal_heading with context %}
+<nav class="co-tabs" aria-label="Espace entreprise">{% for key,label,symbol in [('students','Mes alternants','person'),('planning','Planning','clock'),('results','Notes et bulletins','chart'),('attendance','Absences et retards','file')] %}<a href="{{ company_home }}?tab={{ key }}{% if key not in ('planning','results') %}&amp;month={{ month }}{% endif %}{% if selected and key!='students' and (key!='results' or (selected_student and selected_student.start_date<=day_iso)) %}&amp;student={{ selected }}{% endif %}" {% if key==active_tab %}aria-current="page"{% endif %}>{{ icon(symbol) }} {{ label }}</a>{% endfor %}</nav>
 <div class="co-shell">
-<header class="co-heading">
-  <div>
-    <span class="co-kicker">{{ 'ESPACE ENTREPRISE · LECTURE SEULE' if company_preview else 'VOTRE ESPACE ENTREPRISE' }}</span>
-    <h1>{{ company.name }}</h1><p>{{ students|length }} alternant{{ "s" if students|length!=1 }} · {{ day_label }}</p>
-  </div>
+<header class="ia-page-head co-heading">
+  {% set titles = {'students': ('Mes', 'alternants'), 'planning': ('Le', 'planning'), 'results': ('Notes', 'et bulletins'), 'attendance': ('Absences', 'et retards')} %}
+  {% set lead, accent = titles.get(active_tab, titles.students) %}
+  {% call portal_heading(lead, accent) %}<strong>{{ company.name }}</strong> · {{ students|length }} alternant{{ "s" if students|length!=1 }} · {{ day_label }}{% endcall %}
   {% if g.campus_test_time %}
   {% elif company_preview %}
     <a class="co-button" href="{{ url_for('admin_company_detail', company_id=company.id, tab='overview') }}">{{ icon('arrow-left') }} Revenir à la fiche entreprise</a>
@@ -17,8 +18,7 @@
     <form method="post" action="{{ url_for('company_logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="co-button small">Me déconnecter</button></form>
   {% endif %}
 </header>
-<nav class="co-tabs" aria-label="Espace entreprise">{% for key,label,symbol in [('students','Mes alternants','person'),('planning','Planning','clock'),('results','Notes et bulletins','chart'),('attendance','Absences et retards','file')] %}<a href="{{ company_home }}?tab={{ key }}{% if key not in ('planning','results') %}&amp;month={{ month }}{% endif %}{% if selected and key!='students' and (key!='results' or (selected_student and selected_student.start_date<=day_iso)) %}&amp;student={{ selected }}{% endif %}" {% if key==active_tab %}aria-current="page"{% endif %}>{{ icon(symbol) }} {{ label }}</a>{% endfor %}</nav>
-{% if not students %}<section class="co-panel co-empty">{{ icon('person') }}<h2>Votre espace est prêt.</h2><p>L’école ajoutera ici vos alternants une fois leur inscription confirmée.</p><a class="co-button primary" href="tel:+33422470768">Contacter l’école</a></section>
+{% if not students %}<section class="co-panel co-empty">{{ icon('person') }}<h2>Votre espace est prêt</h2><p>L’école ajoutera ici vos alternants une fois leur inscription confirmée.</p><a class="co-button primary" href="tel:+33422470768">Contacter l’école</a></section>
 {% elif active_tab == 'students' %}
 {% include '_employer_overview.html' %}
 {% elif active_tab == 'results' %}
@@ -42,7 +42,7 @@
   <form class="co-filters" method="get"><input type="hidden" name="tab" value="planning"><label>Alternant<select name="student">{% for student in students %}<option value="{{ student.id }}" {% if student.id==selected %}selected{% endif %}>{{ person_name(student.nom,student.prenom) }} · {{ program_name(student.bts) }}</option>{% endfor %}</select></label><label>Date<input name="date" type="date" value="{{ week.date_input }}" min="1900-01-01" max="2200-12-31" required></label><button class="co-button primary">Afficher</button></form></details><div class="co-week-heading"><a class="co-button small" href="{{ company_home }}?tab=planning&amp;student={{ selected }}&amp;date={{ previous }}" aria-label="Semaine précédente">←</a><div><h2>{{ week.week_label }}</h2><p>{{ week.summary.courses }} cours · {{ '%g'|format(week.summary.hours) }} h de formation · Heure de Paris</p></div><a class="co-button small" href="{{ company_home }}?tab=planning&amp;student={{ selected }}&amp;date={{ following }}" aria-label="Semaine suivante">→</a></div>
 {% if not week.promotions %}<div class="co-notice">Le planning sera disponible après l’affectation à une promotion active.</div>{% endif %}<div class="co-week">{% for day in week.days %}<article class="co-day {{ day.kind }}"><header><strong>{{ day.short_label }}</strong>{% if day.courses %}<span>{{ day.day_label }}</span>{% endif %}</header>{% for course in day.courses %}<details class="co-course"><summary><time>{{ course.start }} – {{ course.end }}</time><strong>{{ course.display_subject_name }}</strong></summary><small>{{ course.trainer_name }}</small><small>{{ course.room_name or 'Salle à confirmer' }}</small>{% if course.title %}<p>{{ course.title }}</p>{% endif %}</details>{% else %}<p class="co-day-empty">{{ 'Horaires à venir' if day.kind=='school' else day.day_label }}</p>{% endfor %}</article>{% endfor %}</div><p class="co-muted co-footnote">Cliquez sur un cours pour voir les détails. Les horaires de travail en entreprise ne figurent pas sur ce planning.</p></section>
 {% elif not tracking_open or not tracked_month %}
-<section class="co-panel"><h2>Absences et retards</h2><p>Le suivi des absences et des retards en formation commence le 1er janvier 2027.</p>
+<section class="co-panel"><p>Le suivi des absences et des retards en formation commence le 1er janvier 2027.</p>
 {% if tracking_open %}<a class="co-button" href="{{ company_home }}?tab=attendance&amp;student={{ selected }}">Voir le mois en cours</a>{% endif %}</section>
 {% else %}
 <section class="co-panel"><form method="get" class="co-filters"><input type="hidden" name="tab" value="attendance"><label>Alternant<select name="student"><option value="">Tous mes alternants</option>{% for student in students %}<option value="{{ student.id }}" {% if student.id==selected %}selected{% endif %}>{{ person_name(student.nom,student.prenom) }}</option>{% endfor %}</select></label><label>Mois<input type="month" name="month" value="{{ month }}" min="2027-01" max="2200-12" required></label><button class="co-button primary">Afficher</button><a class="co-button" href="{{ attendance_csv_url }}?month={{ month }}&amp;student={{ selected }}">{{ icon('file') }} Exporter le relevé CSV</a></form><div class="co-stats"><div><strong>{{ summary.absences }}</strong><span>absence{{ 's' if summary.absences!=1 else '' }} enregistrée{{ 's' if summary.absences!=1 else '' }}</span></div><div><strong>{{ '%g'|format(summary.absent_minutes/60) }} h</strong><span>d’absence</span></div><div><strong>{{ summary.late_minutes }} min</strong><span>de retard</span></div><div><strong>{{ summary.pending }}</strong><span>justificatif{{ 's' if summary.pending!=1 else '' }} en attente</span></div></div>

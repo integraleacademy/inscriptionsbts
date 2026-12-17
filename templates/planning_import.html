@@ -5,12 +5,12 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/planning-import.css') }}?v=6">
 <div class="planning-import" data-promotion="{{ promotion.id }}" data-period="{{ period.id }}" data-csrf="{{ csrf_token }}">
   <a class="planning-import-back" href="{{ url_for('planning_admin', promotion_id=promotion.id, period_id=period.id) }}">← Retour au planning</a>
-  <header class="planning-heading"><div><p class="planning-kicker">REPRENDRE VOTRE ORGANISATION</p><h1>Vos cours, <em>sans ressaisie.</em></h1><p>Importez votre planning Yparéo, vérifiez les correspondances, puis choisissez les cours à ajouter.</p></div></header>
+  <header class="planning-heading"><div><p class="planning-kicker">REPRENDRE VOTRE ORGANISATION</p><h1>Vos cours, <em>sans ressaisie</em></h1><p>Importez votre planning Yparéo, vérifiez les correspondances, puis choisissez les cours à ajouter.</p></div></header>
   <div class="pi-destination"><span class="pi-pill">ANNÉE {{ period.number }}</span><div><strong>{{ promotion.nom }}</strong><p>Du {{ period.start_date|dmy }} au {{ period.end_date|dmy }} · Seule cette année reçoit les cours.</p></div></div>
   <ol class="pi-steps" aria-label="Étapes de l’import"><li aria-current="step"><span>1</span>Le document</li><li><span>2</span>Les correspondances</li><li><span>3</span>La vérification</li></ol>
   <div class="pi-message" id="pi-message" role="status" aria-live="polite" hidden></div>
   <section class="pi-card" id="pi-upload-section">
-    <div class="pi-card-heading"><div><p class="planning-kicker">01 · VOTRE DOCUMENT</p><h2>Déposez le planning existant.</h2></div><span class="pi-pill">PDF YPARÉO</span></div>
+    <div class="pi-card-heading"><div><p class="planning-kicker">01 · VOTRE DOCUMENT</p><h2>Déposez le planning existant</h2></div><span class="pi-pill">PDF YPARÉO</span></div>
     <form id="pi-upload-form">
       <label class="pi-drop"><span class="pi-drop-icon" aria-hidden="true">↑</span><strong>Planning groupe hebdomadaire</strong><span>Le PDF exporté depuis Yparéo · 10 Mo maximum · 100 pages maximum</span><input id="pi-file" type="file" name="file" accept="application/pdf,.pdf" required></label>
       <p class="pi-help">Les cours sont lus dans la grille et leurs durées sont comparées au total de chaque semaine. Les PDF scannés et les autres présentations ne sont pas pris en charge.</p>
@@ -18,7 +18,7 @@
     </form>
   </section>
   <section class="pi-card" id="pi-mapping-section" hidden>
-    <div class="pi-card-heading"><div><p class="planning-kicker">02 · LES CORRESPONDANCES</p><h2>Chaque cours à sa place.</h2></div><button class="planning-button" id="pi-new-file" type="button">Changer de fichier</button></div>
+    <div class="pi-card-heading"><div><p class="planning-kicker">02 · LES CORRESPONDANCES</p><h2>Chaque cours à sa place</h2></div><button class="planning-button" id="pi-new-file" type="button">Changer de fichier</button></div>
     <div id="pi-document-summary" class="pi-summary"></div>
     <p class="pi-source" id="pi-source"></p>
     <div class="pi-info">Vérifiez le groupe indiqué dans le PDF et les horaires de l’aperçu. Les intitulés coupés et les initiales des formateurs doivent être associés aux bonnes fiches.</div>
@@ -37,7 +37,7 @@
     </form>
   </section>
   <section class="pi-card" id="pi-preview-section" hidden>
-    <div class="pi-card-heading"><div><p class="planning-kicker">03 · AVANT L’IMPORT</p><h2>Un dernier regard sur vos cours.</h2></div><button class="planning-button" id="pi-back" type="button">Modifier les correspondances</button></div>
+    <div class="pi-card-heading"><div><p class="planning-kicker">03 · AVANT L’IMPORT</p><h2>Un dernier regard sur vos cours</h2></div><button class="planning-button" id="pi-back" type="button">Modifier les correspondances</button></div>
     <div class="pi-summary" id="pi-preview-summary"></div>
     <div class="pi-info" id="pi-subject-preparations" hidden><strong>Matières à ajouter à cette année</strong><p>Seules les matières des cours sélectionnés seront préparées, avec les volumes annuels vérifiés.</p><ul id="pi-subject-preparation-list"></ul></div>
     <div class="pi-info" id="pi-trainer-creations" hidden><strong>Fiches formateurs à créer</strong><p>Ces fiches seront créées et affectées à la promotion avec les cours sélectionnés. Aucun e-mail d’invitation ne sera envoyé automatiquement.</p><ul id="pi-trainer-creation-list"></ul></div>
@@ -48,7 +48,7 @@
     <div class="pi-table-wrap"><table><thead><tr><th scope="col">Importer</th><th scope="col">Date / horaires</th><th scope="col">Matière</th><th scope="col">Formateur</th><th scope="col">Vérification</th></tr></thead><tbody id="pi-courses"></tbody></table></div>
     <div class="pi-actions pi-commit"><p>L’import ajoute les cours sélectionnés. Les semaines vides du PDF restent inchangées.</p><button type="button" id="pi-commit" class="planning-button primary" disabled>Importer la sélection</button></div>
   </section>
-  <section class="pi-card pi-success" id="pi-success" hidden><span aria-hidden="true">✓</span><h2>Votre planning est repris.</h2><p id="pi-success-message"></p><a class="planning-button primary" href="{{ url_for('planning_admin', promotion_id=promotion.id, period_id=period.id) }}">Voir le planning</a></section>
+  <section class="pi-card pi-success" id="pi-success" hidden><span aria-hidden="true">✓</span><h2>Votre planning est repris</h2><p id="pi-success-message"></p><a class="planning-button primary" href="{{ url_for('planning_admin', promotion_id=promotion.id, period_id=period.id) }}">Voir le planning</a></section>
 </div>
 <script src="{{ url_for('static', filename='js/planning-import.js') }}?v=8" defer></script>
 {% endblock %}

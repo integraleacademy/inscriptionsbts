@@ -1,11 +1,10 @@
 {% extends 'base.html' %}
 {% from 'person_names.html' import person_name %}
 {% block content %}
+{% from '_portal_heading.html' import portal_heading with context %}
 <div class="student-workspace">
-  <header class="sw-heading">
-    <p class="sw-kicker">MON ESPACE ÉTUDIANT</p>
-    <h1>Mes <em>documents.</em></h1>
-    <p>Ton calendrier d’alternance, ta carte étudiante et ton certificat de scolarité.</p>
+  <header class="ia-page-head">
+    {{ portal_heading('Mes', 'documents', 'Ton calendrier d’alternance, ta carte étudiante et ton certificat de scolarité') }}
   </header>
   <div class="sw-school-documents">
     <section class="sw-card sw-school-document sw-calendar" aria-labelledby="calendar-heading">
@@ -14,7 +13,7 @@
         <h2 id="calendar-heading">Mon calendrier d’alternance</h2>
         {% if calendar %}
         <p>{{ program_name(calendar.code) }} · {{ calendar.label }} · PDF · {{ calendar.pages|length }} page{{ 's' if calendar.pages|length > 1 }}</p>
-        <small>{{ calendar.note or 'Retrouve tes périodes au centre de formation et en entreprise.' }}</small>
+        <small>{{ (calendar.note or 'Retrouve tes périodes au centre de formation et en entreprise').rstrip('.') }}</small>
         {% else %}
         <p>Ton calendrier sera disponible ici dès que l’école aura renseigné les dates de ta promotion.</p>
         {% endif %}

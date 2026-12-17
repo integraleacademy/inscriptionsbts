@@ -1,11 +1,17 @@
+{% from '_portal_heading.html' import portal_heading with context %}
 {% from 'ui_icons.html' import icon %}
 {% macro date_fr(day) %}{{ '/'.join(day.split('-')[::-1]) }}{% endmacro %}
 <section class="sr-results">
-  <header class="sr-head">
-    <div><h{{ 2 if employer else 1 }}>{{ 'Notes et bulletins' if employer else 'Mes résultats' }}</h{{ 2 if employer else 1 }}>
-    {% if results %}<p>{{ results.person.name }} · {{ results.report.promotion.nom }}</p>{% endif %}</div>
-    {% if not employer %}<a class="sr-link" href="{{ g.student_preview_prefix or '' }}/espace/devoirs-notes">Devoirs et notes {{ icon('arrow') }}</a>{% endif %}
+  {% if not employer %}
+  <header class="ia-page-head">
+    {{ portal_heading('Mes', 'résultats', results.person.name ~ ' · ' ~ results.report.promotion.nom if results else '') }}
+    <a class="sr-link" href="{{ g.student_preview_prefix or '' }}/espace/devoirs-notes">Devoirs et notes {{ icon('arrow') }}</a>
   </header>
+  {% elif results %}
+  <header class="sr-head">
+    <div><h2>{{ results.person.name }}</h2><p>{{ results.report.promotion.nom }}</p></div>
+  </header>
+  {% endif %}
   {% if not results %}
     <div class="sr-box">Les résultats apparaîtront ici dès que la promotion et le semestre seront renseignés.</div>
   {% else %}

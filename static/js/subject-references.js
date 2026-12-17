@@ -179,7 +179,7 @@
   function handleJob(job) {
     state.job = job; clearTimeout(state.timer);
     if (job.status === 'ready') { review(job); return; }
-    if (job.status === 'imported') { showStep('done'); $('reference-success-title').textContent = job.receipt?.message || 'Import terminé.'; return; }
+    if (job.status === 'imported') { showStep('done'); $('reference-success-title').textContent = (job.receipt?.message || 'Import terminé').replace(/\.$/, ''); return; }
     if (job.status === 'failed') { showStep('source'); alert(job.message || 'L’analyse n’a pas abouti. Relancez-la.'); return; }
     showStep('progress'); $('reference-retry-poll').hidden = true;
     state.timer = setTimeout(poll, 2500);
@@ -219,7 +219,7 @@
       const receipt = await api('/' + encodeURIComponent(state.job.job_id) + '/import', 'POST', {reviewed: true, subjects: rows.map(readRow)});
       state.job.status = 'imported'; state.rows = [];
       try { sessionStorage.removeItem('bts-reference-draft:' + state.job.job_id); } catch (_) {}
-      $('reference-success-title').textContent = receipt.count + ' matière' + (receipt.count > 1 ? 's' : '') + ' importée' + (receipt.count > 1 ? 's' : '') + '.'; showStep('done');
+      $('reference-success-title').textContent = receipt.count + ' matière' + (receipt.count > 1 ? 's' : '') + ' importée' + (receipt.count > 1 ? 's' : ''); showStep('done');
       window.dispatchEvent(new CustomEvent('catalog:reload', {detail: {diploma_code: receipt.diploma_code, message: receipt.message}}));
     } catch (error) { alert(error.message); await catalog().catch(() => {}); }
     finally { state.saving = false; dialog.querySelectorAll('[data-was-disabled]').forEach(n => { n.disabled = n.dataset.wasDisabled === 'true'; delete n.dataset.wasDisabled; }); if (state.rows.length) selection(); }

@@ -119,7 +119,7 @@
     $('catalog-grid').replaceChildren(...items.map(isSubjects ? subjectCard : roomCard));
     const empty = $('catalog-empty'); empty.hidden = !!items.length;
     const hasItems = (isSubjects ? state.data.subjects : state.data.rooms).length > 0;
-    $('catalog-empty-title').textContent = hasItems ? 'Aucun résultat pour ces filtres.' : (isSubjects ? 'Tout commence par une matière.' : 'Votre première salle, ici.');
+    $('catalog-empty-title').textContent = hasItems ? 'Aucun résultat pour ces filtres' : (isSubjects ? 'Tout commence par une matière' : 'Votre première salle, ici');
     $('catalog-empty-text').textContent = hasItems ? 'Modifiez la recherche ou le filtre pour retrouver les éléments du catalogue.' : (isSubjects ? 'Ajoutez les matières de vos promotions, leurs formateurs et les volumes à planifier.' : 'Donnez un nom à chaque lieu de formation pour le retrouver facilement dans les plannings.');
     if (isSubjects && !state.data.promotions.some(ready)) { $('catalog-empty-text').textContent = 'Créez une promotion active et complétez ses dates avant d’ajouter une matière.'; if (!empty.querySelector('.catalog-promotion-link')) { const link = el('a', 'catalog-button catalog-promotion-link', 'Gérer les promotions'); link.href = '/admin/promotions'; empty.append(link); } }
     else empty.querySelector('.catalog-promotion-link')?.remove();

@@ -1,3 +1,4 @@
+{% from '_portal_heading.html' import portal_heading with context %}
 {% from 'person_names.html' import first_name, person_initials %}
 {% from 'ui_icons.html' import icon %}
 {% set hub = student_overview %}
@@ -5,10 +6,10 @@
 {% set timetable = portal_today %}
 {% set school = hub.group %}
 <div class="candidate-portal student-workspace ia-home" data-home="student" data-owner="{{ row.id }}" data-preview="{{ 1 if g.student_preview else 0 }}">
-  <header class="ia-welcome">
-    <div class="ia-greeting"><span class="ia-initials candidate-portrait">{{ person_initials(row.nom,row.prenom) }}{% if candidate_photo_url %}<img data-candidate-photo src="{{ candidate_photo_url }}" alt="Ta photo d’identité">{% endif %}</span><div><h1>Bonjour {{ first_name(row.prenom) }}<span>.</span></h1>
-      <p>{{ program_name(row.bts) }} · {{ school.nom if school and school.nom and program_name(row.bts) not in school.nom else 'Rentrée ' ~ year }}{% if school and school.niveau %} · {{ '1re' if school.niveau == 1 else '2e' }} année{% endif %}</p>
-    </div></div>
+  <header class="ia-page-head ia-welcome">
+    <div class="ia-greeting"><span class="ia-initials candidate-portrait">{{ person_initials(row.nom,row.prenom) }}{% if candidate_photo_url %}<img data-candidate-photo src="{{ candidate_photo_url }}" alt="Ta photo d’identité">{% endif %}</span>
+      {% call portal_heading('Bonjour', first_name(row.prenom)) %}{{ program_name(row.bts) }} · {{ school.nom if school and school.nom and program_name(row.bts) not in school.nom else 'Rentrée ' ~ year }}{% if school and school.niveau %} · {{ '1re' if school.niveau == 1 else '2e' }} année{% endif %}{% endcall %}
+    </div>
     <a class="ia-chip{% if not hub.documents %} ia-amber{% endif %}" href="#profil">{{ icon('check' if hub.documents else 'clock') }} {{ labels.get(statut,'Dossier en cours') }}</a>
   </header>
   {% if statut not in ['confirmee','reconfirmee','rentree'] %}<div class="ia-box ia-notice">{{ explication_statut }}</div>{% endif %}
@@ -96,7 +97,7 @@
       <a class="ia-item" href="{{ url_for('student_certificate') if hub.documents else prefix ~ '/espace/documents' }}" {% if hub.documents %}target="_blank" rel="noopener"{% endif %}><span class="ia-tile">{{ icon('file') }}</span><span><b>Certificat de scolarité</b><small>{{ 'Ouvrir le spécimen' if g.campus_test_time else 'Ouvrir le PDF' if hub.documents else 'Après confirmation' }}</small></span></a>
       <a class="ia-item" target="_blank" rel="noopener" href="{{ url_for('student_calendar_document') if hub.calendar else prefix ~ '/espace/documents' }}"><span class="ia-tile">{{ icon('calendar') }}</span><span><b>Calendrier d’alternance</b><small>{{ 'Ouvrir le PDF · ' ~ hub.calendar.label if hub.calendar else 'Calendrier indisponible' }}</small></span></a>
     </div>
-    {% if hub.calendar and hub.calendar.note %}<small>{{ hub.calendar.note }}</small>{% endif %}
+    {% if hub.calendar and hub.calendar.note %}<small>{{ hub.calendar.note.rstrip('.') }}</small>{% endif %}
   </section>
   <section class="ia-box" data-widget="progress" data-label="Ma progression" data-wide><div class="ia-row"><h2>Ma progression</h2><a class="ia-link" href="{{ prefix }}/espace/resultats">Mes résultats {{ icon('arrow') }}</a></div>
     <div class="ia-stats{% if not hub.tracking_open %} ia-pair-stats{% endif %}">

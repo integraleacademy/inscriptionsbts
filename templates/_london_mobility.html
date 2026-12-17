@@ -8,7 +8,7 @@
 {% set show_signature = signature and (active or completed) %}
 {% set legacy_email = show_signature and signature.authentication_mode != 'otp_sms' %}
 <div class="london-workspace" data-london-workspace data-status-url="{{ url_for('london_automatic_status',cid=row.id) }}" data-signature-etag="{{ signature.etag if signature else '' }}">
-  <header class="london-heading"><div><span class="london-kicker">MOBILITÉ INTERNATIONALE</span><h2>Direction Londres<span aria-hidden="true">.</span></h2><p>Une convention, un clic. Tout le suivi au même endroit.</p></div><span class="london-destination">{{ icon('globe') }} Royaume-Uni <span aria-hidden="true">↗</span></span></header>
+  <header class="london-heading"><div><span class="london-kicker">MOBILITÉ INTERNATIONALE</span><h2>Direction Londres</h2><p>Une convention, un clic. Tout le suivi au même endroit.</p></div><span class="london-destination">{{ icon('globe') }} Royaume-Uni <span aria-hidden="true">↗</span></span></header>
   <nav class="london-tabs" role="tablist" aria-label="Rubriques du séjour Londres">
     {% for key,label,symbol in [('convention','Convention','file'),('sejour','Le séjour','globe'),('documents','Documents','briefcase'),('facture','Facture Qonto','file')] %}<button type="button" role="tab" id="london-tab-{{ key }}" aria-controls="london-panel-{{ key }}" aria-selected="{{ 'true' if loop.first else 'false' }}" tabindex="{{ '0' if loop.first else '-1' }}" data-london-tab="{{ key }}">{{ icon(symbol) }}{{ label }}{% if key=='documents' %}<span class="london-tab-count">{{ mobility.versions|length }}</span>{% endif %}</button>{% endfor %}
   </nav>

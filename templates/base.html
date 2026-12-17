@@ -85,6 +85,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
     <link rel="stylesheet" href="{{ url_for('static', filename='css/bts-contact.css') }}?v=2">
   {% endif %}
   <link rel="stylesheet" href="{{ url_for('static',filename='css/campus-brand.css') }}?v=1">
+  <link rel="stylesheet" href="{{ url_for('static',filename='css/disclosures.css') }}?v=1">
   {% block page_styles %}{% endblock %}
   {% if is_trainer_portal %}<link rel="stylesheet" href="{{ url_for('static', filename='css/trainer-portal.css') }}?v=2">{% endif %}
   {% if has_student_navigation %}<link rel="stylesheet" href="{{ url_for('static', filename='css/student-workspace.css') }}?v=6">{% endif %}
@@ -102,7 +103,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
             data-rdv-url="{{ url_for('admin_candidate_calendly') }}"></script>
   {% endif %}
   {% if has_student_navigation or is_trainer_portal or request.endpoint == 'company_dashboard' %}
-  <link rel="stylesheet" href="{{ url_for('static',filename='css/academy-portals.css') }}?v=5">
+  <link rel="stylesheet" href="{{ url_for('static',filename='css/academy-portals.css') }}?v=6">
   <script defer src="{{ url_for('static',filename='js/academy-portals.js') }}?v=4"></script>
   {% endif %}
   {% if welcome_role %}
@@ -112,7 +113,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
   <script defer src="{{ url_for('static',filename='js/campus-welcome.js') }}?v=3"></script>
   {% endif %}
   {% if is_portal_planning or (request.endpoint=='company_dashboard' and active_tab=='planning') %}
-  <link rel="stylesheet" href="{{ url_for('static',filename='css/academy-week.css') }}?v=1">
+  <link rel="stylesheet" href="{{ url_for('static',filename='css/academy-week.css') }}?v=2">
   {% endif %}
   {% if has_student_navigation and not g.student_preview and not g.campus_test_time %}
   <link rel="manifest" href="/espace/academy.webmanifest">
@@ -121,7 +122,6 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
   <meta name="apple-mobile-web-app-capable" content="yes">
   {% endif %}
   {% if g.campus_test_time or request.endpoint=='admin_tests' %}<link rel="stylesheet" href="{{ url_for('static',filename='css/campus-tests.css') }}?v=2">{% endif %}
-  <link rel="stylesheet" href="{{ url_for('static',filename='css/disclosures.css') }}?v=1">
 </head>
 
 <body {% if g.campus_test_time %}data-test-root="{{ request.script_root }}" data-test-clock="{{ g.campus_test_time.isoformat() }}" {% elif planning_sync_config %}data-planning-sync-url="{{ planning_sync_config.url }}" data-planning-sync-revision="{{ planning_sync_config.revision }}"{% endif %} class="academy-ui {% if has_student_navigation or is_trainer_portal or request.endpoint == 'company_dashboard' %}ia-portal {% endif %}{% if daily_login %}daily-login-page daily-role-{{ daily_login.role }} daily-tone-{{ daily_login.tone }}{% endif %} {% if is_student_auth %}student-auth-page{% endif %} {% if has_student_navigation %}student-portal-page{% endif %} {% if is_trainer_space %}trainer-space-page{% endif %} {% if is_trainer_portal %}trainer-portal-page{% endif %} {% if is_admin %}workspace-page{% endif %} {% block body_class %}{% endblock %}">
@@ -185,13 +185,13 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
   <script src="{{ url_for('static', filename='js/academy-header.js') }}?v=2" defer></script>
   {% if request.path == '/admin/salles' %}<script src="{{ url_for('static', filename='js/room-month.js') }}?v=3" defer></script>{% endif %}
   {% if is_planning_admin %}
-    <script src="{{ url_for('static', filename='js/planning.js') }}?v=18" defer></script>
+    <script src="{{ url_for('static', filename='js/planning.js') }}?v=19" defer></script>
     <script src="{{ url_for('static', filename='js/planning-extras.js') }}?v=2" defer></script>
   {% elif is_planning_catalog %}
     {% if request.path == '/admin/matieres' %}
-    <script src="{{ url_for('static', filename='js/subject-catalog.js') }}?v=4" defer></script>
+    <script src="{{ url_for('static', filename='js/subject-catalog.js') }}?v=5" defer></script>
     {% else %}
-    <script src="{{ url_for('static', filename='js/planning-catalog.js') }}?v=7" defer></script>
+    <script src="{{ url_for('static', filename='js/planning-catalog.js') }}?v=8" defer></script>
     {% if request.path == '/admin/salles' %}<script src="{{ url_for('static', filename='js/room-schedule.js') }}?v=18" defer></script><script src="{{ url_for('static', filename='js/room-promotions.js') }}?v=4" defer></script>{% endif %}
     {% endif %}
   {% elif is_portal_planning %}
@@ -221,7 +221,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
   {% if request.endpoint in ['admin_candidate_sheet', 'admin_candidate_portal', 'espace_candidat', 'student_dashboard'] %}<script src="{{ url_for('static', filename='js/candidate-refinement.js') }}?v=8" defer></script>{% endif %}
   {% if request.endpoint == 'admin_candidate_sheet' %}<script src="{{ url_for('static', filename='js/candidate-promotion.js') }}?v=1" defer></script>{% endif %}
   {% if request.endpoint in ('trainer_availability', 'admin_trainer_detail') %}<script src="{{ url_for('static', filename='js/trainer-calendar-courses.js') }}?v=1" defer></script>{% endif %}
-  {% if request.endpoint == 'trainer_availability' %}<script src="{{ url_for('static', filename='js/trainer-availability.js') }}?v=7" defer></script>{% endif %}
+  {% if request.endpoint == 'trainer_availability' %}<script src="{{ url_for('static', filename='js/trainer-availability.js') }}?v=8" defer></script>{% endif %}
   {% if request.endpoint == 'admin_trainer_detail' %}<script src="{{ url_for('static', filename='js/trainer-workload.js') }}?v=4" defer></script>{% endif %}
   {% if planning_sync_config %}<script src="{{ url_for('static', filename='js/planning-sync.js') }}?v=1" defer></script>{% endif %}
   {% if request.endpoint == 'admin_trainer_detail' %}<script src="{{ url_for('static', filename='js/trainer-admin-planning.js') }}?v=4" defer></script><script src="{{ url_for('static', filename='js/trainer-timetable.js') }}?v=1" defer></script>{% endif %}

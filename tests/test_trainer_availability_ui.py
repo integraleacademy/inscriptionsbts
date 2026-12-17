@@ -16,7 +16,7 @@ def test_annual_calendar_exposes_review_dialog_and_escaped_initial_state():
                   state=dict(year=2027, days=[dict(date='2027-01-04', reason='</script><script>alert("XSS")</script>')]))
     with app.test_request_context('/formateur/indisponibilites'):
         html = render_template('trainer_availability.html', availability=config, trainer={'prenom': 'Exemple'})
-    assert 'Mes <em>indisponibilités.</em>' in html
+    assert 'Mes <em>indisponibilités</em>' in html
     assert 'id="ta-confirm-dialog"' in html and 'aria-labelledby="ta-confirm-title"' in html
     assert 'Les cours déjà programmés vous seront signalés avant toute suppression.' in html
     assert 'Cette suppression concerne aussi les cours communs à plusieurs promotions.' in html

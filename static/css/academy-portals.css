@@ -80,6 +80,7 @@ body.academy-ui.ia-portal {
 .ia-portal #main-content .co-tabs>a{overflow-wrap:normal}
 @media(min-width:761px) and (max-width:1000px){
   .ia-portal #main-content .student-portal-nav>.student-portal-tab{gap:4px;padding-inline:3px;font-size:12px}
+  .ia-portal #main-content .co-tabs>a{gap:4px;padding-inline:3px;font-size:13px}
 }
 @media(max-width:760px){
   .ia-portal #main-content .student-portal-nav>.student-portal-tab{flex:1 1 auto}
@@ -97,26 +98,21 @@ body.academy-ui.ia-portal {
   width:100%;max-width:none;background:none;box-shadow:none;border:0;
   font:500 15px/1.5 'DM Sans',Arial,sans-serif;color:var(--ink);overflow-wrap:anywhere
 }
-.ia-portal #main-content .co-shell .co-tabs{margin-bottom:0!important}
 .ia-portal :is(.ia-welcome,.ia-row,.ia-actions,.ia-person,.ia-time,.ia-month,.ia-search,.ia-clear) {
   display:flex;align-items:center;gap:12px;flex-wrap:wrap
 }
 .ia-portal :is(.ia-row,.ia-welcome){justify-content:space-between}
-.ia-portal .ia-welcome{padding:3px 2px 6px}
-.ia-portal #main-content .ia-home :is(h1,h2,h3,p,form,article),
-.ia-portal #main-content :is(.co-heading h1,.co-heading p) {
+.ia-portal #main-content .ia-home :is(h2,h3,p,form,article) {
   margin:0;padding:0;border:none;background:none;box-shadow:none;
   text-transform:none;color:var(--ink);text-align:left
 }
-.ia-portal #main-content .ia-home :is(h1,h2,h3),.ia-portal #main-content .co-heading h1{
+.ia-portal #main-content .ia-home :is(h2,h3){
   font-family:Manrope,'DM Sans',Arial,sans-serif;font-weight:800;line-height:1.22;
   letter-spacing:-.035em;text-wrap:pretty
 }
-.ia-portal #main-content :is(.ia-home .ia-welcome,.co-heading) h1{font-size:clamp(29px,3vw,39px)!important}
-.ia-portal #main-content .ia-welcome h1 span{color:#bd8a2f}
 .ia-portal #main-content .ia-home h2{font-size:21px!important;display:flex;align-items:center;gap:10px}
 .ia-portal #main-content .ia-home h3{font-size:18px}
-.ia-portal #main-content .ia-home p,.ia-portal #main-content .co-heading p {
+.ia-portal #main-content .ia-home p {
   margin-top:6px;color:var(--slate);font:500 15px/1.5 'DM Sans',Arial,sans-serif;letter-spacing:0
 }
 .ia-portal .ia-home small,.ia-portal .ia-pop small{color:var(--slate);display:block;font-size:13px;line-height:1.45;font-weight:500;letter-spacing:0}
@@ -247,8 +243,6 @@ body.academy-ui.ia-portal {
 .ia-portal .ia-search,.ia-portal .ia-month input{padding:10px 14px;border:1px solid #d5dee8;border-radius:11px;background:white;color:var(--ink);font:600 14px/1.4 'DM Sans',sans-serif}
 .ia-portal .ia-search{flex-wrap:nowrap}
 .ia-portal #main-content .ia-search input{font:inherit;width:100%;height:auto;padding:0;min-height:0;border:0;box-shadow:none;outline-offset:6px;margin:0}
-.ia-portal #main-content .co-heading{margin:0;padding:4px;background:none;border:0}
-.ia-portal #main-content .co-heading .co-kicker{display:block;margin-bottom:8px;color:#516c8a;letter-spacing:.08em}
 .ia-portal #main-content .co-day,.ia-portal #main-content .co-filters>*{min-width:0}
 .ia-portal #main-content .co-week{grid-template-columns:repeat(7,minmax(0,1fr))}
 .ia-portal #main-content .co-stats>div{background:var(--soft);border:0;border-radius:14px}
@@ -291,7 +285,6 @@ body.academy-ui.ia-portal {
   .ia-portal #main-content .ia-mobile-label{display:block}
   .ia-portal #main-content .ia-more .ia-pop{bottom:calc(100% + 15px);right:3px;top:auto;width:min(350px,94vw);max-height:68dvh}
   .ia-portal .ia-welcome{padding-block:3px;gap:9px}
-  .ia-portal #main-content .ia-welcome p{font-size:14px}
   .ia-portal #main-content .ia-home .ia-box{border-radius:17px}
   .ia-portal .ia-pair,.ia-portal .ia-aside{grid-template-columns:minmax(0,1fr)}
   .ia-portal .ia-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
@@ -302,7 +295,6 @@ body.academy-ui.ia-portal {
   .ia-portal .ia-upcoming .ui-icon{grid-row:1/3;grid-column:2}
   .ia-portal .ia-feature .ia-actions{margin-top:16px;gap:8px 14px}
   .ia-portal #main-content .ia-company .ia-month input{max-width:65%;min-height:44px}
-  .ia-portal #main-content .co-heading{align-items:flex-start;gap:12px;flex-wrap:wrap}
   .ia-portal .ia-search,.ia-portal .ia-month{width:100%}
   .ia-portal #main-content .ia-search input{font-size:16px}
 }
@@ -427,3 +419,65 @@ body.academy-ui.ia-portal {
   .ia-portal #academy-header .ia-tools .ia-profile{display:none}
 }
 .ia-portal #main-content [data-student-row][hidden],.ia-portal #main-content [data-promotion-roster][hidden]{display:none!important}
+
+/* Shared heading, based on the student documents page. */
+.ia-portal #main-content :is(.teaching-app,.sr-results,.sr-choose) {max-width:none}
+.ia-portal #main-content .ia-page-head {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:16px 24px;
+  padding:0;
+  margin:0 0 32px;
+  border:0;
+  background:none;
+  text-align:left;
+}
+.ia-portal #main-content :is(.ia-home,.co-shell,.ia-schedule) > .ia-page-head {
+  margin-bottom:0; /* The grid already supplies the gap. */
+}
+.ia-portal #main-content .ia-page-head > :is(.ia-title,.ia-greeting) {
+  flex:1 1 22rem;
+  min-width:0;
+}
+.ia-portal #main-content .ia-title {
+  min-width:0;
+  text-align:left;
+  overflow-wrap:anywhere;
+}
+.ia-portal #main-content .ia-title .ia-title-context {
+  display:block;
+  color:#65805b;
+  font:800 11px/1.6 'DM Sans',Arial,sans-serif;
+  letter-spacing:.16em;
+  text-transform:uppercase;
+}
+.ia-portal #main-content .ia-title h1 {
+  margin:14px 0 0;
+  padding:0;
+  font:700 clamp(32px,4vw,54px)/1.12 Manrope,sans-serif;
+  color:var(--ink);
+  text-align:left;
+  letter-spacing:-.035em;
+  text-transform:none;
+  text-wrap:balance;
+}
+.ia-portal #main-content .ia-title h1 em {
+  color:#198260;
+  font:italic 500 1em/1.12 Georgia,serif;
+  letter-spacing:inherit;
+}
+.ia-portal #main-content .ia-title > p {
+  margin:18px 0 0;
+  padding:0;
+  max-width:760px;
+  color:#637464;
+  font:400 15px/1.65 'DM Sans',Arial,sans-serif;
+  letter-spacing:normal;
+}
+.ia-portal #main-content .ia-page-head + .access-compact {margin-inline:0}
+@media (max-width:650px) {
+  .ia-portal #main-content .ia-page-head {margin-bottom:24px}
+  .ia-portal #main-content .ia-title h1 {font-size:34px}
+}

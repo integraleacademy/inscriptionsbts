@@ -3,11 +3,15 @@
 {% block body_class %}teaching-page{% endblock %}
 {% block page_styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/portal-planning.css') }}?v=3"><link rel="stylesheet" href="{{ url_for('static', filename='css/teaching.css') }}?v=1">{% endblock %}
 {% block content %}
+{% from '_portal_heading.html' import portal_heading with context %}
 {% set teacher = state.role == 'trainer' %}{% set course = state.course %}
 <div class="teaching-app" data-teaching-course data-csrf="{{ csrf_token }}">
 
   <a class="teach-back" href="{{ g.student_preview_prefix }}{{ '/formateur' if teacher else '/espace' }}/pedagogie?month={{ course.date[:7] }}">← Mes cours</a>
-  <header class="teach-heading"><div><p class="teach-eyebrow">{{ course.promotion_names }}</p><h1>{{ course.subject_name }}<span>.</span></h1><p>{{ course.date[8:10] }}/{{ course.date[5:7] }}/{{ course.date[:4] }} · {{ course.start }} – {{ course.end }} · Heure de Paris</p>{% if course.title and course.title != course.subject_name %}<p>{{ course.title }}</p>{% endif %}</div><span class="teach-tag" id="teach-course-phase">{{ 'En cours' if state.window.phase=='during' else 'À venir' if state.window.phase == 'before' else 'Cours terminé' }}</span></header>
+  <header class="ia-page-head">
+    {% call portal_heading(course.subject_name) %}{{ course.promotion_names }} · {{ course.date[8:10] }}/{{ course.date[5:7] }}/{{ course.date[:4] }} · {{ course.start }} – {{ course.end }} · Heure de Paris{% if course.title and course.title != course.subject_name %}<br>{{ course.title }}{% endif %}{% endcall %}
+    <span class="teach-tag" id="teach-course-phase">{{ 'En cours' if state.window.phase=='during' else 'À venir' if state.window.phase == 'before' else 'Cours terminé' }}</span>
+  </header>
   {% if not teacher %}<div class="course-student-details">{% if course.tracking and course.attendance_label %}<span class="study-badge attendance-{{ course.attendance_status }}">{{ course.attendance_label }}</span>{% endif %}{% if course.zoom_url %}<a class="zoom-join" href="{{ course.zoom_url }}" target="_blank" rel="noopener noreferrer">Rejoindre le cours sur Zoom ↗</a>{% if course.zoom_code %}<span>Code d’accès <strong>{{ course.zoom_code }}</strong></span>{% endif %}{% endif %}</div>{% endif %}
   <script id="teaching-state" type="application/json">{{ state|tojson }}</script>
   <div class="teach-feedback" id="teach-feedback" role="status" aria-live="polite" hidden></div>

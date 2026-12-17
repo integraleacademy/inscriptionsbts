@@ -1,5 +1,5 @@
 /* The week stays in normal document flow, including date controls and open lessons. */
-.ia-portal #main-content.container:is(main,.candidat){max-width:1760px!important;padding:12px clamp(12px,2.4vw,36px) 50px!important}
+.ia-portal.ia-week-expanded #main-content.container:is(main,.candidat){max-width:1760px!important;padding:12px clamp(12px,2.4vw,36px) 50px!important}
 .ia-portal #main-content .ia-schedule,.ia-portal .ia-schedule *{box-sizing:border-box;min-width:0;max-width:100%;overflow-wrap:anywhere}
 .ia-portal #main-content .ia-schedule{display:grid;gap:12px;text-align:left;color:var(--ink);font:500 14px/1.45 Manrope,Arial,sans-serif}
 .ia-portal #main-content .ia-schedule [hidden]{display:none!important}
@@ -9,7 +9,7 @@
 }
 .ia-schedule :is(.ia-sheet-head,.ia-sheet-bar){justify-content:space-between}
 .ia-schedule .ia-sheet{display:grid;gap:14px;padding:16px;background:white;border-radius:20px;border:1px solid var(--edge);box-shadow:0 6px 18px #1e375308}
-.ia-portal #main-content .ia-schedule :where(.ia-sheet-head h1,.ia-range h2,.ia-col>header h3){
+.ia-portal #main-content .ia-schedule :where(.ia-range h2,.ia-col>header h3){
   color:var(--ink)!important;font:800 28px/1.2 Manrope,Arial,sans-serif!important;letter-spacing:-.03em!important;
   text-transform:none!important;margin:0!important;padding:0!important;text-align:inherit!important
 }
@@ -93,7 +93,7 @@
   .ia-schedule .ia-slot summary small{display:none}
   .ia-portal #main-content .ia-schedule .ia-slot[open] summary small{display:block}
   .ia-portal #main-content .co-panel .co-week .co-day>*:not(header){grid-column:2}
-  .ia-portal #main-content.container:is(main,.candidat){padding:10px 9px 96px!important}
+  .ia-portal.ia-week-expanded #main-content.container:is(main,.candidat){padding:10px 9px 96px!important}
 }
 @media(max-width:620px){
   .ia-schedule .ia-sheet-tools{gap:5px}
@@ -101,8 +101,6 @@
   .ia-portal #main-content .ia-schedule .ia-col>header small{display:none}
   .ia-portal #main-content .ia-schedule .ia-col>header{padding:7px 5px}
   .ia-portal #main-content .ia-schedule .ia-slots>p{padding:5px}
-  .ia-portal #main-content .ia-schedule .ia-sheet-head>div:first-child{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-  .ia-portal #main-content .ia-schedule .ia-sheet-head>div:first-child small{font-size:11px}
   .ia-portal #main-content .ia-schedule .ia-sheet-tools :is(a,button){min-height:34px}
   .ia-portal #main-content .ia-schedule .ia-slot summary{padding:5px 6px;font-size:12px}
   .ia-portal #main-content .ia-schedule .ia-col{grid-template-columns:66px minmax(0,1fr)}
@@ -118,7 +116,6 @@
   .ia-schedule .ia-sheet-tools .ia-views button{flex:1}
   .ia-portal #main-content .ia-schedule .ia-views button{padding-inline:3px!important}
   .ia-portal #main-content .ia-schedule .ia-col>header small{font-size:10px}
-  .ia-portal #main-content .ia-schedule .ia-sheet-head h1{font-size:23px!important}
 }
 .ia-portal #main-content .ia-company-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .ia-portal #main-content .ia-company-tools>strong{flex:1 1 190px;font-size:17px;overflow-wrap:anywhere}
@@ -131,7 +128,7 @@
 .ia-portal #main-content .ia-company-week .co-course summary{display:grid;list-style:none;padding:0}
 .ia-portal #main-content .ia-company-week .co-course summary time::after{content:'+';float:right}
 .ia-portal #main-content .ia-company-week .co-course[open] summary time::after{content:'−'}
-.ia-portal.ia-week-expanded #main-content.container .co-shell :is(.co-heading,.co-tabs,.co-footnote){display:none!important}
+.ia-portal.ia-week-expanded #main-content.container :is(.co-heading,.co-tabs,.co-footnote){display:none!important}
 @media(max-width:900px){
   .ia-portal #main-content .co-panel.ia-company-week{padding:10px}
   .ia-portal #main-content .co-panel .co-week .co-day>header{grid-row:1/3;min-height:0;padding:7px;gap:2px}
@@ -142,7 +139,6 @@
   .ia-portal #main-content .co-panel .co-week{gap:4px}
   .ia-portal #main-content .ia-company-tools .co-button{min-height:34px;padding:8px 12px}
   .ia-portal #main-content .co-shell{gap:8px}
-  .ia-portal #main-content .co-shell .co-heading{padding:0 6px}
 }
 .ia-portal #main-content .co-panel .co-week .co-day>header{min-height:0}
 .ia-portal #main-content .co-panel .co-week .co-day .co-day-empty{padding:10px 6px;color:#425870}

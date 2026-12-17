@@ -1,6 +1,7 @@
+{% from '_portal_heading.html' import portal_heading with context %}
 <div class="ia-home ia-teacher" data-home="trainer" data-owner="{{ trainer.id }}" data-preview="{{ 1 if trainer_admin_preview else 0 }}">
-  <header class="ia-welcome"><div><h1>Bonjour {{ first_name(trainer.prenom) }}<span>.</span></h1>
-    <p>Espace formateur · {{ portal_today.today_label|capitalize }} · Heure de Paris</p></div>
+  <header class="ia-page-head ia-welcome">
+    {% call portal_heading('Bonjour', first_name(trainer.prenom)) %}{{ portal_today.today_label|capitalize }} · Heure de Paris{% endcall %}
     {% if not trainer_admin_preview and not g.campus_test_time %}<form method="post" action="{{ url_for('trainer_logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="ia-btn">{{ icon('arrow') }} Me déconnecter</button></form>{% endif %}
   </header>
   <div class="ia-layout">

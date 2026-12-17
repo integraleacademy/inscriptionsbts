@@ -2,9 +2,16 @@
 {% block body_class %}teaching-page gradebook-page{% endblock %}
 {% block page_styles %}<link rel="stylesheet" href="{{ url_for('static',filename='css/teaching.css') }}?v=2"><link rel="stylesheet" href="{{ url_for('static',filename='css/gradebook.css') }}?v=4">{% endblock %}
 {% block content %}
+{% from '_portal_heading.html' import portal_heading with context %}
 {% set teacher = state.role == 'trainer' %}
 <div class="teaching-app" data-gradebook {% if trainer_admin_preview %}data-preview{% endif %} data-csrf="{{ csrf_token }}">
-  <header class="teach-heading"><div><p class="teach-eyebrow">INTÉGRALE ACADEMY · {{ 'ESPACE FORMATEUR' if teacher else 'ESPACE ÉTUDIANT' }}</p><h1>{{ 'Devoirs et notes' if teacher else 'Mes devoirs et mes notes' }}<span>.</span></h1><p>{{ 'Créez un devoir ou une évaluation, puis saisissez et publiez les notes de vos étudiants.' if teacher else 'Retrouve les consignes, les échéances et tes résultats personnels.' }}</p></div></header>
+  <header class="ia-page-head">
+    {% if teacher %}
+      {{ portal_heading('Devoirs', 'et notes', 'Créez un devoir ou une évaluation, puis saisissez et publiez les notes de vos étudiants') }}
+    {% else %}
+      {{ portal_heading('Mes devoirs', 'et mes notes', 'Retrouve les consignes, les échéances et tes résultats personnels') }}
+    {% endif %}
+  </header>
   {% if not teacher %}<p><a class="ia-link" href="{{ g.student_preview_prefix or '' }}/espace/resultats">Voir mes moyennes et mes bulletins</a></p>{% endif %}
   <script type="application/json" id="gradebook-state">{{ state|tojson }}</script>
   {% if teacher and not state.subjects %}<p class="teach-info">Aucune matière ne vous est attribuée. Contactez l’école pour faire vérifier vos affectations.</p>{% endif %}

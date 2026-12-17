@@ -155,7 +155,7 @@
         <label class="rc-search" hidden>{{ icon('search') }}<input type="search" aria-label="Rechercher un étudiant" placeholder="Rechercher un étudiant" autocomplete="off"></label>
       </div>
       {% if not report.students %}
-        <div class="rc-empty"><h3>Aucun étudiant inscrit dans cette promotion.</h3><a class="rc-link" href="{{ url_for('admin_enrollments', promotion=promotion.id) }}">Vérifier les inscriptions {{ icon('arrow') }}</a></div>
+        <div class="rc-empty"><h3>Aucun étudiant inscrit dans cette promotion</h3><a class="rc-link" href="{{ url_for('admin_enrollments', promotion=promotion.id) }}">Vérifier les inscriptions {{ icon('arrow') }}</a></div>
       {% else %}
         {% if not report.eligible %}<p class="rc-info">Aucun résultat publié pour ce semestre. Vous pouvez déjà consulter les aperçus.</p>{% endif %}
         <div class="rc-status-tabs" role="group" aria-label="Filtrer les résultats" hidden>

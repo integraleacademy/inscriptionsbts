@@ -5,7 +5,7 @@
 <section class="access-shell" aria-labelledby="access-title">
   <aside class="access-story">
     <span class="access-kicker">INTÉGRALE ACADEMY · TON CAMPUS</span>
-    <h1 id="access-title">Ton espace<br> <em>étudiant.</em></h1>
+    <h1 id="access-title">Ton espace<br> <em>étudiant</em></h1>
     <p>Retrouve tes informations, tes documents et le suivi de ton parcours, au même endroit.</p>
     <figure class="student-login-illustration">
       <img src="{{ url_for('static', filename=daily_login.image if daily_login else 'admissions/daily/student-mon.webp') }}?v=4" width="1536" height="1024" alt="{{ daily_login.alt if daily_login else 'Deux étudiants préparent un projet en classe.' }}" fetchpriority="high">
@@ -13,7 +13,7 @@
     </figure>
     <div class="student-login-topics" aria-label="Ton espace étudiant"><span>{{ icon('person') }} Tes informations</span><span>{{ icon('file') }} Tes documents</span><span>{{ icon('book') }} Ton parcours</span></div>
   </aside>
-  <div class="access-form-panel"><span class="access-kicker">HEUREUX DE TE RETROUVER</span><h2>Bienvenue dans ton espace.</h2><p>Connecte-toi avec ton nom de famille ou ton adresse e-mail, et ton mot de passe personnel.</p>
+  <div class="access-form-panel"><span class="access-kicker">HEUREUX DE TE RETROUVER</span><h2>Bienvenue dans ton espace</h2><p>Connecte-toi avec ton nom de famille ou ton adresse e-mail, et ton mot de passe personnel.</p>
   {% if reset_done %}<div class="access-success" role="status">Ton mot de passe a été modifié. Tu peux maintenant te connecter.</div>{% endif %}
   {% if error %}<div class="access-error" role="alert">{{ error }}</div>{% endif %}
   <form method="post" action="{{ url_for('candidate_login') }}" class="access-form">

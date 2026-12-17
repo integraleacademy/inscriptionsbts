@@ -161,3 +161,45 @@ def test_checked_contract_without_portal_link(client):
         contract(db, 'cam', employer_name='Two employers')
         add_employers(db, rows, '2027-01-21')
         assert rows[0]['employer']['state']=='check'
+
+
+def test_portal_titles_share_the_documents_style(campus):
+    c, _ = campus
+    pages = {
+        'étudiant': {
+            '/espace/documents': 'Mes documents',
+            '/espace/pedagogie': 'Mes cours',
+            '/espace/resultats': 'Mes résultats',
+            '/espace/planning': 'Mon planning',
+            '/espace/devoirs-notes': 'Mes devoirs et mes notes',
+            '/espace/entreprise': 'Mon entreprise',
+            '/espace/absences': 'Mes absences et retards',
+            '/espace/mon-dossier': 'Bonjour Camille',
+        },
+        'formateur': {
+            '/formateur': 'Bonjour Lucie',
+            '/formateur/pedagogie': 'Mes cours',
+            '/formateur/cours/cours-21': 'Management opérationnel',
+            '/formateur/planning': 'Mon planning',
+            '/formateur/devoirs-notes': 'Devoirs et notes',
+            '/formateur/indisponibilites': 'Mes indisponibilités',
+            '/formateur/appreciations': 'Appréciations du semestre',
+        },
+        'entreprise': {
+            '/entreprise': 'Mes alternants',
+            '/entreprise?tab=planning': 'Le planning',
+            '/entreprise?tab=results': 'Notes et bulletins',
+            '/entreprise?tab=attendance': 'Absences et retards',
+        },
+    }
+    for role, routes in pages.items():
+        for path, label in routes.items():
+            response = c.get(ROOT + path, follow_redirects=True)
+            assert response.status_code == 200, path
+            page = BeautifulSoup(response.data, 'html.parser')
+            assert len(page.select('main h1')) == 1, path
+            assert page.select_one('.ia-title-context').get_text(strip=True) == 'Mon espace ' + role, path
+            title = page.select_one('.ia-title h1')
+            assert title.get_text() == label and title.em.get_text(strip=True), path
+            for heading in page.select('main h1, main h2, main h3'):
+                assert not heading.get_text(strip=True).endswith('.'), (path, heading)

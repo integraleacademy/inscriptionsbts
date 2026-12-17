@@ -54,7 +54,7 @@ async function run() {
   // Editing from a secondary promotion must retain the original course owner.
   const courseState = {courseEdit: {promotion_id: 'p1'}, courseShared: [{promotion_id: 'p2', subject_id: 's2'}]};
   const cv = context(part('  const courseValues =', "  $('planning-course-form').addEventListener('submit'") + '\nglobalThis.values = courseValues;', {state: courseState, promotionId: () => 'p2', cleanShared: shared.cleanShared});
-  const form = {elements: {subject_id: {value: 's1'}, trainer_id: {value: 't1'}, room_id: {value: ''}, date: {value: '2027-02-01'}, start: {value: '23:00'}, end: {value: '23:59'}, end_at_midnight: {checked: true}, title: {value: ' Cours partagé '}}};
+  const form = {elements: {zoom_url: {value: ''}, subject_id: {value: 's1'}, trainer_id: {value: 't1'}, room_id: {value: ''}, date: {value: '2027-02-01'}, start: {value: '23:00'}, end: {value: '23:59'}, end_at_midnight: {checked: true}, title: {value: ' Cours partagé '}}};
   const values = cv.values(form);
   assert.equal(values.promotion_id, 'p1'); assert.equal(values.room_id, null); assert.equal(values.end, '24:00');
   assert.deepEqual(wire(values.shared), [{promotion_id: 'p2', subject_id: 's2'}]);

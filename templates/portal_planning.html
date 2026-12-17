@@ -3,17 +3,18 @@
 {% from '_portal_course.html' import portal_course %}
 {% block body_class %}portal-planning-page portal-planning-{{ portal_planning.role }}{% endblock %}
 {% block content %}
+{% from '_portal_heading.html' import portal_heading with context %}
 {% set schedule = portal_planning %}
 {% set is_teacher = schedule.role == 'trainer' %}
 <div class="ia-schedule" data-portal-planning data-view="week">
-  <header class="ia-sheet-head">
-    <div><h1>Mon planning</h1>{% if schedule.promotion_label %}<small>{{ schedule.promotion_label }}</small>{% endif %}</div>
+  <header class="ia-page-head ia-sheet-head">
+    {{ portal_heading('Mon', 'planning', schedule.promotion_label) }}
     <div class="ia-sheet-tools">
       {% if not is_teacher and schedule.calendar %}<a target="_blank" rel="noopener" href="{{ url_for('student_calendar_document') }}">{{ icon('file') }} Calendrier d’alternance · PDF</a>{% endif %}
       {% if schedule.pdf_url %}<a href="{{ g.student_preview_prefix }}{{ schedule.pdf_url }}" target="_blank" rel="noopener">{{ icon('file') }} {{ 'Ouvrir le PDF' if is_teacher else 'Planning de la semaine · PDF' }}</a>{% endif %}
     </div>
   </header>
-  {% if schedule.calendar and schedule.calendar.note %}<small>{{ schedule.calendar.note }}</small>{% endif %}
+  {% if schedule.calendar and schedule.calendar.note %}<small>{{ schedule.calendar.note.rstrip('.') }}</small>{% endif %}
   <section class="ia-sheet" aria-labelledby="portal-week-title">
     <div class="ia-sheet-bar">
       <div class="ia-range">

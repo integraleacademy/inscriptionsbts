@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="{{ url_for('static',filename='css/message-assistant.css') }}?v=1">
 <div class="campus-page messaging-page company-messaging">
   <a class="ca-back" href="{{ url_for('admin_companies') }}">{{ icon('arrow-left') }} Répertoire des entreprises</a>
-  <header class="campus-heading"><div><h1>E-mail aux entreprises<span>.</span></h1>
+  <header class="campus-heading"><div><h1>E-mail aux entreprises</h1>
     <p>Choisissez les interlocuteurs et le CV à joindre, puis relisez le message avant son envoi en copie cachée.</p>
   </div></header>
   {% if error %}<p role="alert" class="ca-notice error">{{ error }}</p>{% endif %}

@@ -1,7 +1,7 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/trainer-invoices.css') }}?v=20261028">
 <section class="ti-panel" id="trainer-invoices" data-trainer-invoices data-base="{{ url_for('admin_trainer_detail', trainer_id=trainer.id) }}/factures" data-month="{{ selected_month }}" data-csrf="{{ csrf_token }}" aria-labelledby="ti-title">
   <header class="ti-heading">
-    <div><p class="tw-kicker">FACTURES · CONTRÔLE INTELLIGENT</p><h2 id="ti-title">Les factures, <em>à la loupe.</em></h2><p>{{ workload.month_label|capitalize }} · rapprochement avec les séances et les tarifs enregistrés.</p></div>
+    <div><p class="tw-kicker">FACTURES · CONTRÔLE INTELLIGENT</p><h2 id="ti-title">Les factures, <em>à la loupe</em></h2><p>{{ workload.month_label|capitalize }} · rapprochement avec les séances et les tarifs enregistrés.</p></div>
     <span class="ti-private">Réservé à l’administration</span>
   </header>
   <div class="ti-upload-layout">
@@ -19,7 +19,7 @@
       <p class="ti-help">Période contrôlée : <strong>{{ workload.month_label }}</strong>. Pour un autre mois, changez la période en haut de cette page.</p>
       <p class="ti-privacy">L’analyse transmet le fichier original et les séances du mois à OpenAI, avec la clé configurée dans les paramètres. Ne joignez pas de documents personnels sans rapport avec la facture.</p>
     </form>
-    <aside class="ti-explainer"><h3>Un contrôle en trois niveaux.</h3><p><b>01 · Lecture de la facture</b>Prestations, heures, tarifs, frais, TVA et montants.</p><p><b>02 · Rapprochement du planning</b>Dates, horaires, cours communs et indices de réalisation.</p><p><b>03 · Vérification du mois</b>Cumul des factures, doublons et séances non rapprochées.</p><small>L’IA ne valide aucun paiement. Un appel ou un cahier de texte reste un indice, pas une preuve de présence du formateur.</small></aside>
+    <aside class="ti-explainer"><h3>Un contrôle en trois niveaux</h3><p><b>01 · Lecture de la facture</b>Prestations, heures, tarifs, frais, TVA et montants.</p><p><b>02 · Rapprochement du planning</b>Dates, horaires, cours communs et indices de réalisation.</p><p><b>03 · Vérification du mois</b>Cumul des factures, doublons et séances non rapprochées.</p><small>L’IA ne valide aucun paiement. Un appel ou un cahier de texte reste un indice, pas une preuve de présence du formateur.</small></aside>
   </div>
   <p data-ti-feedback role="status" aria-live="polite" class="ti-feedback" hidden></p>
   <div data-ti-batch-log class="ti-batch-log" aria-live="polite"></div>

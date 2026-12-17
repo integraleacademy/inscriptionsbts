@@ -217,7 +217,7 @@
     const destructive = courses.length > 0;
     dialog.classList.toggle('is-routine', !destructive);
     $('ta-confirm-eyebrow').textContent = destructive ? 'DES COURS SONT DÉJÀ PROGRAMMÉS' : 'VÉRIFIONS ENSEMBLE';
-    $('ta-confirm-title').textContent = destructive ? 'Des cours vont être supprimés.' : (action === 'available' ? 'Vous êtes de nouveau disponible à ces dates ?' : 'Confirmer ces jours d’indisponibilité ?');
+    $('ta-confirm-title').textContent = destructive ? 'Des cours vont être supprimés' : (action === 'available' ? 'Vous êtes de nouveau disponible à ces dates ?' : 'Confirmer ces jours d’indisponibilité ?');
     const daysWithCourses = [...new Set(courses.map(course => course.date))].sort();
     const courseDates = daysWithCourses.slice(0, 3).map(date => shortFormatter.format(dateObject(date))).join(', ');
     $('ta-confirm-description').textContent = destructive

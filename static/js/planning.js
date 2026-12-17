@@ -933,7 +933,7 @@
     form.elements.start_date.value = course ? addDays(course.date, 7) : state.week; form.elements.end_date.value = promotion.date_fin || addDays(state.week, 35);
     setWeekdays(form, course ? [(parseDate(course.date).getDay() + 6) % 7] : []);
     $('planning-batch-source').textContent = course ? courseName(course) + ' · ' + course.start + ' – ' + course.end + ' · ' + (course.trainer_name || 'Formateur affecté') + ' · ' + (course.room_name || 'Salle à affecter') : 'Dupliquer tous les cours du ' + formatDate(state.week) + ' au ' + formatDate(addDays(state.week, 6)) + '. Le décalage conserve les jours et les horaires. Les événements ponctuels ne sont pas dupliqués.';
-    $('planning-batch-title').innerHTML = course ? 'Répéter les <em>bons créneaux.</em>' : 'Dupliquer vos <em>semaines.</em>';
+    $('planning-batch-title').innerHTML = course ? 'Répéter les <em>bons créneaux</em>' : 'Dupliquer vos <em>semaines</em>';
     setBatchMode(state.batch.mode); renderBatchDateCalendar(); renderBatchWeekCalendar(); openDialog('planning-batch-dialog', course ? $('planning-batch-mode-dates') : $('planning-batch-week-clear'));
     loadBatchDateCalendar(state.batch);
   }

@@ -63,7 +63,7 @@
       </section>
       {% endif %}{% endfor %}
     {% endif %}
-    <div class="trainer-empty" id="trainer-student-empty" {% if students %}hidden{% endif %}>{{ icon('book') }}<h3>{{ 'Aucun étudiant pour ces filtres.' if promotions else 'Vos promotions arrivent bientôt.' }}</h3><p>{{ 'Les étudiants apparaissent après leur affectation à une promotion et la confirmation de leur inscription. Vous pouvez également ajuster les filtres.' if promotions else 'Contactez l’équipe pédagogique pour faire le point sur vos affectations.' }}</p></div>
+    <div class="trainer-empty" id="trainer-student-empty" {% if students %}hidden{% endif %}>{{ icon('book') }}<h3>{{ 'Aucun étudiant pour ces filtres' if promotions else 'Vos promotions arrivent bientôt' }}</h3><p>{{ 'Les étudiants apparaissent après leur affectation à une promotion et la confirmation de leur inscription. Vous pouvez également ajuster les filtres.' if promotions else 'Contactez l’équipe pédagogique pour faire le point sur vos affectations.' }}</p></div>
   </section>
 </div>
 {% endblock %}

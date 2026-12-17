@@ -81,5 +81,5 @@ def test_trainer_home_does_not_show_other_days_even_if_supplied_as_upcoming():
         today_label='jeudi 12 novembre', planning_url='/formateur/planning', requires_login=False,
         day_kind='school', courses=[], next_courses=[course(subject_name='Cours de demain')],
         empty_message='Aucun cours prévu aujourd’hui.'))
-    assert 'Pas de cours aujourd’hui.' in html and 'Voir mon planning' in html
+    assert '<h3>Pas de cours aujourd’hui</h3>' in html and 'Voir mon planning' in html
     assert 'Cours de demain' not in html and 'portal-next-courses' not in html
