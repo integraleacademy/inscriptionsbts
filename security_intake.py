@@ -58,7 +58,7 @@ def validate(payload, day=None, *, imported=False):
         raise ValueError(f"Le parcours sécurité en alternance est réservé aux personnes de moins de {SECURITY_AGE_LIMIT} ans au moment de leur candidature.")
     intake = payload.get("security_session")
     if not imported and (not isinstance(intake, str) or intake not in CALENDARS):
-        raise ValueError("Choisis la rentrée de janvier ou de juin 2027.")
+        raise ValueError("Choisis une rentrée parmi les dates proposées.")
     if payload.get("available_year") is not True:
         raise ValueError("Confirme ta disponibilité pour toute la durée de la promotion choisie.")
     if not imported and payload.get("judicial_clear") is not True:

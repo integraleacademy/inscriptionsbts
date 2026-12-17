@@ -20,7 +20,7 @@
       {{ pathway('admissions/company-space-illustration.webp', 'Certification', 'Titre professionnel en alternance', 'Découvre les métiers et leurs formations à l’école à Puget-sur-Argens, Côte d’Azur.', 'Choisir un titre professionnel') }}
     </a>
     <a class="route-option route-security" href="{{ url_for('security_application_preview' if preview else 'security_application') }}">
-      {{ pathway('parcours-alternance/aps.webp', 'Terrain', 'Parcours sécurité en alternance', 'Choisis le 8 janvier ou le 7 juin 2027 pour préparer l’APS, l’A3P et le SSIAP 1.', 'Ouvrir ma candidature') }}
+      {{ pathway('parcours-alternance/aps.webp', 'Terrain', 'Parcours sécurité en alternance', 'Choisis le 8 janvier, le 4 février ou le 7 juin 2027 pour préparer l’APS, l’A3P et le SSIAP 1.', 'Ouvrir ma candidature') }}
     </a>
     {% set bachelor_open = bachelor_is_open() %}
     {% set bachelor_url = url_for('bachelor_application') if bachelor_open else url_for('index', _anchor='inscriptions-bachelor-dms') %}

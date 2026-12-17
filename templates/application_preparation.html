@@ -5,7 +5,7 @@
   </header>
   {% if security_guide %}
   <section class="security-dates" aria-label="Plannings de formation">
-    <div><h2>Deux rentrées au choix</h2><a href="{{ url_for('security_interest_brochure') }}">Brochure 2027 (PDF)</a></div>
+    <div><h2>Trois rentrées au choix</h2><a href="{{ url_for('security_interest_brochure') }}">Brochure 2027 (PDF)</a></div>
     {% for key, entry in calendars.items() %}
     <div{% if key == selected_session %} class="selected-intake"{% endif %}>
       <strong>Du {{ entry.period }}</strong>

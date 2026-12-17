@@ -41,7 +41,7 @@
     {% call admission_card('Titre professionnel en alternance', 'admissions/home/titres-professionnels.webp', 'Choisis le métier que tu souhaites préparer en alternance.', 'Choisir un titre professionnel' if admission_open else opening_status, url_for('title_selection') if admission_open else '#ouverture-tp', id='titres-professionnels', timer='ouverture-tp', opens_at=opening_iso if scheduled else none) %}
       {% for offer in title_offers %}<li>TP {{ offer.name }}</li>{% endfor %}
     {% endcall %}
-    {% call admission_card('Parcours sécurité en alternance', 'admissions/home/parcours-securite.webp', 'Commence le 8 janvier ou le 7 juin 2027. Prépare trois qualifications en alternant cours et missions en entreprise.', 'Candidatures ouvertes · Candidater', url_for('security_application'), id='parcours-securite') %}
+    {% call admission_card('Parcours sécurité en alternance', 'admissions/home/parcours-securite.webp', 'Commence le 8 janvier, le 4 février ou le 7 juin 2027. Prépare trois qualifications en alternant cours et missions en entreprise.', 'Candidatures ouvertes · Candidater', url_for('security_application'), id='parcours-securite') %}
       <li><strong>Agent de sécurité</strong><span>Surveiller les sites et prévenir les incidents (APS).</span></li>
       <li><strong>Agent de protection physique des personnes</strong><span>Assurer la protection rapprochée d’une personne (A3P).</span></li>
       <li><strong>Agent de sécurité incendie</strong><span>Prévenir les incendies et porter assistance aux occupants (SSIAP 1).</span></li>

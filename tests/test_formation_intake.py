@@ -314,6 +314,7 @@ def test_announced_title_accepts_dossier_before_dates_and_resumes_draft(client, 
 
 @pytest.mark.parametrize('key,period,exam', [
     ('janvier-2027', '8 janvier 2027 au 8 janvier 2028', '21 décembre 2027'),
+    ('fevrier-2027', '4 février 2027 au 4 février 2028', '21 décembre 2027'),
     ('juin-2027', '7 juin 2027 au 30 juin 2028', '30 juin 2028'),
 ])
 def test_security_intake_selection_and_receipts(client, monkeypatch, key, period, exam):
@@ -322,11 +323,17 @@ def test_security_intake_selection_and_receipts(client, monkeypatch, key, period
     link = guide.select_one('#start-application')['href']
     page = BeautifulSoup(client.get(link).data, 'html.parser')
     assert page.select_one('input[name=security_session]:checked')['value'] == key
-    assert len(page.select('input[name=security_session]')) == 2
+    assert [item['value'] for item in page.select('input[name=security_session]')] == [
+        'janvier-2027', 'fevrier-2027', 'juin-2027']
+    assert period in guide.select_one('.selected-intake').text
     panel = page.select_one(f'[data-intake-panel="{key}"]')
     assert exam in panel.text
     assert 'Aucun cours le samedi ni le dimanche' in guide.text
     assert 'Aucun cours le samedi ni le dimanche' in panel.text
+    if key == 'fevrier-2027':
+        for dates in ('4 au 15 février 2027', '16 février au 10 mars 2027', '11 mars 2027',
+                      '12 mars au 6 juin 2027', '22 décembre 2027 au 4 février 2028'):
+            assert dates in panel.text
     if key == 'juin-2027':
         for dates in ('15 janvier au 13 avril 2028', '14 au 27 avril 2028', '28 avril 2028',
                       '29 avril au 25 juin 2028', '26 au 29 juin 2028'):

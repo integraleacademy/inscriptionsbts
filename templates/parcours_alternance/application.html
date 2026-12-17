@@ -25,7 +25,7 @@
 <section class="question" data-field="security_session">
   <p class="eyebrow">TA RENTRÉE À PUGET-SUR-ARGENS</p>
   <h1 tabindex="-1">Quand veux-tu <em>commencer ?</em></h1>
-  <p class="hint">Les deux promotions préparent l’APS, l’A3P et le SSIAP 1. Choisis une seule rentrée.</p>
+  <p class="hint">Les trois promotions préparent l’APS, l’A3P et le SSIAP 1. Choisis une seule rentrée.</p>
   <div class="choice-list" role="group" aria-label="Rentrée souhaitée">
     {% for key, entry in calendars.items() %}
     <label class="choice"><input type="radio" name="security_session" value="{{ key }}" data-period="du {{ entry.period }}" required{% if selected_session == key %} checked{% endif %}>
