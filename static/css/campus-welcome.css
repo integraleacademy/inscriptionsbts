@@ -66,9 +66,11 @@ html:has(#ia-welcome[open]) { overflow: hidden; }
   pointer-events: none;
 }
 .ia-launch-masthead { display: flex; align-items: center; justify-content: space-between; gap: 1.25rem; }
-.ia-launch-brand { position: relative; width: clamp(10.5rem, 17.5vw, 16.25rem); margin-left: -.3rem; }
-.ia-launch-logo { display: block; width: 100%; height: auto; }
-.ia-launch-landingCover { display: none; position: absolute; inset: 0; width: 100%; height: 100%; }
+#ia-welcome .ia-launch-brand {
+  --brand-h:clamp(34px,3.8vw,50px);
+  --brand-size:clamp(11px,1.42vw,20px);
+  gap:clamp(6px,.8vw,12px);
+}
 #ia-welcome button { pointer-events: auto; cursor: pointer; touch-action: manipulation; }
 .ia-launch-skip { display: inline-flex; min-height: 44px; align-items: center; gap: .75rem; color: #f2eada; font-size: .88rem; font-weight: 550; }
 .ia-launch-cross {
@@ -166,7 +168,7 @@ html:has(#ia-welcome[open]) { overflow: hidden; }
 
 
 @media (prefers-reduced-motion: no-preference) {
-  #ia-welcome[open] .ia-launch-landingCover { display: block; animation: iaLaunchDock var(--bird-dock) linear var(--bird-landing) both; }
+  #ia-welcome[open] .academy-sigle img { animation: iaLaunchAppear var(--bird-dock) linear var(--bird-landing) both; }
   #ia-welcome[open] .ia-launch-welcome {
     -webkit-mask-image: linear-gradient(90deg, #000 45%, transparent 52%);
     mask-image: linear-gradient(90deg, #000 45%, transparent 52%);
@@ -199,7 +201,6 @@ html:has(#ia-welcome[open]) { overflow: hidden; }
   }
   #ia-welcome[data-leaving] .ia-launch-goldRibbon { transform-origin: 0 60%; animation: iaLaunchGoldcurtain .5s cubic-bezier(.48,.02,.70,.97) both; }
   #ia-welcome[data-leaving] .ia-launch-blueRibbon { transform-origin: 100% 60%; animation: iaLaunchBluecurtain .5s cubic-bezier(.48,.02,.70,.97) both; }
-  @keyframes iaLaunchDock { from { opacity: 1; } to { opacity: 0; } }
   @keyframes iaLaunchWriteword {
     from { -webkit-mask-position: 100% 0; mask-position: 100% 0; }
     to { -webkit-mask-position: 0 0; mask-position: 0 0; }
@@ -220,7 +221,7 @@ html:has(#ia-welcome[open]) { overflow: hidden; }
 }
 @media (max-width: 600px) {
   .ia-launch-frame { --edge: 1.3rem; padding-top: max(1.05rem, env(safe-area-inset-top)); }
-  .ia-launch-brand { width: clamp(10rem, 43.5vw, 11rem); }
+  #ia-welcome .ia-launch-brand { --brand-size:clamp(9px,2.85vw,12px); --brand-h:clamp(28px,9vw,38px); }
   .ia-launch-skip { gap: .45rem; font-size: .8rem; }
   .ia-launch-cross { width: 2rem; height: 2rem; }
   .ia-launch-welcome { font-size: clamp(5rem, 23vw, 8.3rem); }
@@ -229,7 +230,7 @@ html:has(#ia-welcome[open]) { overflow: hidden; }
 }
 @media (max-height: 510px) {
   .ia-launch-frame { padding-block: max(.55rem, env(safe-area-inset-top)) max(.55rem, env(safe-area-inset-bottom)); }
-  .ia-launch-brand { width: 9.5rem; }
+  #ia-welcome .ia-launch-brand { --brand-h:30px; --brand-size:10px; }
   .ia-launch-message { padding-block: .4rem; }
   .ia-launch-ornament { display: none; }
   .ia-launch-welcome { font-size: clamp(4.5rem, 21vh, 7rem); }

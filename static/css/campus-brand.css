@@ -1,42 +1,44 @@
-/* Use the square Academy mark with the alternance calendar's circular crop. */
-body:not(.workspace-page) #academy-header,
-body.academy-ui.workspace-page .workspace-sidebar .workspace-brand {
+/* The transparent Academy bird sits directly on the header or sidebar. */
+body:not(.workspace-page) #academy-header {
   background:linear-gradient(90deg,#40506a,#344259 48%,#2b384d);
 }
+#ia-welcome .ia-launch-brand,
 body #academy-header.academy-header .academy-header-brand,
 body.academy-ui.workspace-page .workspace-sidebar .workspace-brand {display:inline-flex;align-items:center;gap:12px}
+#ia-welcome .academy-sigle,
 body #academy-header.academy-header .academy-sigle,
 body.academy-ui.workspace-page #academy-header.academy-header .academy-sigle,
 body.academy-ui.workspace-page .workspace-sidebar .workspace-brand .academy-sigle {
-  display:block!important;position:relative;overflow:hidden;flex:none;
-  width:var(--brand-h,50px);height:var(--brand-h,50px);border-radius:50%
+  display:block!important;position:relative;overflow:visible;flex:none;
+  width:calc(var(--brand-h,50px) * 100 / 96);height:var(--brand-h,50px);
+  background:transparent;border:0;border-radius:0
 }
+#ia-welcome .academy-sigle img,
 body #academy-header.academy-header .academy-sigle img,
 body.academy-ui.workspace-page .workspace-sidebar .workspace-brand .academy-sigle img{
-  display:block;position:absolute;inset:0;height:100%!important;width:100%!important;max-width:none!important;
-  /* Calendar artwork is 54 pt wide, clipped to a 46.4 pt circle. */
-  transform:scale(1.16379);
+  display:block;position:static;height:100%!important;width:100%!important;max-width:none!important;
   object-fit:contain;padding:0;margin:0;border:0;border-radius:0;background:transparent
 }
+#ia-welcome .academy-wordmark,
 body #academy-header.academy-header .academy-wordmark,
 body.academy-ui.workspace-page .workspace-sidebar .workspace-brand .academy-wordmark{
   display:flex;flex-flow:row nowrap;align-items:center;gap:.32em;white-space:nowrap;color:white;
   font:900 var(--brand-size,clamp(15px,1.42vw,20px))/1.18 system-ui,sans-serif;letter-spacing:.08em
 }
+#ia-welcome .academy-wordmark>span,
 body #academy-header.academy-header .academy-wordmark>span,
 body.academy-ui.workspace-page .workspace-sidebar .workspace-brand .academy-wordmark>span{
   display:inline;margin:0;padding:0;font:inherit!important;letter-spacing:inherit!important;color:inherit
 }
+#ia-welcome .academy-wordmark>span:last-child,
 body #academy-header.academy-header .academy-wordmark>span:last-child,
 body.academy-ui.workspace-page .workspace-sidebar .workspace-brand .academy-wordmark>span:last-child{color:#e6b03a}
 body.academy-ui.workspace-page .workspace-sidebar .workspace-brand{
-  --brand-h:38px;--brand-size:11px;gap:6px;max-width:100%;margin:0 0 15px;border-radius:10px;padding:8px;box-sizing:border-box
+  --brand-h:38px;--brand-size:11px;gap:6px;max-width:100%;margin:0 0 15px;background:transparent;padding:8px 0;box-sizing:border-box
 }
 body.academy-ui.workspace-page #academy-header .academy-header-brand{
-  --brand-h:36px;--brand-size:12px;gap:7px;background:#344259;border-radius:9px;padding:4px 10px 4px 5px
+  --brand-h:36px;--brand-size:12px;gap:7px
 }
-body.academy-ui.workspace-page #academy-header.academy-header .academy-wordmark{color:white}
-body.academy-ui.workspace-page #academy-header.academy-header .academy-wordmark>span:last-child{color:#e6b03a}
 @media(min-width:961px){
   body.academy-ui.workspace-page #academy-header .academy-header-brand{display:none}
   body.academy-ui.workspace-page.sidebar-collapsed .workspace-sidebar .workspace-brand{padding:4px}
@@ -48,7 +50,6 @@ body.academy-ui.workspace-page #academy-header.academy-header .academy-wordmark>
 @media(max-width:620px){
   #academy-header{--brand-size:11px;--brand-h:38px}
   body #academy-header.academy-header .academy-wordmark{letter-spacing:.06em}
-  body.academy-ui.workspace-page #academy-header .academy-header-brand{padding:0;background:transparent}
 }
 @media(max-width:375px){
   #academy-header{--brand-size:10px;--brand-h:34px}
