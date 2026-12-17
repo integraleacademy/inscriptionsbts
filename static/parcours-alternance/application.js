@@ -27,7 +27,7 @@
   const labels = {security_session:'Rentrée souhaitée',last_name:'Nom', first_name:'Prénom', birth_date:'Date de naissance', email:'E-mail', phone:'Téléphone', discovery_source:'Découverte d’Intégrale Academy', city:'Ville', postcode:'Code postal', situation:'Situation actuelle', vehicle:'Véhicule', motivation:'Ta motivation', contact_slot:'Créneau de contact'};
   const messages = {
     age:`Le parcours sécurité en alternance est réservé aux personnes de moins de ${ageLimit} ans au moment de leur candidature.`,
-    availability:'Tu dois être disponible pour toute la durée de la promotion choisie. Tu peux revenir en arrière et vérifier les dates de l’autre rentrée.',
+    availability:'Tu dois être disponible pour toute la durée du parcours choisi. Tu peux revenir en arrière pour consulter les dates des autres rentrées.',
     judicial_clear:'Malheureusement, tu ne peux pas poursuivre cette candidature en ligne. Il faut d’abord faire le point sur ta situation et les démarches CNAPS avec notre équipe. Seul le CNAPS décide de la délivrance de ses autorisations.',
     license_b:'Le permis B en cours de validité est nécessaire pour ce parcours. Tu ne peux pas poursuivre cette candidature tant que cette condition n’est pas remplie.',
     mobile_departments:'Les déplacements en entreprise dans le Var et les Alpes-Maritimes sont nécessaires. Tu ne peux pas poursuivre cette candidature si tu ne peux pas organiser ces trajets.'
