@@ -36,9 +36,13 @@
   const originalGroups = [...home.querySelectorAll(':scope > .ia-layout,:scope > .ia-pair')];
   const toolbar = create('div','hw-tools');
   const open = button('Personnaliser mon accueil','hw-open');
+  const quickReset = button('Réinitialiser l’accueil','hw-quick-reset','Réinitialiser');
+  quickReset.title = 'Rétablir la disposition initiale de l’accueil';
+  const undo = button('Annuler la réinitialisation','hw-undo','Annuler');
+  undo.hidden = true;
   const feedback = create('span','hw-feedback');
   feedback.setAttribute('role','status');
-  toolbar.append(feedback,open);
+  toolbar.append(open,quickReset,feedback,undo);
   const title = home.querySelector('.ia-welcome') || document.querySelector('.co-heading');
   if (title) title.append(toolbar);
   else home.prepend(toolbar);
@@ -46,6 +50,7 @@
   const first = home.querySelector(':scope > .ia-layout,:scope > [data-widget]');
   home.insertBefore(board,first);
   function layout(order) {
+    quickReset.hidden = !order;
     board.hidden = !order;
     originalGroups.forEach(el => el.hidden = !!order);
     if (!order) {
@@ -60,20 +65,23 @@
   dialog.setAttribute('aria-labelledby','hw-heading');
   const heading = create('h2','', 'Personnaliser mon accueil');
   heading.id = 'hw-heading';
-  const hint = create('p','hw-hint','Faites glisser les blocs ou utilisez les flèches. L’ordre est enregistré sur ce navigateur.');
+  const hint = create('p','hw-hint','Déplacez les blocs puis enregistrez votre disposition sur ce navigateur');
   const live = create('span','hw-live');
   live.setAttribute('role','status');
   const list = create('ol','hw-list');
   const footer = create('div','hw-footer');
-  const reset = button('Rétablir l’ordre initial','hw-reset');
+  const reset = button('Réinitialiser l’accueil','hw-reset');
+  reset.title = quickReset.title;
   const cancel = button('Annuler','hw-cancel');
   const save = button('Enregistrer','hw-save');
   footer.append(reset,cancel,save);
   dialog.append(heading,hint,live,list,footer);
   document.body.append(dialog);
 
-  let draft, restore, drag;
+  let draft, drag, previous, feedbackTimer;
+  const isDefault = order => order.every((id,i) => defaults[i] === id);
   function refresh() {
+    reset.disabled = !saved && isDefault(draft);
     for (const [index,row] of [...list.children].entries()) {
       row.querySelector('.hw-up').disabled = index === 0;
       row.querySelector('.hw-down').disabled = index === draft.length-1;
@@ -88,7 +96,6 @@
     draft.splice(from,1);
     draft.splice(to,0,id);
     if (from<to) dest.after(row); else dest.before(row);
-    restore=false;
     refresh();
     const focus = control && !control.disabled ? control : row.querySelector('.hw-grip');
     focus.focus({preventScroll:true});
@@ -152,25 +159,42 @@
     }
   });
   for (const type of ['pointerup','pointercancel','lostpointercapture']) list.addEventListener(type,endDrag);
-  open.addEventListener('click',() => {
+  function clearFeedback() {
+    clearTimeout(feedbackTimer);
     feedback.textContent = '';
-    restore = !saved;
+    undo.hidden = true;
+    previous = null;
+  }
+  open.addEventListener('click',() => {
+    clearFeedback();
+    live.textContent = '';
     draw(saved || defaults);
     dialog.showModal();
     list.scrollTop=0;
   });
   dialog.addEventListener('close',() => endDrag());
   cancel.addEventListener('click',() => dialog.close());
-  reset.addEventListener('click',() => { restore=true; draw(defaults); live.textContent='Ordre initial rétabli. Enregistrez pour confirmer.'; });
-  save.addEventListener('click',() => {
-    saved = restore || draft.every((id,i)=>defaults[i]===id) ? null : [...draft];
+  function apply(order, message) {
+    clearFeedback();
+    if (!order) previous = saved;
+    saved = order;
     layout(saved);
     try {
       if (saved) localStorage.setItem(key,JSON.stringify(saved));
       else localStorage.removeItem(key);
-      feedback.textContent = 'Ordre enregistré';
-      setTimeout(() => { feedback.textContent = ''; },3000);
-    } catch { feedback.textContent = 'Ordre modifié pour cette page uniquement.'; }
-    dialog.close();
+      feedback.textContent = message;
+    } catch { feedback.textContent = 'Disposition modifiée pour cette page uniquement'; }
+    if (dialog.open) dialog.close();
+    undo.hidden = !previous;
+    if (!previous) feedbackTimer = setTimeout(clearFeedback, 4000);
+    open.focus({preventScroll:true});
+  }
+  const resetLayout = () => apply(null,'Disposition initiale rétablie');
+  quickReset.addEventListener('click',resetLayout);
+  reset.addEventListener('click',resetLayout);
+  undo.addEventListener('click',() => apply(previous,'Réinitialisation annulée'));
+  save.addEventListener('click',() => {
+    if (saved && isDefault(draft)) resetLayout();
+    else apply(isDefault(draft) ? null : [...draft],'Disposition enregistrée');
   });
 })();
