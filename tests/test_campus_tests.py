@@ -85,9 +85,13 @@ def test_scope_and_write_guards(campus):
         links = page.select('.ia-shortcuts nav a')
         assert len(links)>=4 and all(a['href'].startswith(ROOT+'/') for a in links)
         assert page.select_one('[data-test-root]')
-        assert page.select_one('#academy-header .academy-sigle img')['src'].endswith('academy-bird.svg')
+        brand = page.select_one('#academy-header .academy-header-brand')
+        logo = brand.select_one('img.academy-full-logo')
+        assert logo['src'].endswith('/static/academy-official-logo.png')
+        assert (logo['width'], logo['height'], logo['alt']) == ('5906', '1772', 'Intégrale Academy')
+        assert not brand.select('.academy-wordmark, .academy-sigle') and not brand.get_text(strip=True)
         if page.select_one('#ia-welcome'):
-            assert page.select_one('#ia-welcome .academy-sigle img')['src'].endswith('academy-bird.svg')
+            assert page.select_one('#ia-welcome .ia-launch-logo')['src'] == logo['src']
     assert c.get(ROOT+'/entreprise?tab=results&student=noe').status_code==404
     assert c.get(ROOT+'/admin').status_code==404
     assert c.post(CALL+'/appel',json={}).status_code==403

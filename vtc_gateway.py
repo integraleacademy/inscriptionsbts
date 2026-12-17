@@ -63,7 +63,7 @@ def forward(path):
                 html = html.replace('/static/' + asset, '/vtc/assets/' + asset)
             html = re.sub(r'<header class="top">.*?</header>',
                           lambda _: render_template("vtc_gateway_header.html"), html, count=1, flags=re.S)
-            html = html.replace('</head>', '<link rel="stylesheet" href="/static/css/academy-header.css?v=1"><link rel="stylesheet" href="/static/css/campus-brand.css?v=3"></head>', 1)
+            html = html.replace('</head>', '<link rel="stylesheet" href="/static/css/academy-header.css?v=1"><link rel="stylesheet" href="/static/css/campus-brand.css?v=4"></head>', 1)
             html = html.replace('</body>', '<script src="/static/js/academy-header.js?v=2" defer></script></body>', 1)
             html = html.replace('href="/confidentialite"', 'href="https://www.integraleconnect.com/confidentialite"')
             body = html.encode("utf-8")

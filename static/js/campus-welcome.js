@@ -9,6 +9,14 @@
     const controls = {
         current: null
     };
+    const birdCrop = {
+        x: 400,
+        y: 530,
+        width: 965,
+        height: 922,
+        imageWidth: 5906,
+        imageHeight: 1772
+    };
     let timer, exit, curtain;
     const cleanup = [];
     const drawMs = 1350;
@@ -375,26 +383,26 @@
     const clamp = (n)=>Math.max(0, Math.min(1, n));
     function launch(openedAt) {
         const svg = find('flight'), figure = svg.querySelector('[data-bird]'), nib = svg.querySelector('[data-nib]');
-        const route = svg.querySelector('[data-trail]'), mark = find('brand')?.querySelector('.academy-sigle img'), title = find('wordLine');
+        const route = svg.querySelector('[data-trail]'), mark = find('brand'), title = find('wordLine');
         const dust = svg.querySelector('[data-dust]'), motes = dust.querySelectorAll('circle');
         if (!svg || !figure || !nib || !route || !mark || !title || !motes) return;
         const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
         if (preference.matches) return;
         const outline = Array.from(figure.querySelectorAll('path'));
-        const landing = mark.getAnimations()[0];
+        const landing = mark.querySelector('svg')?.getAnimations()[0];
         const lengths = outline.map((path)=>path.getTotalLength());
         const total = lengths.reduce((sum, length)=>sum + length, 0);
-        // The SVG bird and the flight paths share a 100 × 96 viewBox.
+        const { x, y, width: cropWidth, height: cropHeight, imageWidth, imageHeight } = birdCrop;
         let startSize = 1, endSize = 1, distance = 0, frame = 0;
         function measure() {
             if (!svg || !title || !mark || !route) return;
             const bounds = svg.getBoundingClientRect(), logo = mark.getBoundingClientRect(), text = title.getBoundingClientRect();
             if (!bounds.width || !bounds.height) return;
             const sx = text.left - bounds.left + text.width / 2, sy = text.top - bounds.top + text.height * .45;
-            const ex = logo.left - bounds.left + logo.width / 2;
-            const ey = logo.top - bounds.top + logo.height / 2;
+            const ex = logo.left - bounds.left + logo.width * (x + cropWidth / 2) / imageWidth;
+            const ey = logo.top - bounds.top + logo.height * (y + cropHeight / 2) / imageHeight;
             startSize = Math.min(190, bounds.width * .32, bounds.height * .265) / 100;
-            endSize = logo.width / 100;
+            endSize = logo.width * cropWidth / imageWidth / 100;
             svg.setAttribute('viewBox', `0 0 ${bounds.width} ${bounds.height}`);
             route.setAttribute('d', `M${sx} ${sy} C${sx + bounds.width * .23} ${sy - bounds.height * .16}, ${ex + bounds.width * .30} ${ey - bounds.height * .012}, ${ex} ${ey}`);
             distance = route.getTotalLength();
@@ -423,7 +431,7 @@
             const flight = t * t * (3 - 2 * t);
             const pos = route.getPointAtLength(distance * flight);
             const size = startSize + (endSize - startSize) * flight;
-            figure.setAttribute('transform', `translate(${pos.x} ${pos.y}) rotate(${-23 * Math.sin(Math.PI * flight)}) scale(${size}) translate(-50 -48)`);
+            figure.setAttribute('transform', `translate(${pos.x} ${pos.y}) rotate(${-23 * Math.sin(Math.PI * flight)}) scale(${size}) translate(-50 -${50 * cropHeight / cropWidth})`);
             figure.setAttribute('fill-opacity', String(clamp((trace - .55) / .4)));
             nib.style.opacity = String(clamp(ms / 85) * (1 - clamp((ms - (drawMs - 65)) / 140)));
             const tail = Math.min(flight, .19 * Math.sin(Math.PI * t));

@@ -217,9 +217,11 @@ def test_trainer_write_to_real_bulletin_and_transcript(campus,monkeypatch):
     overview = c.get('/formateur').text
     assert overview.count('href="'+BASE+'"') >= 2 and overview.count('href="'+BOOK+'"') >= 2
     assert 'Notes et appréciations' not in overview and LEGACY not in overview
-    assert BeautifulSoup(overview, 'html.parser').select_one('#academy-header .academy-sigle img')['src'] == '/static/academy-bird.svg'
+    trainer_page = BeautifulSoup(overview, 'html.parser')
     admin_page = BeautifulSoup(admin.get(INDEX).data, 'html.parser')
-    assert admin_page.select_one('.workspace-brand .academy-sigle img')['src'] == '/static/academy-bird.svg'
+    for logo in (trainer_page.select_one('#academy-header .academy-full-logo'),
+                 admin_page.select_one('.workspace-brand .academy-full-logo')):
+        assert logo['src'] == '/static/academy-official-logo.png'
     assert 'Semestre 3' not in c.get(BASE).text
     assert submit(c,SCOPE.replace('semestre=1','semestre=3')).status_code==403
     assert grades(c,assessment(c),students=marks('onsite','remote'),publish=True).status_code==200

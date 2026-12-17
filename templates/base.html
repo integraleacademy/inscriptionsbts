@@ -32,7 +32,7 @@
   {% if campus_store_id and request.endpoint == 'candidate_login' %}
   <meta name="apple-itunes-app" content="app-id={{ campus_store_id }}">
   {% endif %}
-  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='academy-bird.svg') }}">
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='academy-favicon.png') }}?v=2">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
 
   {% if 'IntegraleCampus/' not in request.user_agent.string and not is_admin and not portal_path.startswith('/espace/') and not is_trainer_space and not is_trainer_admin and not is_promotions_admin and not is_planning_admin and not is_planning_catalog and not is_admin_settings and not is_company_space and not is_bachelor and not portal_path.startswith('/titres-professionnels/') %}
@@ -86,7 +86,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
   {% if show_bts_contact and not g.campus_test_time %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/bts-contact.css') }}?v=2">
   {% endif %}
-  <link rel="stylesheet" href="{{ url_for('static',filename='css/campus-brand.css') }}?v=3">
+  <link rel="stylesheet" href="{{ url_for('static',filename='css/campus-brand.css') }}?v=4">
   <link rel="stylesheet" href="{{ url_for('static',filename='css/disclosures.css') }}?v=1">
   {% block page_styles %}{% endblock %}
   {% if is_trainer_portal %}<link rel="stylesheet" href="{{ url_for('static', filename='css/trainer-portal.css') }}?v=2">{% endif %}
@@ -118,8 +118,8 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
   {% if welcome_role %}
   <link rel="stylesheet" href="{{ url_for('static',filename='css/home-layout.css') }}?v=2">
   <script defer src="{{ url_for('static',filename='js/home-layout.js') }}?v=2"></script>
-  <link rel="stylesheet" href="{{ url_for('static',filename='css/campus-welcome.css') }}?v=4">
-  <script defer src="{{ url_for('static',filename='js/campus-welcome.js') }}?v=4"></script>
+  <link rel="stylesheet" href="{{ url_for('static',filename='css/campus-welcome.css') }}?v=5">
+  <script defer src="{{ url_for('static',filename='js/campus-welcome.js') }}?v=5"></script>
   {% endif %}
   {% if is_portal_planning or (request.endpoint=='company_dashboard' and active_tab=='planning') %}
   <link rel="stylesheet" href="{{ url_for('static',filename='css/academy-week.css') }}?v=2">
