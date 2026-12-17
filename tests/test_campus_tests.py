@@ -42,6 +42,20 @@ def test_no_unauthenticated_or_public_testing(client):
     assert not list(Path(application.DATA_DIR).glob('campus-tests*'))
 
 
+def test_results_as_first_page_after_creating_demo(campus):
+    c,_=campus
+    page=BeautifulSoup(c.get(ROOT+'/espace/resultats').data,'html.parser')
+    assert [s.contents[0].strip() for s in page.select('.sr-subject summary span')]==[
+        'Culture générale et expression','Management opérationnel']
+    assert 'Matière non renseignée' not in c.get(
+        ROOT+'/admin/bulletins?promotion=mos&semestre=1&etudiant=camille').text
+    work=BeautifulSoup(c.get(ROOT+'/formateur/devoirs-notes').data,'html.parser')
+    import json
+    state=json.loads(work.select_one('#gradebook-state').string)
+    assert len(state['items'])==5
+    assert {s['name'] for s in state['subjects']}=={'Culture générale et expression','Management opérationnel'}
+
+
 def test_demo_homework_and_results_links(campus):
     c,_=campus
     with closing(sqlite3.connect(Path(application.DATA_DIR)/'campus-tests-v1.sqlite')) as db, db:

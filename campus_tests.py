@@ -183,7 +183,13 @@ def register(app, db, init_db, directory, require_admin):
                 test.execute("""UPDATE candidats SET commentaires=? WHERE id IN ('camille','noe')
                     AND commentaires='Pense à préparer ton oral de vendredi. Les consignes sont dans Devoirs et notes.'""",
                     (ORAL_REMINDER,))
-                test.execute("PRAGMA user_version=2")
+            if version < 3:
+                # The initial schema predates the fictitious subjects. Link them
+                # even if the first page opened after a reset is Mes résultats.
+                from planning import ensure_planning_schema
+                test.row_factory = sqlite3.Row
+                ensure_planning_schema(test)
+                test.execute("PRAGMA user_version=3")
         return target
 
     def guard():
