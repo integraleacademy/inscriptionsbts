@@ -18,6 +18,9 @@
     button.quiet{color:#244466;background:#e6ecf2;margin-top:18px}img{width:100%;border-radius:8px;margin-top:12px}
     [role=alert]{color:#a12727}summary{cursor:pointer;padding:12px 0;font-weight:600}details{border-top:1px solid #dfe5ec}
     li{margin-bottom:8px}small{display:block;color:#465970}strong{color:#155d56}output{overflow-wrap:anywhere}
+    summary{list-style:none}summary::-webkit-details-marker{display:none}
+    summary::before{content:'+';display:inline-block;width:1.35em;color:#486787}
+    details[open]>summary::before{content:'−'}
   </style>
 </head>
 <body>

@@ -23,7 +23,7 @@
     {% elif g.student_preview %}<span class="sw-kicker">Consultation · {{ person_name(g.student_preview.nom, g.student_preview.prenom) }}</span>
     {% elif has_student_navigation %}<span class="sw-kicker">ESPACE ÉTUDIANT</span>{% else %}
     <details class="academy-account" data-account-menu>
-      <summary class="academy-account-toggle" aria-controls="academy-account-panel">{{ icon('person') }}<span>{{ 'Espace formateur' if is_trainer_portal else 'Espace entreprise' if request.endpoint=='company_dashboard' else 'Connexion' }}</span><span class="academy-account-chevron" aria-hidden="true"></span></summary>
+      <summary class="academy-account-toggle" aria-controls="academy-account-panel">{{ icon('person') }}<span>{{ 'Espace formateur' if is_trainer_portal else 'Espace entreprise' if request.endpoint=='company_dashboard' else 'Connexion' }}</span></summary>
       <nav id="academy-account-panel" class="academy-account-panel" aria-label="Choisir un espace">
         <p>CHOISISSEZ VOTRE ESPACE</p>
         {% for href,label,description,symbol in [('/espace/connexion','Espace étudiant','Mon dossier et ma scolarité','person'),('/formateur/connexion','Espace formateur','Mes cours et mes étudiants','book'),('/entreprise/connexion','Espace entreprise','Mes alternants et leur suivi','briefcase'),('/login','Espace équipe','La gestion des BTS','briefcase')] %}

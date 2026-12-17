@@ -781,7 +781,7 @@ if (btnInfosDistanciel && infosDistanciel) {
     
     btnInfosDistanciel.textContent = visible 
       ? "ℹ️ Plus d’informations sur le distanciel"
-      : "🔽 Masquer les informations";
+      : "Masquer les informations";
 
     if (!visible) {
       setTimeout(() => {

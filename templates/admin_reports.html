@@ -206,7 +206,7 @@
           <summary>
             <span>{{ row.subject.name }}<small>{{ 'Épreuve commune ' ~ row.subject.shared_unit if row.subject.shared_unit else 'Coef. matière ' ~ row.subject.display_coef }} · {{ row.subject.trainers or 'Aucun formateur renseigné' }}</small></span>
             <span>{{ average(row.average) }}<small>Classe · {{ grade_number(row.subject.average) }}</small></span>
-            {{ icon('chevron-down') }}
+            {{ icon('disclosure') }}
           </summary>
           {% for g in row.grades %}
           <div class="rc-grade">

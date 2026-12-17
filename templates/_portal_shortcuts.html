@@ -11,7 +11,7 @@
   {% set links=[('?tab=students','Mes alternants','person'),('?tab=planning' ~ student_arg,'Planning','calendar'),('?tab=attendance' ~ student_arg,'Absences et retards','clock'),('?tab=results' ~ result_arg,'Notes et bulletins','chart')] %}
 {% endif %}
 <details class="ia-shortcuts" data-dropdown>
-  <summary aria-label="Accès rapides" title="Accès rapides">{{ icon('grid') }}<span>Accès rapides</span>{{ icon('chevron-down') }}</summary>
+  <summary aria-label="Accès rapides" title="Accès rapides">{{ icon('grid') }}<span>Accès rapides</span></summary>
   <nav class="ia-pop" aria-label="Accès rapides">
     {% for path,label,symbol in links %}
       <a href="{{ root }}{{ path }}">{{ icon(symbol) }} {{ label }}</a>

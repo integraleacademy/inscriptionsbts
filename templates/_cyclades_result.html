@@ -40,7 +40,7 @@
       <summary>Pièces justificatives
         {% if record.piece_summary %}<span class="cy-count">{{ record.piece_summary.conforming }}/{{ record.piece_summary.requested }} conformes</span>
         {% elif record.requested is defined %}<span class="cy-count">{{ record.conforming }}/{{ record.requested }} conformes</span>{% endif %}
-        {{ icon('chevron-down') }}
+        {{ icon('disclosure') }}
       </summary>
       {% if record.piece_summary and record.piece_summary.checked != record.documents_checked %}<p>Total lu dans Cyclades le {{ record.piece_summary.checked }}. {% if not record.piece_summary.get('items') %}Le détail par pièce n’a pas été actualisé à cette heure.{% endif %}</p>{% endif %}
       {% if record.documents_checked %}<p>{% if record.documents_source == 'statement' %}Relevé manuel de l’écran Cyclades du {{ record.documents_checked }}.{% else %}Vérifiées dans Cyclades le {{ record.documents_checked }}.{% endif %}</p>{% endif %}
@@ -55,7 +55,7 @@
       <p>Dernier contrôle de l’académie le {{ record.last_partial_attempt }} : certains dossiers de l’académie n’ont pas pu être lus.</p>
       {% endif %}
       {% if not historical and not record.documents_checked and not record.documents %}
-      <details class="cy-disclosure"><summary>Renseigner un relevé Cyclades {{ icon('chevron-down') }}</summary>
+      <details class="cy-disclosure"><summary>Renseigner un relevé Cyclades {{ icon('disclosure') }}</summary>
         <form class="cy-statement" method="post" action="{{ url_for('cyclades_piece_statement', cid=record.candidate_id, key=record.academy_key, year=record.year) }}">
           <input type="hidden" name="csrf_token" value="{{ session.get('_planning_csrf', '') }}">
           <input type="hidden" name="return_to" value="{{ request.args.get('return_to', '') }}">
@@ -67,12 +67,12 @@
       </details>{% endif %}
     </details>
     {% if record.exams %}
-    <details class="cy-disclosure"><summary>Épreuves et langues <span class="cy-count">{{ record.exams|length }}</span>{{ icon('chevron-down') }}</summary>
+    <details class="cy-disclosure"><summary>Épreuves et langues <span class="cy-count">{{ record.exams|length }}</span>{{ icon('disclosure') }}</summary>
       <table class="cy-table"><thead><tr><th>Épreuve</th><th>Inscription</th></tr></thead><tbody>
         {% for label, value in record.exams.items() %}<tr><th scope="row">{{ label }}</th><td>{{ value }}</td></tr>{% endfor %}
       </tbody></table>
     </details>{% endif %}
-    <details class="cy-disclosure"><summary>Informations administratives {{ icon('chevron-down') }}</summary>
+    <details class="cy-disclosure"><summary>Informations administratives {{ icon('disclosure') }}</summary>
       <div class="cy-detail-body">
       {% set groups = [
         ('Candidat', ['Nom de famille', 'Prénoms', 'Nom déclaré', 'Date de naissance', 'INE', 'E-mail déclaré']),
@@ -114,7 +114,7 @@
     </div>
   {% endif %}
   {% if cyclades.history %}
-    <details class="cy-history"><summary>Derniers dossiers connus ({{ cyclades.history|length }}) {{ icon('chevron-down') }}</summary>
+    <details class="cy-history"><summary>Derniers dossiers connus ({{ cyclades.history|length }}) {{ icon('disclosure') }}</summary>
       <p>Ces dossiers figuraient dans une liste précédente et n’apparaissent plus dans la dernière liste consultée.</p>
       {% for record in cyclades.history %}{{ dossier(record, true) }}{% endfor %}
     </details>

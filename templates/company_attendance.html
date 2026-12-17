@@ -8,7 +8,7 @@
 {% if today < '2027-01-01' %}
 <section class="co-panel"><p>Vous pourrez enregistrer les absences et les retards à partir du 1er janvier 2027.</p></section></div>
 {% else %}
-<details class="co-panel co-create" {% if edit or error %}open{% endif %}><summary>{{ 'Corriger l’événement' if edit else '+ Enregistrer une absence ou un retard' }}</summary>
+<details class="co-panel co-create" {% if edit or error %}open{% endif %}><summary>{{ 'Corriger l’événement' if edit else 'Enregistrer une absence ou un retard' }}</summary>
 <form method="post" class="co-form-grid"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% if edit %}<input type="hidden" name="record_id" value="{{ edit.id }}"><input type="hidden" name="version" value="{{ edit.version }}">{% endif %}
 <label class="co-full">Étudiant<select name="candidate_id" required><option value="">Sélectionner un étudiant</option>{% for student in students %}<option value="{{ student.id }}" {% if student.id==request.form.get('candidate_id', edit.candidate_id if edit else selected) %}selected{% endif %}>{{ person_name(student.nom,student.prenom) }} · {{ 'En présentiel' if student.mode=='presentiel' else 'En distanciel' if student.mode=='distanciel' else 'Modalité à préciser' }} · {{ program_name(student.bts) }}</option>{% endfor %}</select></label>
 <label>Date<input name="date" type="date" value="{{ request.form.get('date', edit.date if edit else today) }}" max="{{ today }}" min="2027-01-01" required></label><label>Type<select name="kind">{% for value,label in kinds.items() %}<option value="{{ value }}" {% if value==request.form.get('kind',edit.kind if edit else 'absence') %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>

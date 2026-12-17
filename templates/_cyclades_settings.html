@@ -5,7 +5,7 @@
     {% for key, academy in cyclades_accounts().items() %}
     {% set busy = academy.connected and academy.status in (none, 'pending', 'running') %}
     <details class="settings-academy" id="cyclades-{{ key }}">
-      <summary>Académie de {{ academy.label }} {{ icon('chevron-down', 'settings-chevron') }}</summary>
+      <summary>Académie de {{ academy.label }} {{ icon('disclosure', 'settings-chevron') }}</summary>
       <div class="settings-academy-body">
         <p>{{ 'Accès enregistré' if academy.connected else 'Connexion à configurer' }}{% if academy.attempt %} · Dernière tentative le {{ academy.attempt }}{% endif %}.</p>
         {% if academy.status == 'error' %}<p class="settings-message error" role="status">{{ academy.message }}</p>

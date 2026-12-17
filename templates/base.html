@@ -121,6 +121,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
   <meta name="apple-mobile-web-app-capable" content="yes">
   {% endif %}
   {% if g.campus_test_time or request.endpoint=='admin_tests' %}<link rel="stylesheet" href="{{ url_for('static',filename='css/campus-tests.css') }}?v=2">{% endif %}
+  <link rel="stylesheet" href="{{ url_for('static',filename='css/disclosures.css') }}?v=1">
 </head>
 
 <body {% if g.campus_test_time %}data-test-root="{{ request.script_root }}" data-test-clock="{{ g.campus_test_time.isoformat() }}" {% elif planning_sync_config %}data-planning-sync-url="{{ planning_sync_config.url }}" data-planning-sync-revision="{{ planning_sync_config.revision }}"{% endif %} class="academy-ui {% if has_student_navigation or is_trainer_portal or request.endpoint == 'company_dashboard' %}ia-portal {% endif %}{% if daily_login %}daily-login-page daily-role-{{ daily_login.role }} daily-tone-{{ daily_login.tone }}{% endif %} {% if is_student_auth %}student-auth-page{% endif %} {% if has_student_navigation %}student-portal-page{% endif %} {% if is_trainer_space %}trainer-space-page{% endif %} {% if is_trainer_portal %}trainer-portal-page{% endif %} {% if is_admin %}workspace-page{% endif %} {% block body_class %}{% endblock %}">
@@ -210,11 +211,11 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
   {% elif is_company_space %}
     {% if request.endpoint in ['admin_companies', 'admin_company_detail'] %}<script src="{{ url_for('static', filename='js/company-admin.js') }}?v=2" defer></script><script src="{{ url_for('static', filename='js/company-registry.js') }}?v=2" defer></script>{% endif %}
   {% elif 'admin' in portal_path or 'parcoursup' in portal_path %}
-    <script src="{{ url_for('static', filename='js/main_admin.js') }}?v=2"></script>
+    <script src="{{ url_for('static', filename='js/main_admin.js') }}?v=3"></script>
   {% elif request.path.startswith('/replace-files') or portal_path.startswith('/espace/') or request.path == '/login' or request.path == '/' or request.path == '/candidature' or request.path.startswith(('/titres-professionnels/', '/bachelor-dms', '/reprendre/')) %}
     {# Pas de JS front sur cette page #}
   {% else %}
-    <script src="{{ url_for('static', filename='js/main_front.js') }}?v=1" defer></script>
+    <script src="{{ url_for('static', filename='js/main_front.js') }}?v=2" defer></script>
   {% endif %}
   {% if request.endpoint == 'admin_candidate_sheet' %}<script src="{{ url_for('static', filename='js/candidate-photo.js') }}?v=3" defer></script>{% endif %}
   {% if request.endpoint in ['admin_candidate_sheet', 'admin_candidate_portal', 'espace_candidat', 'student_dashboard'] %}<script src="{{ url_for('static', filename='js/candidate-refinement.js') }}?v=8" defer></script>{% endif %}

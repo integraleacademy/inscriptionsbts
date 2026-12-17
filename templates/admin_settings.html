@@ -7,7 +7,7 @@
     <span class="settings-icon">{{ icon(symbol) }}</span>
     <span class="settings-caption"><strong id="{{ key }}-title">{{ title }}</strong><span>{{ description }}</span></span>
     {% if status %}<span id="{{ key }}-status" class="settings-status" role="status">Chargement…</span>{% endif %}
-    {{ icon('chevron-down', 'settings-chevron') }}
+    {{ icon('disclosure', 'settings-chevron') }}
   </summary>
 {% endmacro %}
 <div class="settings-app" data-csrf="{{ csrf_token }}">

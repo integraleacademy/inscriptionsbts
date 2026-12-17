@@ -17,7 +17,7 @@
     <summary>
       <img class="bts-contact-avatar" src="{{ url_for('static', filename='admissions/aurelie.webp') }}" width="48" height="48" alt="">
       <span class="bts-contact-person"><strong>{{ adviser.name }}</strong><span>{{ adviser.role }}</span></span>
-      <span class="bts-contact-toggle">Coordonnées {{ icon('chevron-down') }}</span>
+      <span class="bts-contact-toggle">Coordonnées {{ icon('disclosure') }}</span>
     </summary>
     <div class="bts-contact-body">
       <address aria-label="Contacter Aurélie">{{ contact_links(adviser) }}</address>

@@ -1,0 +1,56 @@
+/* Keep the browser's expand/collapse behaviour, including keyboard navigation. */
+details > summary {
+  list-style: none;
+  cursor: pointer;
+}
+details > summary::marker { content: ""; }
+details > summary::-webkit-details-marker { display: none; }
+details > summary:focus-visible {
+  outline: 2px solid #3475b8;
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+/* Existing menus, lessons, results and invoice rows have their own controls. */
+details:not(.ia-slot,.co-course,.sr-subject,.ti-document,.ap-form-card,[data-dropdown]) >
+summary:not(.btn,.ti-document-summary):not(:has(svg))::before {
+  content: "";
+  display: inline-block;
+  flex: none;
+  width: .86em;
+  height: .86em;
+  margin-inline-end: .55em;
+  vertical-align: -.045em;
+  background:
+    linear-gradient(currentColor,currentColor) center / 100% 1.6px no-repeat,
+    linear-gradient(currentColor,currentColor) center / 1.6px var(--stem-height,100%) no-repeat;
+  opacity: .8;
+}
+details[open] > summary { --stem-height: 0%; }
+details[open] > summary .disclosure-stem,
+button[aria-expanded="true"] .disclosure-stem { display: none; }
+
+/* Keep native options and the OS picker. Leave multi-row listboxes alone. */
+select:not([multiple]):is(:not([size]),[size="0"],[size="1"]),
+input[list] {
+  -webkit-appearance: none !important;
+  appearance: none !important;
+  padding-inline-end: 2.25rem !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23576e88' stroke-width='1.45' stroke-linecap='round'%3E%3Cpath d='M2 4h.3M2 8h.3M2 12h.3M5.5 4H14M5.5 8H14M5.5 12H14'/%3E%3C/svg%3E") !important;
+  background-position: right .68rem center !important;
+  background-repeat: no-repeat !important;
+  background-size: 15px 15px !important;
+  text-overflow: ellipsis;
+}
+select:not([multiple]):enabled { cursor: pointer; }
+input[list]::-webkit-calendar-picker-indicator { opacity: 0; cursor: pointer; }
+
+@media (forced-colors: active) {
+  details > summary::before { forced-color-adjust: none; color: ButtonText; }
+  select:not([multiple]):is(:not([size]),[size="0"],[size="1"]), input[list] {
+    appearance: auto !important;
+    background-image: none !important;
+    padding-inline-end: .25rem !important;
+  }
+  input[list]::-webkit-calendar-picker-indicator { opacity: 1; }
+}

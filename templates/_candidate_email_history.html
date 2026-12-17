@@ -11,7 +11,7 @@
         <span>{{ mail.date }} · {{ mail.source }}</span>
         {% if mail.recipient %}<span>À {{ mail.recipient }}</span>{% endif %}
       </span>
-      {{ icon('chevron-down', 'sent-mail-chevron') }}
+      {{ icon('disclosure', 'sent-mail-chevron') }}
     </summary>
     <div class="sent-mail-content">
       {% if mail.files %}<p>Pièces jointes · {{ mail.files|join(', ') }}</p>{% endif %}
