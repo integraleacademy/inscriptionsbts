@@ -207,6 +207,7 @@ def build_report(conn, promotion, term, today, *, subject_id=None, candidate_id=
         subject['average'] = mean(s['subjects'][index]['average'] for s in students)
     return dict(personal=candidate_id is not None, promotion=promotion, program=program_name(promotion['bts']), term=term, today=today,
                 subjects=subjects, students=students, draft_count=drafts, assignment_count=len(assignments),
+                history_count=sum(bool(h.get('history')) for h in assignments.values()),
                 shared_u4=subject_id is None and any(s['shared_unit'] == 'U4' for s in subjects),
                 provisional=[s['name'] for s in subjects if s['provisional']],
                 excluded=[s['name'] for s in subjects if not s['coefficient']],

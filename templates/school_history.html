@@ -67,7 +67,7 @@
 </div>
 {% if preview %}
 <form method="post" class="panel"><h2>Vérification terminée · aucune écriture définitive</h2>
-<p>{{ stats.create }} créations · {{ stats.confirm }} confirmations · {{ stats.transfer }} changements de promotion · {{ stats.keep }} inscriptions conservées · {{ stats.archive }} annulations conservées.</p>
+<p>{{ stats.create }} créations · {{ stats.confirm }} confirmations · {{ stats.transfer }} changement{{ "s" if stats.transfer > 1 }} de promotion · {{ stats.keep }} inscriptions conservées · {{ stats.archive }} annulations conservées.</p>
 <p>La reprise est unique. Aucun envoi, aucune publication et aucune relance de justificatif.</p>
 <input type="hidden" name="csrf_token" value="{{ campus_csrf() }}"><input type="hidden" name="lot" value="{{ raw }}">
 <button name="action" value="apply">Intégrer les données vérifiées</button> <a href="/admin/historique-scolaire">Annuler</a></form>

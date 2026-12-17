@@ -56,8 +56,15 @@ def test_preview_rolls_back_then_one_atomic_import(batch):
     assert browser.post(URL,headers=headers,data={'action':'apply','lot':lot}).status_code==409
     assert '10 h 00' in browser.get(URL+'?etudiant=arch').text
     assert 'Historique seul' in browser.get(URL).text
-    assert 'NetYParéo' in browser.get('/admin/assiduite').text
-    assert 'Travail écrit' in browser.get('/admin/candidat/onsite').text
+    overview=browser.get('/admin/assiduite').text
+    assert 'NetYParéo' in overview and '40 h 00' in overview
+    assert '10 h 00' in browser.get('/admin/assiduite?student=onsite').text
+    sheet=browser.get('/admin/candidat/onsite').text
+    assert 'Travail écrit' in sheet and 'Assiduité NetYParéo' in sheet and '10 h 00' in sheet
+    with application.db() as conn:
+        cid=conn.execute("SELECT id FROM candidats WHERE email='new@example.test'").fetchone()[0]
+        fresh=browser.get('/admin/candidat/'+cid).text
+        assert 'Modalité à préciser' in fresh and 'Certificat distanciel' not in fresh
     assert 'Travail écrit' in browser.get('/admin/bulletins?promotion=p1&etudiant=onsite&semestre=1').text
     with application.db() as conn:
         assert summary(conn)['stats']['placed']==4

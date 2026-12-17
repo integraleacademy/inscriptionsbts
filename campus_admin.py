@@ -85,9 +85,10 @@ def sheet_context(conn, cid):
         WHERE g.candidate_id IS NOT NULL OR hg.subject_id IS NOT NULL
         ORDER BY h.evaluation_date DESC,h.created_at DESC''', (cid, cid))]
     history = school_history.history_for(conn,cid)
+    archived = bool(history and history['action']=='archive')
     extra_minutes = extra_late = 0
     if history:
-        archived = history['action']=='archive'
+        history['events'].sort(key=lambda e:e[1], reverse=True)
         if not archived:
             extra_minutes = history['totals'][0]
             extra_late = sum(v[0]=='R' for v in history['events'])

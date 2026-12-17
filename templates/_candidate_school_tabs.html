@@ -5,8 +5,22 @@
 {% if school_history.action=='archive' %}Dossier annulé · historique séparé des cumuls actifs.{% else %}Les cumuls incluent la reprise du {{ school_history.asof|dmy }}.{% endif %}</p>
 {% endif %}
 <div class="campus-stats"><article><span>Heures d’absence</span><strong>{{ (absence_minutes/60)|round(1) }}</strong></article><article><span>Retards</span><strong>{{ lateness_count }}</strong></article><article><span>Justificatifs à traiter</span><strong>{{ absence_submissions|selectattr('status','equalto','pending')|list|length }}</strong></article></div>
+{% if school_history and school_history.events %}
+<details class="sheet-card"{% if not attendance_events %} open{% endif %}>
+  <summary>Assiduité NetYParéo · du 01/09/2026 au {{ school_history.asof|dmy }}</summary>
+  <div class="campus-table-wrap"><table class="campus-table">
+    <thead><tr><th>Début</th><th>Fin</th><th>Événement</th><th>Durée</th><th>Justification</th></tr></thead>
+    <tbody>{% for k,a,b,m,j in school_history.events %}
+      <tr><td>{{ a[:10]|dmy }} · {{ a[11:] }}</td><td>{{ b[:10]|dmy }} · {{ b[11:] }}</td>
+      <td>{{ {'A':'Absence', 'R':'Retard', 'D':'Départ anticipé'}[k] }}</td>
+      <td class="campus-nowrap">{{ m//60 }} h {{ '%02d'|format(m%60) }}</td><td>{{ 'Oui' if j else 'Non' }}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+</details>
+{% endif %}
 {% if absence_submissions %}<h3>Justificatifs reçus</h3><div class="campus-request-list">{% for item in absence_submissions %}<a class="campus-request" href="/admin/assiduite/justificatifs/{{ item.id }}"><span>Demande du {{ item.submitted_at[:10]|dmy }}</span><span class="study-badge">{{ {'pending':'En cours de traitement','accepted':'Justifiée','rejected':'Refusée','needs_info':'À compléter'}.get(item.status,item.status) }}</span><b>Examiner →</b></a>{% endfor %}</div>{% endif %}
-<div class="campus-table-wrap"><table class="campus-table"><thead><tr><th>Date</th><th>Horaires</th><th>Événement</th><th>Justification</th><th></th></tr></thead><tbody>{% for e in attendance_events %}<tr><td class="campus-nowrap">{{ e.date|dmy }}</td><td>{{ '%02d:%02d'|format(e.start_min//60,e.start_min%60) }}–{{ '%02d:%02d'|format(e.end_min//60,e.end_min%60) }}</td><td><span class="study-badge attendance-{{ 'absent' if e.kind=='absence' else 'late' }}">{{ 'Absence' if e.kind=='absence' else 'Retard' }}</span></td><td>{{ {'pending':'À examiner','justified':'Justifiée','unjustified':'Non justifiée'}.get(e.justification,e.justification) }}</td><td><a class="btn" href="/admin/assiduite?student={{ row.id }}&month={{ e.date[:7] }}&edit={{ e.id }}">Gérer</a></td></tr>{% else %}<tr><td colspan="5" class="campus-empty">{% if school_history and school_history.events %}Les événements de rentrée figurent dans le détail NetYParéo.{% else %}Aucune absence ni aucun retard enregistré.{% endif %}</td></tr>{% endfor %}</tbody></table></div></section></section>
+{% if attendance_events or not school_history or not school_history.events %}
+<div class="campus-table-wrap"><table class="campus-table"><thead><tr><th>Date</th><th>Horaires</th><th>Événement</th><th>Justification</th><th></th></tr></thead><tbody>{% for e in attendance_events %}<tr><td class="campus-nowrap">{{ e.date|dmy }}</td><td>{{ '%02d:%02d'|format(e.start_min//60,e.start_min%60) }}–{{ '%02d:%02d'|format(e.end_min//60,e.end_min%60) }}</td><td><span class="study-badge attendance-{{ 'absent' if e.kind=='absence' else 'late' }}">{{ 'Absence' if e.kind=='absence' else 'Retard' }}</span></td><td>{{ {'pending':'À examiner','justified':'Justifiée','unjustified':'Non justifiée'}.get(e.justification,e.justification) }}</td><td><a class="btn" href="/admin/assiduite?student={{ row.id }}&month={{ e.date[:7] }}&edit={{ e.id }}">Gérer</a></td></tr>{% else %}<tr><td colspan="5" class="campus-empty">Aucune absence ni aucun retard enregistré.</td></tr>{% endfor %}</tbody></table></div>{% endif %}</section></section>
 <section id="panel-pedagogie" role="tabpanel" aria-labelledby="tab-pedagogie" class="sheet-panel" hidden><section class="sheet-card"><div class="sheet-section-heading"><div><p class="eyebrow">PROGRESSION & RÉSULTATS</p><h2>Pédagogie</h2><p>Devoirs, évaluations, notes et appréciations des formateurs.</p>
 {% if current_promotion and current_promotion.active and row.statut in ['confirmee','reconfirmee','rentree'] %}
 <a class="btn primary" href="/admin/bulletins?etudiant={{ row.id|urlencode }}">Relevé de notes et bulletins par semestre {{ icon('arrow') }}</a>

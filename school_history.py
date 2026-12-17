@@ -238,6 +238,23 @@ def summary(conn):
     return dict(rows=records,stats=stats,groups=sorted(groups))
 
 
+def attendance_summary(conn, selected):
+    if not exists(conn):
+        return None
+    totals, counts = Counter(), Counter()
+    asof = None
+    for row in conn.execute("""SELECT h.data,h.asof FROM school_history h
+            JOIN candidats c ON c.id=h.candidate_id WHERE h.action<>'archive'
+            AND c.statut IN ('confirmee','reconfirmee','rentree')
+            AND (?='' OR h.candidate_id=?)""",(selected,selected)):
+        asof = row['asof']
+        for k,_,_,mins,_ in json.loads(row['data'])['events']:
+            totals[k] += mins
+            counts[k] += 1
+    if asof:
+        return dict(asof=asof, figures=[(counts[k], duration(totals[k])) for k in KINDS])
+
+
 def add_to_report(conn,pid,term,assignments,results,subjects,teachers):
     """Only for admin reports. No inference of grades for another pupil or group."""
     if not exists(conn):
@@ -305,4 +322,6 @@ def register_history(app,connect,guard):
                 cid=cid,preview=preview,raw=raw if preview else '',error=error,duration=duration,kinds=KINDS,
                 actions=ACTIONS,title='Historique NetYParéo'))
             response.headers['Cache-Control']='private, no-store'
+            response.headers['Referrer-Policy']='no-referrer'
+            response.headers['X-Content-Type-Options']='nosniff'
             return response

@@ -121,14 +121,17 @@
   <section class="rc-summary" aria-label="Résultats du semestre">
     {% if student %}
     <div><p>Moyenne générale</p><strong>{{ average(student.average) }}</strong></div>
-    <div><p>Notes publiées</p><strong>{{ student.count }}</strong></div>
+    <div><p>Notes chiffrées</p><strong>{{ student.count }}</strong></div>
     {% else %}
     <div><p>Étudiants</p><strong>{{ report.students|length }}</strong></div>
     <div><p>Bulletins avec résultats</p><strong>{{ report.eligible }}<small> sur {{ report.students|length }}</small></strong></div>
     {% endif %}
-    <div><p>Évaluations publiées</p><strong>{{ report.assignment_count }}</strong></div>
+    <div><p>Évaluations du semestre</p><strong>{{ report.assignment_count }}</strong></div>
     <div><p>Moyenne de la classe</p><strong>{{ average(report.average) }}</strong></div>
   </section>
+  {% if report.history_count %}
+  <p class="rc-info">Le relevé administratif inclut {{ report.history_count }} évaluation{{ 's' if report.history_count > 1 }} de NetYParéo pour cette promotion. L’import ne publie ni les notes sur les espaces personnels ni les bulletins.</p>
+  {% endif %}
   {% if not can_review %}<p class="rc-window">{{ icon('calendar') }} Saisie des appréciations du {{ term.appraisal_start|dmy }} au {{ term.end|dmy }}.</p>{% endif %}
   {% include '_report_publication.html' %}
   {% if report.provisional or report.excluded or report.shared_u4 or report.draft_count %}
@@ -145,7 +148,7 @@
       Les moyennes en français et en anglais ont le même poids. Le coefficient 7 s’applique une seule fois à l’épreuve. Si une seule moyenne est disponible, elle compte pour toute l’épreuve.</p>
   {% endif %}
   {% if report.draft_count %}
-    <p class="rc-warning">{{ report.draft_count }} évaluation{{ 's' if report.draft_count > 1 }} en brouillon. Seuls les résultats publiés par les formateurs figurent dans les relevés et bulletins.</p>
+    <p class="rc-warning">{{ report.draft_count }} évaluation{{ 's' if report.draft_count > 1 }} en brouillon. Les brouillons sont exclus des relevés et bulletins.</p>
   {% endif %}
   </details>
   {% endif %}
@@ -258,7 +261,7 @@
     </form>
     {% elif student.overall %}<p class="rc-info">{{ student.overall }}</p>{% endif %}
   {% endif %}
-    <details class="rc-context"><summary>Comment les moyennes sont-elles calculées ?</summary><p class="rc-method">Les notes publiées sont ramenées sur 20. Chaque devoir compte selon son coefficient dans la moyenne de sa matière. La moyenne générale est ensuite calculée avec les coefficients d’examen des matières notées. Les absences, les dispenses et les travaux non notés ne comptent pas. La moyenne de la classe est la moyenne des résultats individuels.</p></details>
+    <details class="rc-context"><summary>Comment les moyennes sont-elles calculées ?</summary><p class="rc-method">Les notes chiffrées des devoirs publiés et des évaluations reprises sont ramenées sur 20. Chaque devoir compte selon son coefficient dans la moyenne de sa matière. La moyenne générale est ensuite calculée avec les coefficients d’examen des matières notées. Les absences, les dispenses et les travaux non notés ne comptent pas. La moyenne de la classe est la moyenne des résultats individuels.</p></details>
   {% endif %}
 </div>
 <script src="{{ url_for('static', filename='js/admin-reports.js') }}?v=5" defer></script>
