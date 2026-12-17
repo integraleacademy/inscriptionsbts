@@ -1,0 +1,308 @@
+"""One-time, silent handover of the 2026 school records before call tracking opens.
+
+Only admin pages use this archive. There are no portal publications, new
+homework, calendar slots, notifications or generated attendance requests.
+"""
+from collections import Counter
+from contextlib import closing
+from datetime import date, datetime
+from hashlib import sha256
+import json
+import re
+import sqlite3
+import unicodedata
+import uuid
+
+from flask import abort, g, make_response, redirect, render_template, request, session, url_for
+from candidate_creation import insert_candidate
+from promotions import assign_candidate_promotion, placement_year
+from campus_rules import TRACKING_START
+
+START = '2026-09-01'
+KINDS = {'A': 'Absence', 'R': 'Retard', 'D': 'Départ anticipé'}
+ACTIONS = {'keep':'Déjà inscrit', 'confirm':'Inscription à confirmer', 'create':'Dossier à créer',
+           'archive':'Annulation conservée', 'transfer':'Changement de promotion'}
+
+
+class Conflict(Exception):
+    pass
+
+
+def check(ok, msg):
+    if not ok:
+        raise Conflict(msg)
+
+
+def norm(value):
+    return re.sub('[^0-9a-z]', '', unicodedata.normalize('NFKD', value.casefold().replace('œ', 'oe')))
+
+
+def exists(conn):
+    return bool(conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='school_history'").fetchone())
+
+
+def schema(conn):
+    conn.execute('''CREATE TABLE IF NOT EXISTS school_history (
+        candidate_id TEXT PRIMARY KEY, source_id TEXT UNIQUE NOT NULL, class_code TEXT NOT NULL,
+        promotion_id TEXT, action TEXT NOT NULL, outside INTEGER NOT NULL,
+        asof TEXT NOT NULL, data TEXT NOT NULL, imported_at TEXT NOT NULL)''')
+
+
+def check_events(r, asof, tag):
+    minutes = [0]*5
+    seen = set()
+    for kind, a, b, duration, justified in r['events']:
+        start, end = [datetime.strptime(t, '%Y-%m-%d %H:%M') for t in (a,b)]
+        check(START <= a[:10] <= b[:10] <= asof and start < end and kind in KINDS
+              and type(duration) is int and 0 < duration <= (end-start).total_seconds()/60
+              and justified in (0,1), tag + 'horaire ou durée incohérente')
+        check((kind,a,b) not in seen, tag + 'événement déjà présent')
+        seen.add((kind,a,b))
+        minutes['ARD'.index(kind)] += duration
+        minutes[3 if justified else 4] += duration
+    check(minutes == r['totals'], tag + 'les durées par type ou par justification divergent')
+
+
+def resolve_classes(conn, rows):
+    groups = {}
+    promos = [dict(p) for p in conn.execute('SELECT * FROM promotions WHERE active=1')]
+    for group in sorted({r['group'] for r in rows}):
+        check(re.fullmatch(r'(MOS|CI|PI|MCO)[12]', group), 'Classe non reconnue')
+        candidates = [p for p in promos if p['bts']==group[:-1] and placement_year(p)==2027-int(group[-1])
+                      and (norm(p['nom']).startswith('bts'+group.lower()) or
+                           (p['niveau']==int(group[-1]) and not p['needs_setup']))]
+        exact = [p for p in candidates if norm(p['nom']).startswith('bts'+group.lower())]
+        candidates = exact or candidates
+        check(len(candidates)==1, group+' · promotion absente ou ambiguë')
+        groups[group] = candidates[0]
+    return groups
+
+
+def exams_for(conn, exams, groups, asof):
+    seen = set()
+    for i, e in enumerate(exams):
+        group = e['group']
+        p = groups[group]
+        tag = group + ' · évaluation ' + str(i+1) + ' · '
+        check(START <= date.fromisoformat(e['date']).isoformat() <= asof and
+              all(isinstance(e[k],str) and 0 < len(e[k]) <= 250 for k in ('title','source','teacher','subject','kind'))
+              and 0 < e['coef'] <= 100, tag+'détails invalides')
+        found = conn.execute('''SELECT s.id FROM planning_subject_catalog s
+            JOIN planning_subject_diplomas d ON d.subject_id=s.id
+            WHERE s.name=? AND d.diploma_code=?''', (e['subject'],p['bts'])).fetchall()
+        check(len(found)==1, tag+'matière à vérifier · '+e['subject'])
+        e['sid'] = found[0][0]
+        key = (p['id'], e['sid'], e['date'], norm(e['title']))
+        check(key not in seen,tag+'devoir en double')
+        seen.add(key)
+        check(not conn.execute('''SELECT 1 FROM teaching_homework_groups g
+            JOIN teaching_homework h ON h.id=g.homework_id WHERE g.promotion_id=? AND g.subject_id=?
+            AND COALESCE(NULLIF(h.evaluation_date,''),h.due_date)=?''', key[:3]).fetchone(),
+              tag+'un devoir existe déjà sur la même matière et à la même date')
+        e['key'] = 'yp-'+sha256(json.dumps(key).encode()).hexdigest()[:24]
+
+
+def match_student(conn, r, p, tag, now):
+    action = r['action']
+    code, year = p['bts'], placement_year(p)
+    last, first = (s.strip() for s in r['names'])
+    email = r.get('email','').strip().lower()
+    check(action in ACTIONS and norm(first) and norm(last) and len(first+last)<200,tag+'identité incomplète')
+    if action=='create':
+        birth = date.fromisoformat(r['birth'])
+        check(not r['id'] and date(1900,1,1)<birth<date(2026,1,1) and re.fullmatch(r'[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+',email),
+              tag+'données de création invalides')
+        for c in conn.execute('SELECT nom,prenom,email FROM candidats WHERE bts_duplicate_of IS NULL'):
+            check((c['email'] or '').strip().lower()!=email and
+                  (norm(c['nom'] or ''),norm(c['prenom'] or ''))!=(norm(last),norm(first)),
+                  tag+'dossier ou adresse déjà présent')
+        a = re.fullmatch(r'(.+?)\s+(\d{5})\s+(.+)',r.get('address','').strip())
+        address,cp,town = a.groups() if a else (r.get('address',''),'','')
+        fields = dict(nom=last.upper(),prenom=first,email=email,tel=r.get('phone',''),date_naissance=birth.isoformat(),
+                      adresse=address,cp=cp,ville=town,bts=code,rentree_annee=year,mode='',statut='confirmee')
+        student = insert_candidate(conn,fields,birth)
+        assign_candidate_promotion(conn,student['id'],p['id'])
+        return student
+    c = conn.execute('''SELECT c.*,s.promotion_id AS placement FROM candidats c
+        LEFT JOIN student_promotions s ON s.candidate_id=c.id WHERE c.id=? AND c.bts_duplicate_of IS NULL''',(r['id'],)).fetchone()
+    check(c and c['bts']==code,tag+'dossier introuvable ou formation différente')
+    exact = (norm(c['nom']),norm(c['prenom']))==(norm(last),norm(first))
+    by_email = email and email==(c['email'] or '').strip().lower()
+    check((exact or by_email) and (not email or by_email),tag+'identité à rapprocher')
+    if action=='archive':
+        check(c['statut']=='annulee',tag+'annulation non retrouvée')
+        return c
+    if action=='confirm':
+        check(c['statut']=='validee' and by_email and c['rentree_annee']==year and
+              c['placement'] in (None,p['id']),tag+'candidature modifiée')
+        conn.execute("""UPDATE candidats SET statut='confirmee',date_confirmee=?,updated_at=?,
+                     token_confirm=NULL,token_confirm_exp=NULL WHERE id=? AND statut='validee'""",(now,now,r['id']))
+        assign_candidate_promotion(conn,r['id'],p['id'])
+    else:
+        check(c['statut'] in ('confirmee','reconfirmee','rentree'),tag+'inscription inactive')
+        if action=='transfer':
+            old = conn.execute('SELECT * FROM promotions WHERE id=?',(c['placement'],)).fetchone()
+            check(by_email and old and old['bts']==code and placement_year(old)==2026
+                  and c['rentree_annee']==2026 and year==2025,tag+'affectation initiale modifiée')
+            check(not conn.execute('''SELECT 1 FROM candidats WHERE id<>? AND rentree_annee=?
+                AND lower(trim(email))=? AND bts_duplicate_of IS NULL''',(r['id'],year,email)).fetchone(),
+                tag+'autre dossier déjà présent sur cette rentrée')
+            conn.execute('UPDATE candidats SET rentree_annee=?,updated_at=? WHERE id=?',(year,now,r['id']))
+            assign_candidate_promotion(conn,r['id'],p['id'])
+        else:
+            check(c['placement']==p['id'] and c['rentree_annee']==year,tag+'promotion ou rentrée différente')
+    return c
+
+
+def import_batch(conn, payload):
+    """The preview runs the exact same transaction and rolls it back."""
+    schema(conn)
+    check(not conn.execute('SELECT 1 FROM school_history LIMIT 1').fetchone(), 'Reprise déjà effectuée.')
+    rows, exams, asof = payload['rows'],payload['exams'],payload['asof']
+    check(START <= date.fromisoformat(asof).isoformat() < TRACKING_START and 0 < len(rows)<=500 and
+          len(exams)<=500, 'Périmètre invalide')
+    groups = resolve_classes(conn,rows)
+    exams_for(conn, exams, groups, asof)
+    now = datetime.now().isoformat()
+    scores, counts = [[] for _ in exams],Counter()
+    for pos,r in enumerate(rows,1):
+        p = groups[r['group']]
+        tag = f"Ligne {pos} · {r['group']} · "
+        check(re.fullmatch('[0-9]{1,14}',r['yid']),tag+'référence invalide')
+        check_events(r,asof,tag)
+        grades = []
+        seen = set()
+        for i,value in r['grades']:
+            check(type(i) is int and 0<=i<len(exams) and i not in seen and exams[i]['group']==r['group'],
+                  tag+'évaluation absente, répétée ou hors classe')
+            seen.add(i)
+            e = exams[i]
+            status = 'absent' if value=='Abs' else 'pending' if value=='-' else 'graded'
+            if status=='graded':
+                check(type(value) in (float,int) and 0<=value<=20,tag+'note invalide')
+                scores[i].append(value)
+            counts[i]+=1
+            grades.append(dict(id=e['key'],title=e['title'],day=e['date'],scale=20,coefficient=e['coef'],
+                               trainer=e['teacher'],subject_id=e['sid'],subject=e['subject'],source=e['source'],
+                               kind=e['kind'],score=value if status=='graded' else None,status=status))
+        c = match_student(conn,r,p,tag,now)
+        data = dict(grades=grades,events=r['events'],totals=r['totals'])
+        check(not conn.execute('SELECT 1 FROM school_history WHERE candidate_id=? OR source_id=?',
+                               (c['id'],r['yid'])).fetchone(),tag+'identité déjà liée')
+        conn.execute('INSERT INTO school_history VALUES(?,?,?,?,?,?,?,?,?)', (c['id'],r['yid'],r['group'],
+            None if r['action']=='archive' or r['outside'] else p['id'],r['action'],int(r['outside']),
+            asof,json.dumps(data,ensure_ascii=False),now))
+        trace = dict(action=r['action'],class_code=r['group'],outside=r['outside'],events=len(r['events']),
+                     results=len(grades),old_intake=c['rentree_annee'],asof=asof)
+        conn.execute('INSERT INTO logs(id,candidat_id,numero_dossier,type,payload,created_at) VALUES(?,?,?,?,?,?)',
+                     (str(uuid.uuid4()),c['id'],c['numero_dossier'],'REPRISE_SCOLARITE',json.dumps(trace),now))
+    for i,e in enumerate(exams):
+        marks = scores[i]
+        check(counts[i]==e['count'] and ((not marks and e['average']=='-') or
+              (marks and abs(sum(marks)/len(marks)-e['average'])<=.005001)),
+              f"Évaluation {i+1} · effectif ou moyenne de la source non retrouvé")
+
+
+def duration(minutes):
+    return f'{minutes//60} h {minutes%60:02d}'
+
+
+def history_for(conn, cid):
+    if not exists(conn):
+        return None
+    h = conn.execute('SELECT * FROM school_history WHERE candidate_id=?',(cid,)).fetchone()
+    if not h:
+        return None
+    return dict(h,**json.loads(h['data']))
+
+
+def summary(conn):
+    records,stats,groups = [],Counter(),set()
+    if exists(conn):
+        for r in conn.execute('''SELECT h.*,c.nom,c.prenom,c.statut,s.promotion_id AS current_group
+            FROM school_history h JOIN candidats c ON c.id=h.candidate_id
+            LEFT JOIN student_promotions s ON s.candidate_id=c.id ORDER BY c.nom,c.prenom'''):
+            data = json.loads(r['data'])
+            stats.update([r['action']])
+            stats.update(g['status'] for g in data['grades'])
+            stats.update(v[0] for v in data['events'])
+            stats['outside'] += r['outside']
+            stats['active'] += r['statut'] in ('confirmee','reconfirmee','rentree')
+            stats['cancelled'] += r['statut']=='annulee'
+            stats['placed'] += bool(r['promotion_id'] and r['promotion_id']==r['current_group'])
+            groups.add(r['class_code'])
+            records.append(dict(cid=r['candidate_id'],name=r['nom']+' '+r['prenom'],group=r['class_code'],
+                         action=r['action'],outside=r['outside'],asof=r['asof'],status=r['statut'],
+                         count=sum(g['status']=='graded' for g in data['grades']),
+                         totals=data['totals'],counts=Counter(v[0] for v in data['events'])))
+    return dict(rows=records,stats=stats,groups=sorted(groups))
+
+
+def add_to_report(conn,pid,term,assignments,results,subjects,teachers):
+    """Only for admin reports. No inference of grades for another pupil or group."""
+    if not exists(conn):
+        return
+    for row in conn.execute('''SELECT h.candidate_id,h.data FROM school_history h
+            JOIN student_promotions s ON s.candidate_id=h.candidate_id AND s.promotion_id=h.promotion_id
+            JOIN candidats c ON c.id=h.candidate_id WHERE h.promotion_id=?
+            AND c.statut IN ('confirmee','reconfirmee','rentree')''',(pid,)):
+        for note in json.loads(row['data'])['grades']:
+            if not term.start <= note['day'] <= term.end:
+                continue
+            sid,hid = note['subject_id'],note['id']
+            subjects.setdefault(sid,note['subject'])
+            teachers[sid].add(note['trainer'])
+            if hid not in assignments:
+                item = {k:note[k] for k in ('id','title','day','scale','coefficient','subject_id','subject','trainer')}
+                assignments[hid] = dict(item,history=True,published=False)
+            results[row['candidate_id'],hid] = dict(score=note['score'],status=note['status'],comment='')
+
+
+def register_history(app,connect,guard):
+    @app.route('/admin/historique-scolaire',methods=['GET','POST'])
+    def admin_school_history():
+        write = request.method=='POST'
+        guard(write)
+        if getattr(g,'campus_test_db',None) and write:
+            abort(403)
+        raw, preview, error, person = '', False, None, None
+        cid = request.args.get('etudiant','')
+        with closing(connect()) as conn:
+            if write:
+                raw = request.form.get('lot','').strip()
+                if not 1<=len(raw)<=400000:
+                    abort(400)
+                digest = sha256(raw.encode()).hexdigest()
+                apply = request.form.get('action')=='apply'
+                if apply and session.pop('history_preview',None)!=digest:
+                    abort(409,'Vérifiez à nouveau le lot avant intégration.')
+                try:
+                    conn.execute('BEGIN IMMEDIATE' if apply else 'BEGIN')
+                    import_batch(conn,json.loads(raw))
+                    result = summary(conn)
+                    if apply:
+                        conn.commit()
+                        return redirect(url_for('admin_school_history'),code=303)
+                    session['history_preview']=digest
+                    preview=True
+                except Conflict as exc:
+                    error = str(exc)
+                except (TypeError, ValueError,KeyError,AttributeError,IndexError,OverflowError,RecursionError):
+                    error = 'Format de reprise invalide. Vérifiez le contenu du lot.'
+                except sqlite3.IntegrityError:
+                    error = 'Conflit de données. Le lot entier a été annulé.'
+                finally:
+                    conn.rollback()
+            if not preview:
+                result = summary(conn)
+                if cid:
+                    person = history_for(conn,cid)
+                    if person:
+                        person['name']=next(r['name'] for r in result['rows'] if r['cid']==cid)
+                        person['events'].sort(key=lambda e:e[1],reverse=True)
+                        person['grades'].sort(key=lambda e:e['day'],reverse=True)
+            response = make_response(render_template('school_history.html',**result,person=person,
+                cid=cid,preview=preview,raw=raw if preview else '',error=error,duration=duration,kinds=KINDS,
+                actions=ACTIONS,title='Historique NetYParéo'))
+            response.headers['Cache-Control']='private, no-store'
+            return response

@@ -4,6 +4,9 @@
 {% block body_class %}company-page{% endblock %}
 {% block content %}
 <div class="co-shell"><header class="co-heading"><div><span class="co-kicker">SUIVI DES ÉTUDIANTS</span><h1>Absences <em>et retards</em></h1><p>Renseignez les événements constatés en formation. Les entreprises rattachées retrouvent ce suivi dans leur espace.</p></div><div class="co-actions"><a class="co-button primary" href="/admin/assiduite/justificatifs">Justificatifs étudiants{% if pending_evidence %} · {{ pending_evidence }} à traiter{% endif %}</a><a class="co-button" href="/admin/entreprises">Entreprises</a></div></header>
+<section class="co-panel"><h2>Historique de rentrée 2026–2027</h2>
+<p>Absences, retards et départs anticipés enregistrés avant le début des appels sur Campus. Accès réservé à l’équipe administrative.</p>
+<a class="co-button" href="/admin/historique-scolaire{% if selected %}?etudiant={{ selected|urlencode }}{% endif %}">Consulter l’historique NetYParéo</a></section>
 {% if error %}<div class="co-notice error" role="alert">{{ error }}</div>{% endif %}
 {% if today < '2027-01-01' %}
 <section class="co-panel"><p>Vous pourrez enregistrer les absences et les retards à partir du 1er janvier 2027.</p></section></div>

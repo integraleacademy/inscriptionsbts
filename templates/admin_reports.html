@@ -18,6 +18,7 @@
     <div>
       {% if student %}<a class="rc-link" href="{{ url_for('admin_reports', promotion=promotion.id, semestre=term.number) }}">{{ icon('arrow-left') }} Toute la promotion</a>
       {% else %}<p class="rc-eyebrow">Suivi pédagogique</p>{% endif %}
+      <a class="rc-link" href="/admin/historique-scolaire{% if student %}?etudiant={{ student.id|urlencode }}{% endif %}">Historique NetYParéo ↗</a>
       <h1>{{ student.name if student else 'Notes et bulletins' }}</h1>
       {% if student %}<p>Relevé de notes · {{ promotion.nom }}</p>{% endif %}
     </div>
@@ -210,7 +211,7 @@
           </summary>
           {% for g in row.grades %}
           <div class="rc-grade">
-            <div><b>{{ g.title }}</b><p>{{ g.day|dmy }}{% if g.trainer %} · {{ g.trainer }}{% endif %} · Coef. du devoir {{ g.coef_label }}</p></div>
+            <div><b>{{ g.title }}</b><p>{% if g.history %}NetYParéo · {% endif %}{{ g.day|dmy }}{% if g.trainer %} · {{ g.trainer }}{% endif %} · Coef. du devoir {{ g.coef_label }}</p></div>
             <b>{{ g.label }}</b>
             {% if g.comment %}<p class="rc-comment">{{ g.comment }}</p>{% endif %}
           </div>

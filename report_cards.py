@@ -18,6 +18,7 @@ from planning import PlanningError
 import planning_years
 import report_appreciations
 import school_results
+import school_history
 import subject_references
 import teaching
 from training_programs import program_name
@@ -111,7 +112,7 @@ def mean(values):
     return sum(values) / len(values) if values else None
 
 
-def build_report(conn, promotion, term, today, *, subject_id=None, candidate_id=None):
+def build_report(conn, promotion, term, today, *, subject_id=None, candidate_id=None, include_history=False):
     pid = promotion['id']
     roster = teaching.roster(conn, {'groups': [{'promotion_id': pid}]}, grading=True, candidate_id=candidate_id)
     subject_names, teachers = {}, defaultdict(set)
@@ -156,6 +157,9 @@ def build_report(conn, promotion, term, today, *, subject_id=None, candidate_id=
         AND COALESCE(NULLIF(h.evaluation_date,''),h.due_date) BETWEEN ? AND ?
         AND (? IS NULL OR hg.subject_id=?) AND (? IS NULL OR g.candidate_id=?)''',
         (pid, term.start, term.end, subject_id, subject_id,candidate_id,candidate_id))}
+    if include_history and candidate_id is None and subject_id is None:
+        school_history.add_to_report(conn,pid,term,assignments,results,subject_names,teachers)
+        assignments = dict(sorted(assignments.items(),key=lambda pair: (pair[1]['day'],pair[1]['title'])))
     comments = {} if candidate_id is not None else {r['candidate_id']: r for r in conn.execute('''SELECT * FROM report_card_comments
         WHERE promotion_id=? AND year_start=? AND semester=?''', (pid, term.year_start, term.number))}
     rules = grade_averages.rules(conn, promotion['bts'])
@@ -169,6 +173,8 @@ def build_report(conn, promotion, term, today, *, subject_id=None, candidate_id=
         notes = json.loads(feedback['subjects']) if feedback else {}
         grades, by_subject = [], defaultdict(list)
         for hid, hw in assignments.items():
+            if hw.get('history') and (cid,hid) not in results:
+                continue
             entry = results.get((cid, hid), {})
             status, score = entry.get('status', 'pending'), entry.get('score')
             grade = dict(hw, status=status, score=score, comment=entry.get('comment', ''),
@@ -311,7 +317,7 @@ def _generate(app, conn, report, student):
         row = conn.execute('SELECT * FROM promotions WHERE active=1 AND id=?',
                            (report['promotion']['id'],)).fetchone()
         if row and report['term'] in semesters(conn, dict(row)):
-            current = build_report(conn, dict(row), report['term'], report['today'])
+            current = build_report(conn, dict(row), report['term'], report['today'], include_history=True)
             fresh = next((s for s in current['students'] if s['id'] == student['id']), None)
             if fresh:
                 report_appreciations.attach(conn, current, [fresh])
@@ -398,7 +404,7 @@ def register_reports(app, db_connect, guard):
                     abort(400, 'Ce semestre ne fait pas partie de la promotion.')
             else:
                 term = next((t for t in terms if today <= t.end), terms[-1] if terms else None)
-            report = build_report(conn, promotion, term, today) if term else None
+            report = build_report(conn, promotion, term, today, include_history=True) if term else None
             student = _selected(report['students'], 'id', cid) if cid and report else None
             configured = False
             can_review = bool(term and today >= term.appraisal_start)

@@ -1,5 +1,6 @@
 """Enrollment directory, contextual student records and administration search."""
 import campus_rules
+import school_history
 import grade_averages
 from person_names import person_name
 from training_programs import program_name
@@ -83,15 +84,26 @@ def sheet_context(conn, cid):
         LEFT JOIN planning_subject_catalog s ON s.id=hg.subject_id
         WHERE g.candidate_id IS NOT NULL OR hg.subject_id IS NOT NULL
         ORDER BY h.evaluation_date DESC,h.created_at DESC''', (cid, cid))]
-    published = [g for g in grades if g['published'] and g['subject_id'] is not None]
+    history = school_history.history_for(conn,cid)
+    extra_minutes = extra_late = 0
+    if history:
+        archived = history['action']=='archive'
+        if not archived:
+            extra_minutes = history['totals'][0]
+            extra_late = sum(v[0]=='R' for v in history['events'])
+        for note in history['grades']:
+            grades.append(dict(note, history=True, comment='', evaluation_date=note['day'], due_date=note['day'],
+                               subject_name=note['subject'], bts=history['class_code'][:-1], published=False))
+        grades.sort(key=lambda g:g['evaluation_date'] or g['due_date'] or '',reverse=True)
+    published = [g for g in grades if (g['published'] or (g.get('history') and not archived)) and g['subject_id'] is not None]
     average = grade_averages.cumulative(conn, published[0]['bts'], published) if published else None
     trip = None
     if conn.execute("SELECT 1 FROM sqlite_master WHERE name='voyage_londres_inscriptions'").fetchone():
         trip = conn.execute('SELECT * FROM voyage_londres_inscriptions WHERE candidat_id=?', (cid,)).fetchone()
-    return dict(attendance_events=events, absence_submissions=submissions, student_grades=grades,
+    return dict(school_history=history, attendance_events=events, absence_submissions=submissions, student_grades=grades,
                 student_average=average, london_trip=dict(trip) if trip else None,
-                absence_minutes=sum(e['end_min']-e['start_min'] for e in events if e['kind']=='absence'),
-                lateness_count=sum(e['kind']=='late' for e in events))
+                absence_minutes=extra_minutes+sum(e['end_min']-e['start_min'] for e in events if e['kind']=='absence'),
+                lateness_count=extra_late+sum(e['kind']=='late' for e in events))
 
 
 FUNCTIONS = [
@@ -106,6 +118,7 @@ FUNCTIONS = [
     ('Salles', '/admin/salles', 'Salles de cours'),
     ('Formateurs', '/admin/formateurs', 'Enseignants et accès'),
     ('Entreprises', '/admin/entreprises', 'Employeurs et alternants'),
+    ('Historique NetYParéo', '/admin/historique-scolaire', 'Notes, absences, retards et départs anticipés'),
     ('Assiduité', '/admin/assiduite', 'Absences, retards, présence'),
     ('Justificatifs', '/admin/assiduite/justificatifs', 'Demandes à traiter'),
     ('Voyage à Londres', '/admin/voyage-londres', 'Passeport, convention, transport, hébergement'),
@@ -121,6 +134,7 @@ def register_campus_admin(app, db_connect, require_admin):
 
     from report_cards import register_reports
     register_reports(app, db_connect, guard)
+    school_history.register_history(app, db_connect, guard)
 
     @app.context_processor
     def campus_context():

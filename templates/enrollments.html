@@ -6,7 +6,7 @@
 <div class="campus-page" data-enrollments data-csrf="{{ campus_csrf() }}">
 <header class="campus-heading"><div><p class="eyebrow">LA VIE DE L’ÉCOLE</p><h1>Les inscriptions</h1><p>Tous les étudiants confirmés et re-confirmés, toutes rentrées confondues.</p></div><a class="btn" href="/admin">Voir les candidatures →</a></header>
 <div data-enrollment-stats>{% include '_enrollment_stats.html' %}</div>
-<p class="campus-muted campus-stats-caption">Tous les indicateurs correspondent aux filtres appliqués.</p>
+<p class="campus-muted campus-stats-caption"><a href="/admin/historique-scolaire">Historique NetYParéo · 2026–2027</a> · Tous les indicateurs correspondent aux filtres appliqués.</p>
 <div class="campus-contract-sync">
   <div><strong>Contrats d’apprentissage</strong><p data-contract-feedback role="status" aria-live="polite">{% if not opco_configured %}Renseignez les <a href="/admin/parametres#akto">connexions OPCO</a> pour vérifier les contrats.{% else %}Lecture OPCO chaque jour à 5 h, heure de Paris. Cette liste affiche les dernières informations enregistrées.{% endif %}</p></div>
   <button class="btn" type="button" data-check-contracts>Actualiser l’affichage</button>

@@ -1,0 +1,117 @@
+{% extends 'base.html' %}
+{% block body_class %}admin-page{% endblock %}
+{% block page_styles %}
+<style>
+.yp{max-width:1220px;margin:0 auto;padding:clamp(14px,3vw,34px);color:#132d49;min-width:0}
+.yp h1{font-size:clamp(25px,3vw,36px);line-height:1.2;letter-spacing:-.03em;margin:12px 0}
+.yp h2{font-size:19px;margin:24px 0 12px}.yp p{line-height:1.6;color:#4b6175;margin:8px 0 16px}
+.yp nav,.yp .filters{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-bottom:16px}
+.yp a{color:#145c85;font-weight:650;text-underline-offset:3px}
+.yp .statlist{display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:10px;margin:18px 0}
+.yp .stat,.yp .panel,.yp .scroll{border:1px solid #dce5ec;background:#fff;border-radius:13px;padding:16px}
+.yp .stat strong{font-size:25px;display:block;margin:6px 0}.yp small,.yp .stat span{color:#4b6175;font-size:13px;display:block}
+.yp .scroll{padding:0;overflow:auto;max-height:68vh}.yp table{width:100%;border-collapse:collapse;line-height:1.4;font-size:14px}
+.yp th,.yp td{text-align:left;padding:13px 15px;border-bottom:1px solid #e1eaf2}
+.yp th{background:#edf4f8;color:#324d65;position:sticky;top:0;font-size:13px;z-index:1}
+.yp tr:hover{background:#f6fafc}.yp .tag{font-weight:650;color:#864411;background:#fff0d6;padding:4px 8px;border-radius:6px;display:inline-block}
+.yp .error{color:#9e291c}.yp :is(input,textarea,select){border:1px solid #b2c4d2;padding:10px 12px;min-height:44px;background:white;border-radius:8px;font:inherit;color:inherit;max-width:100%}
+.yp textarea{width:100%;margin:12px 0}.yp .panel{margin:18px 0}.yp .panel button{padding:12px 18px;font:inherit;font-weight:650;border-radius:8px;background:#123d5e;color:white;border:0;cursor:pointer}
+.yp .nb{white-space:nowrap;font-variant-numeric:tabular-nums}.yp [hidden]{display:none!important}
+</style>
+{% endblock %}
+{% macro stat(title,value,detail) %}<div class="stat"><span>{{ title }}</span><strong>{{ value }}</strong><small>{{ detail }}</small></div>{% endmacro %}
+{% block content %}
+<div class="yp">
+<nav>{% if cid %}<a href="/admin/historique-scolaire">← Tous les dossiers</a>{% endif %}<a href="/admin/inscriptions">Inscriptions</a><a href="/admin/bulletins">Notes et bulletins</a><a href="/admin/assiduite">Absences et retards</a></nav>
+{% if person %}
+<small>NETYPARÉO · BTS {{ person.class_code }} · AU {{ person.asof|dmy }}</small>
+<h1>{{ person.name }}</h1>
+<p><a href="/admin/candidat/{{ person.candidate_id|urlencode }}">Ouvrir la fiche étudiant</a>
+{% if person.action=='archive' %} · <span class="tag">Annulation conservée · historique seul</span>
+{% elif person.outside %} · Sans groupe dans NetYParéo
+{% else %} · <a href="/admin/bulletins?etudiant={{ person.candidate_id|urlencode }}">Voir le relevé semestriel</a>{% endif %}</p>
+<div class="statlist">
+{{ stat('Absences',duration(person.totals[0]),(person.events|selectattr('0','equalto','A')|list|length) ~ ' événements') }}
+{{ stat('Retards',duration(person.totals[1]),(person.events|selectattr('0','equalto','R')|list|length) ~ ' événements') }}
+{{ stat('Départs anticipés',duration(person.totals[2]),(person.events|selectattr('0','equalto','D')|list|length) ~ ' événements') }}
+{{ stat('Temps justifié',duration(person.totals[3]),'Tous événements') }}
+{{ stat('Temps non justifié',duration(person.totals[4]),'Tous événements') }}
+</div>
+<h2>Résultats des évaluations</h2>
+{% if person.grades %}
+<div class="scroll"><table><thead><tr><th>Date</th><th>Matière</th><th>Évaluation</th><th>Coef.</th><th>Résultat</th></tr></thead><tbody>
+{% for n in person.grades %}<tr><td class="nb">{{ n.day|dmy }}</td><td>{{ n.subject }}<small>{{ n.trainer }}</small></td><td>{{ n.title }}<small>{{ n.kind }}</small></td><td>{{ n.coefficient }}</td><td class="nb"><b>{{ (('%g'|format(n.score))|replace('.',',') ~ ' / 20') if n.status=='graded' else 'Absent' if n.status=='absent' else 'Non noté' }}</b></td></tr>{% endfor %}
+</tbody></table></div>
+<p>Seules les notes chiffrées entrent dans la moyenne. La mention « Absent » à un devoir ne crée aucune absence supplémentaire.</p>
+{% else %}<p>Aucune évaluation dans les données reprises.</p>{% endif %}
+<h2>Assiduité · {{ person.events|length }} événements</h2>
+{% if person.events %}<div class="scroll"><table><thead><tr><th>Événement</th><th>Du</th><th>Au</th><th>Durée retenue</th><th>Justification</th></tr></thead><tbody>
+{% for k,a,b,m,j in person.events %}<tr><td>{{ kinds[k] }}</td><td>{{ a[:10]|dmy }} · {{ a[11:] }}</td><td>{{ b[:10]|dmy }} · {{ b[11:] }}</td><td class="nb">{{ duration(m) }}</td><td>{{ 'Oui' if j else 'Non' }}</td></tr>{% endfor %}
+</tbody></table></div><p>Les durées proviennent de NetYParéo, y compris pour les événements sur plusieurs jours.</p>
+{% else %}<p>Aucun événement dans les données reprises.</p>{% endif %}
+{% elif cid %}
+<h1>Historique NetYParéo</h1><p>Ce dossier ne comporte pas de données reprises pour 2026–2027.</p>
+{% else %}
+<small>ADMINISTRATION · ANNÉE 2026–2027</small>
+<h1>{{ 'Contrôle avant intégration' if preview else 'Historique NetYParéo' }}</h1>
+{% if error %}<p class="error" role="alert">{{ error }}. Aucune modification enregistrée.</p>{% endif %}
+{% if rows %}
+<p>Du 1er septembre au {{ rows[0].asof|dmy }} · {{ rows|length }} dossiers, dont {{ stats.outside }} sans groupe dans NetYParéo. Les totaux ci-dessous incluent les archives. Seuls les inscrits de la promotion participent aux moyennes.</p>
+<div class="statlist">
+{{ stat('Inscrits',stats.active,stats.placed ~ ' rattachés aux groupes sources') }}
+{{ stat('Dossiers annulés',stats.cancelled,'Historique seul') }}
+{{ stat('Notes sur 20',stats.graded,stats.absent ~ ' absents aux devoirs · ' ~ stats.pending ~ ' sans note') }}
+{{ stat('Absences',stats.A,duration(rows|sum(attribute='totals.0'))) }}
+{{ stat('Retards',stats.R,duration(rows|sum(attribute='totals.1'))) }}
+{{ stat('Départs anticipés',stats.D,duration(rows|sum(attribute='totals.2'))) }}
+</div>
+{% if preview %}
+<form method="post" class="panel"><h2>Vérification terminée · aucune écriture définitive</h2>
+<p>{{ stats.create }} créations · {{ stats.confirm }} confirmations · {{ stats.transfer }} changements de promotion · {{ stats.keep }} inscriptions conservées · {{ stats.archive }} annulations conservées.</p>
+<p>La reprise est unique. Aucun envoi, aucune publication et aucune relance de justificatif.</p>
+<input type="hidden" name="csrf_token" value="{{ campus_csrf() }}"><input type="hidden" name="lot" value="{{ raw }}">
+<button name="action" value="apply">Intégrer les données vérifiées</button> <a href="/admin/historique-scolaire">Annuler</a></form>
+{% endif %}
+<div class="filters">
+<input type="search" aria-label="Rechercher un étudiant" placeholder="Nom ou prénom" id="yp-name">
+<select aria-label="Classe" id="yp-group"><option value="">Toutes les classes</option>{% for group in groups %}<option value="{{ group }}">BTS {{ group }}</option>{% endfor %}<option value="outside">Sans groupe</option></select>
+<select aria-label="Dossiers" id="yp-mode"><option value="">Tous les dossiers</option><option value="active">Inscrits</option><option value="archive">Annulations conservées</option><option value="change">Changements d’inscription</option></select>
+<strong aria-live="polite" id="yp-count">{{ rows|length }} dossiers</strong></div>
+<div class="scroll"><table><thead><tr><th>Étudiant</th><th>Classe</th><th>Notes</th><th>Absences</th><th>Retards</th><th>Départs anticipés</th></tr></thead><tbody id="yp-list">
+{% for r in rows %}
+<tr data-group="{{ 'outside' if r.outside else r.group }}" data-action="{{ r.action }}" data-name="{{ r.name }}">
+<td>{% if preview %}<b>{{ r.name }}</b>{% else %}<a href="?etudiant={{ r.cid|urlencode }}">{{ r.name }}</a>{% endif %}
+{% if r.action=='archive' %}<small class="tag">Annulation conservée</small>{% elif preview and r.action!='keep' %}<small>{{ actions[r.action] }}</small>{% endif %}</td>
+<td>{{ 'Sans groupe' if r.outside else r.group }}</td><td>{{ r.count }}</td>
+{% for k in ['A','R','D'] %}<td class="nb">{{ r.counts[k] }}{% if r.counts[k] %}<small>{{ duration(r.totals[loop.index0]) }}</small>{% endif %}</td>{% endfor %}</tr>
+{% endfor %}</tbody></table></div>
+<script>
+(() => {
+  const el = key => document.getElementById('yp-'+key);
+  const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
+  const filter = () => {
+    let count=0;
+    const mode=el('mode').value, group=el('group').value, q=norm(el('name').value).split(/\s+/);
+    for(const row of el('list').rows) {
+      const d=row.dataset;
+      row.hidden = !q.every(word=>norm(d.name).includes(word)) || (group && group!==d.group) ||
+        (mode==='archive' && d.action!=='archive') || (mode==='active' && d.action==='archive') ||
+        (mode==='change' && ['keep','archive'].includes(d.action));
+      if(!row.hidden) count++;
+    }
+    el('count').textContent=count+' dossier'+(count===1?'':'s');
+  };
+  for(const key of ['name','group','mode']) el(key).addEventListener('input',filter);
+})();
+</script>
+{% else %}
+<form method="post" class="panel">
+<h2>Reprise des données de rentrée</h2>
+<p>Contrôlez les identités, les groupes, les notes et les durées avant validation. Les dossiers annulés restent inactifs. Cette opération est réservée à l’administration.</p>
+<input type="hidden" name="csrf_token" value="{{ campus_csrf() }}">
+<label for="lot">Lot de reprise NetYParéo</label><textarea id="lot" name="lot" rows="5" autocomplete="off" spellcheck="false" required></textarea>
+<button name="action" value="preview">Contrôler sans enregistrer</button></form>
+{% endif %}
+{% endif %}
+</div>
+{% endblock %}
