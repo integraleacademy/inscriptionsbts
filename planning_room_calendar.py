@@ -6,7 +6,7 @@ import json
 import secrets
 from zoneinfo import ZoneInfo
 
-from flask import request, send_file
+from flask import abort, render_template, request, send_file
 
 import planning_room_changes as changes
 
@@ -28,7 +28,8 @@ def unavailable_slots(conn, start, end):
 
 
 def reservation_slots(conn,start,end):
-    return [dict(row,key='reservation:'+row['id'],source='reservation',formation='OTHER',exam=bool(row['exam']))
+    return [dict(row,key='reservation:'+row['id'],source='reservation',
+                 formation='A3P' if row['title'].strip().upper().split()[:1] == ['A3P'] else 'OTHER',exam=bool(row['exam']))
             for row in conn.execute('SELECT * FROM planning_room_reservations WHERE date>=? AND date<=?',(start,end))]
 
 
@@ -91,6 +92,49 @@ def apply_room_moves(conn, selected, rid):
 def register(app,connect,guard,result,fail,transact):
     from planning import PlanningError, _iso, _minutes
     from planning_rooms import overlap, ready
+
+    @app.get('/admin/salles/annee')
+    def room_year():
+        from planning_rooms import is_physical_room, configured, remote
+        guard()
+        year = request.args.get('annee', datetime.now(ZoneInfo('Europe/Paris')).year, type=int)
+        if not 1900 <= year <= 2200:
+            abort(400)
+        first, last = f'{year}-01-01', f'{year}-12-31'
+        warning = False
+        if configured():
+            try:
+                remote('/sessions')
+            except PlanningError:
+                warning = True
+        with closing(connect()) as conn:
+            conn.execute('BEGIN')
+            data = snapshot(conn, first, last)
+        groups, conflicts, missing = {}, [], []
+        periods = data['room_periods']
+        for r in sorted(data['reservations'], key=lambda s: (s['date'], s['start_min'])):
+            if r['source'] == 'unavailable' and not r['conflict']:
+                continue
+            name = next((p['name'] for p in changes.during(periods, r['date'], r['date'])
+                         if p['id'] == r['room_id'] and is_physical_room(p['name'])), None)
+            title = r.get('promotion_name') if r['source'] == 'bts' else None
+            title = title or r['title'] or 'Créneau'
+            key = (r['source'], r.get('owner') or title)
+            group = groups.setdefault(key, dict(title=title, source=r['source'], days={}, rooms=set(), count=0))
+            label = name or 'Sans salle'
+            group['rooms'].add(label)
+            group['count'] += 1
+            times = 'Journée entière' if r['start']=='00:00' and r['end']=='24:00' else r['start']+'–'+r['end']
+            slot = dict(title=title, date=r['date'], room=label, times=times, exam=r.get('exam'),
+                        conflict=r['conflict'], pending=r.get('pending'))
+            group['days'].setdefault(r['date'], []).append(slot)
+            if r['conflict']: conflicts.append(slot)
+            if not name: missing.append(slot)
+            if r.get('pending'): warning = True
+        incomplete = [s for s in data['unassigned_sessions'] if s['needs_schedule']
+                      and (not s['start'] or first <= s['start'] <= last)]
+        return render_template('room_year.html', year=year, groups=list(groups.values()), conflicts=conflicts,
+                               missing=missing, incomplete=incomplete, warning=warning or not data['ready'])
 
     @app.get('/admin/planning/api/rooms/affichage-tv')
     def room_display_today():
@@ -206,9 +250,20 @@ def register(app,connect,guard,result,fail,transact):
                 raise PlanningError('La liste des formateurs est limitée à 1 000 caractères.')
             exam=payload.get('exam',False)
             if type(exam) is not bool:raise PlanningError('Indiquez si ce créneau est un examen.')
-            proposed=dict(room_id=rid,date=day,start_min=start,end_min=end,title=title.strip())
-            others=[r for r in snapshot(conn,day,day)['reservations'] if not (r['source']=='reservation' and r['id']==reservation_id)]
-            issues=issues_for([proposed],others)
+            days = [day]
+            if payload.get('repeat_until'):
+                from planning_holidays import public_holiday_name
+                first, last = date.fromisoformat(day), _iso(payload['repeat_until'])
+                if existing or not 0 <= (last-first).days <= 366:
+                    raise PlanningError('Choisissez une période de répétition de moins d’un an à la création.')
+                dates = (first+timedelta(days=n) for n in range((last-first).days+1))
+                days = [d.isoformat() for d in dates if d.weekday() < 5 and not public_holiday_name(d)]
+                if not days or days[0] != day:
+                    raise PlanningError('Choisissez un jour ouvré pour commencer la série.')
+                require_open(conn,rid,day,days[-1])
+            proposed=[dict(room_id=rid,date=d,start_min=start,end_min=end,title=title.strip()) for d in days]
+            others=[r for r in snapshot(conn,day,days[-1])['reservations'] if r['room_id']==rid and not (r['source']=='reservation' and r['id']==reservation_id)]
+            issues=issues_for(proposed,others)
             if issues:raise PlanningError('La salle est déjà réservée sur ces horaires. Choisissez une autre salle ou un autre horaire.',issues,409)
             now=datetime.now(timezone.utc).isoformat()
             values=(rid,day,start,end,title.strip(),int(exam),names.strip(),now)
@@ -217,8 +272,10 @@ def register(app,connect,guard,result,fail,transact):
                 conn.execute('UPDATE planning_room_reservations SET room_id=?,date=?,start_min=?,end_min=?,title=?,exam=?,trainer_names=?,updated_at=?,version=version+1 WHERE id=?',(*values,saved_id))
             else:
                 saved_id=secrets.token_urlsafe(24)
-                conn.execute('INSERT INTO planning_room_reservations(room_id,date,start_min,end_min,title,exam,trainer_names,updated_at,id,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)',(*values,saved_id,now))
-            return dict(reservation=next(r for r in reservation_slots(conn,day,day) if r['id']==saved_id),message='La réservation a été enregistrée.')
+                conn.executemany('INSERT INTO planning_room_reservations(room_id,date,start_min,end_min,title,exam,trainer_names,updated_at,id,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)',
+                                 [(rid,d,*values[2:],saved_id if d==day else secrets.token_urlsafe(24),now) for d in days])
+            return dict(reservation=next(r for r in reservation_slots(conn,day,day) if r['id']==saved_id),
+                        count=len(days), message='La réservation a été enregistrée.' if len(days)==1 else f'{len(days)} créneaux réservés.')
         return transact(operation)
 
     @app.route('/admin/planning/api/rooms/unavailability',methods=['POST'])

@@ -472,6 +472,19 @@ def register(app, connect, guard, result, fail, transact, serializer):
             payload=request.get_json(silent=True) if request.method=='POST' else None
             if request.method=='POST' and (not isinstance(payload,dict) or not isinstance(payload.get('owner'),str) or not payload['owner'].startswith('session:')):
                 raise PlanningError('Choisissez une session de la page Sessions.')
+            if request.method == 'POST':
+                # Derive exceptions here, from the same calendar used by BTS.
+                from planning_holidays import french_public_holidays
+                payload.pop('holidays', None)
+                period = payload.get('room_period')
+                if period is not None and (not isinstance(period, list) or len(period) != 2):
+                    raise PlanningError('Vérifiez les dates de la fiche.')
+                if period or payload.pop('skip_holidays', False) is True:
+                    first, last = map(_iso, period or [payload.get('presence_start'), payload.get('presence_end')])
+                    if not 0 <= (last-first).days <= 1100:
+                        raise PlanningError('Vérifiez les dates du présentiel.')
+                    payload['holidays'] = [d for year in range(first.year, last.year+1)
+                                           for d in french_public_holidays(year) if first.isoformat() <= d <= last.isoformat()]
             data=remote('/sessions',request.method,payload)
             if request.method=='GET':
                 visible=[]

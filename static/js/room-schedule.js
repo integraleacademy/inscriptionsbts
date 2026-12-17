@@ -340,6 +340,7 @@
       dayField.value = today(); timeField.value = parisTime();
     }
     if (!dayField.value) return;
+    $('rooms-year').href = '/admin/salles/annee?annee=' + dayField.value.slice(0,4);
     const seq = ++sequence, start = monday(dayField.value);
     if (start !== loadedWeek) {
       glance.replaceChildren();
@@ -560,6 +561,9 @@
     const f = reservationForm.elements;
     $('rooms-reservation-heading').textContent = booking ? 'Modifier le créneau' : 'Créer un créneau';
     $('rooms-reservation-delete').hidden = !booking;
+    $('rooms-repeat-wrap').hidden = Boolean(booking);
+    f.repeat_until.disabled = Boolean(booking);
+    f.repeat_until.value = '';
     roomOptions(f.room_id, roomId, day); f.date.value = day; f.title.value = booking?.title || '';
     f.trainer_names.value = booking?.trainer_names || '';
     f.all_day.checked = Boolean(booking && booking.start_min === 0 && booking.end_min === 1440);
@@ -567,6 +571,11 @@
     f.end_at_midnight.checked = Boolean(booking && booking.end_min === 1440 && booking.start_min !== 0);
     f.exam.checked = Boolean(booking?.exam); reservationTimes(); show(reservationDialog); f.title.focus();
   }
+  $('rooms-book-period').addEventListener('click', () => {
+    openReservation('', dayField.value);
+    reservationForm.elements.start.value = '08:00';
+    reservationForm.elements.end.value = '18:00';
+  });
   table.addEventListener('click', event => {
     if (dragging || dragBusy || Date.now() < suppressClickUntil || event.target.closest?.('button[data-key]')) return;
     const cell = event.target.closest?.('td.room-can-create');
@@ -583,13 +592,14 @@
     event.preventDefault(); if (!reservationForm.reportValidity()) return;
     dialogWork(reservationDialog, 'rooms-reservation-error', async () => {
       const f = reservationForm.elements;
-      await request('/reservations' + (editingReservation ? '/' + encodeURIComponent(editingReservation.id) : ''), {
+      const saved = await request('/reservations' + (editingReservation ? '/' + encodeURIComponent(editingReservation.id) : ''), {
+        repeat_until: !editingReservation && f.repeat_until.value || undefined,
         room_id: f.room_id.value, date: f.date.value, title: f.title.value, trainer_names: f.trainer_names.value,
         start: f.all_day.checked ? '00:00' : f.start.value, end: f.all_day.checked || f.end_at_midnight.checked ? '24:00' : f.end.value,
         exam: f.exam.checked, version: editingReservation?.version
       }, editingReservation ? 'PUT' : 'POST');
       if (editingReservation) selection.delete(editingReservation.key);
-      updateSelection(); reservationDialog.close(); changed(); dragMessage('Le créneau a été enregistré.', 'success');
+      updateSelection(); reservationDialog.close(); changed(); dragMessage(saved.message || 'Le créneau a été enregistré.', 'success');
     });
   });
   $('rooms-reservation-delete').addEventListener('click', () => {
@@ -665,6 +675,18 @@
     if (s) $('rooms-session-complete').href = 'https://plateformegestion.onrender.com/sessions/' + encodeURIComponent(s.owner.slice(8));
     form.elements.presence_start.value = s?.start || ''; form.elements.presence_end.value = s?.end || '';
     sessionRoomOptions(s?.config?.room_id || '');
+    if (s && !s.config?.room_id && !s.assigned) {
+      const preferred = s.formation === 'A3P' ? 'Salle 1'
+        : s.formation === 'DESP' && /\bPARIS\b/i.test(s.name) ? '34 rue Poissonnière' : '';
+      const option = [...form.elements.room_id.options].find(o => o.text === preferred);
+      if (option) form.elements.room_id.value = option.value;
+    }
+    const period = s?.formation === 'A3P' && s.generated && s.onsite_period;
+    const adjustable = period && (s.config?.room_period || period[0] !== s.start || period[1] !== s.end);
+    $('rooms-record-wrap').hidden = !adjustable;
+    form.elements.align_record.checked = Boolean(adjustable && s.config?.room_period?.join() === period.join());
+    $('rooms-record-label').textContent = adjustable ? 'Caler les réservations sur la fiche du ' + frenchDate(period[0]) + ' au ' + frenchDate(period[1]) : '';
+    form.elements.skip_holidays.checked = !s?.assigned || Boolean(s.config?.holidays);
     form.elements.start.value = s?.config?.start || '08:00'; form.elements.end.value = s?.config?.end || '18:00';
     for (const input of form.querySelectorAll('[name=weekdays]')) input.checked = (s?.config?.weekdays || [0, 1, 2, 3, 4]).includes(Number(input.value));
   }
@@ -720,6 +742,11 @@
     error('rooms-session-error', ''); form.dataset.busy = '1'; sessionEditor.dataset.busy = '1'; sessionsOnlyUnassigned.disabled = true;
     const f = form.elements, payload = {owner: s.owner, revision: s.revision, room_id: f.room_id.value, start: f.start.value, end: f.end.value,
       presence_start: f.presence_start.value, presence_end: f.presence_end.value, weekdays: [...form.querySelectorAll('[name=weekdays]:checked')].map(n => Number(n.value))};
+    if (!s.generated) payload.skip_holidays = f.skip_holidays.checked;
+    if (f.align_record.checked && s.onsite_period) {
+      payload.room_period = s.onsite_period;
+      payload.start = '08:00'; payload.end = '18:00';
+    }
     const controls = [...form.elements].map(n => [n, n.disabled]); controls.forEach(([n]) => n.disabled = true);
     try { const result = await request('/sessions', payload); await loadSessions(); changed(); $('rooms-session-detail').textContent = result.message; }
     catch (e) { error('rooms-session-error', e.message); }

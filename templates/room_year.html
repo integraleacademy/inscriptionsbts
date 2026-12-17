@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Occupation des salles en {{ year }} · Intégrale Academy</title>
+  <link rel="icon" href="{{ url_for('static', filename='academy-favicon.png') }}">
+  <style>
+    *{box-sizing:border-box} body{margin:0;background:#f4f6fa;color:#17233c;font:15px/1.5 system-ui,sans-serif}
+    main{max-width:1120px;padding:32px 22px 70px;margin:auto} h1{line-height:1.15;letter-spacing:-.04em;margin:24px 0 12px}
+    nav,header,.dates,summary{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+    nav,header{justify-content:space-between}a{color:#224c94;font-weight:600;text-underline-offset:3px}
+    nav a{padding:9px 14px;background:white;border-radius:12px;text-decoration:none;border:1px solid #dfe5ee}
+    nav span{display:flex;gap:8px}small{color:#53637a;font-size:13px}
+    .ok,.warn{border-radius:14px;padding:14px 18px;font-weight:600;color:#126447;background:#dcf4ea}
+    .warn,.warn a,.bad{color:#8e2c29;background:#ffedeb}.warn p{margin:6px 0;font-weight:500}
+    details{background:#fff;border:1px solid #e1e6ef;margin:9px 0;border-radius:15px;overflow:hidden}
+    summary{padding:16px;cursor:pointer;list-style:none}summary::before{content:'+';font-size:19px;color:#526682}
+    details[open] summary::before{content:'−'}summary strong{flex:1 1 270px}summary span{color:#224c94;font-weight:650}
+    .dates{border-top:1px solid #edf0f5;padding:11px 16px}.dates:nth-child(odd){background:#f8fafc}
+    .dates a{min-width:102px}.dates span{font-size:14px}em{color:#773f00;font-style:normal;font-weight:650}
+    .hint{color:#53637a;margin:16px 0}summary small{min-width:194px;text-align:right}
+    @media(max-width:650px){main{padding:16px 12px}summary small{min-width:0;text-align:left}summary{gap:6px 12px}summary strong{flex-basis:80%}.dates{gap:6px}}
+  </style>
+</head>
+<body>
+{% macro fr(iso) %}{{ iso[8:] }}/{{ iso[5:7] }}/{{ iso[:4] }}{% endmacro %}
+{% macro link(d) %}<a href="/admin/salles?date={{ d }}">{{ fr(d) }}</a>{% endmacro %}
+<main>
+<nav><a href="/admin/salles?date={{ year }}-01-01">← Planning des salles</a>
+<span><a href="?annee={{ year-1 }}">← {{ year-1 }}</a><a href="?annee={{ year+1 }}">{{ year+1 }} →</a></span></nav>
+<h1>Occupation des salles en {{ year }}</h1>
+{% if warning %}<p class="warn">Synchronisation en attente. Les résultats peuvent être incomplets.</p>{% endif %}
+{% if conflicts or missing or incomplete %}
+<section class="warn" aria-label="À vérifier">
+  <b>{{ conflicts|length }} créneau(x) en conflit · {{ missing|length }} sans salle · {{ incomplete|length }} période(s) à préciser</b>
+  {% for r in conflicts + missing %}<p>{{ link(r.date) }} · {{ r.times }} · {{ r.title }} · {{ r.room }}</p>{% endfor %}
+  {% for s in incomplete %}<p>{{ s.name }} · présentiel à préciser</p>{% endfor %}
+</section>
+{% elif not warning %}<p class="ok">Aucun chevauchement ni créneau sans salle sur le planning enregistré en {{ year }}.</p>{% endif %}
+<p class="hint">Ouvre une ligne pour voir les horaires, les salles et les examens. Clique sur une date pour afficher sa semaine.</p>
+{% set labels = {'session':'Session', 'bts':'BTS', 'event':'Événement', 'reservation':'Réservation interne', 'unavailable':'Indisponibilité'} %}
+{% for g in groups %}
+  {% set dates = g.days.keys()|list %}
+  <details>
+    <summary><strong>{{ g.title }}</strong><span>{{ g.rooms|sort|join(' · ') }}</span>
+    <small>{{ fr(dates[0]) }}{% if dates|length > 1 %} – {{ fr(dates[-1]) }}{% endif %}<br>{{ labels[g.source] }} · {{ dates|length }} jour{{ 's' if dates|length > 1 }} · {{ g.count }} créneau{{ 'x' if g.count > 1 }}</small></summary>
+    {% for day, slots in g.days.items() %}
+    <div class="dates">{{ link(day) }}
+      {% for r in slots %}<span {% if r.conflict %}class="bad"{% endif %}>{% if r.exam %}<em>Examen</em> {% endif %}{{ r.times }} · {{ r.room }}{% if r.conflict %} · Conflit{% endif %}</span>{% endfor %}
+    </div>
+    {% endfor %}
+  </details>
+{% else %}<p>Aucun créneau enregistré pour cette année.</p>{% endfor %}
+</main>
+</body>
+</html>

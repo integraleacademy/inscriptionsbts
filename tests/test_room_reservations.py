@@ -128,3 +128,51 @@ def test_new_endpoints_require_admin_csrf_and_initialized_room_sync(app,client,m
         assert client.open(BASE+path,method=method,json={}).status_code==400
     monkeypatch.setenv('SHARED_ROOMS_TOKEN','room-test');monkeypatch.setenv('SESSION_ROOMS_URL','https://sessions.example.test')
     assert reserve(client).status_code==503
+
+
+def test_period_atomicity_and_individual_enrollment(client, db):
+    assert reserve(client, date='2027-03-30').status_code == 200
+    series = dict(date='2027-03-26', repeat_until='2027-03-31', title='A3P Alternance', exam=False)
+    assert reserve(client, **series).status_code == 409
+    with db() as conn:
+        assert conn.execute('SELECT COUNT(*) FROM planning_room_reservations').fetchone()[0] == 1
+    response = reserve(client, **series, room_id='r1')
+    assert response.status_code == 200 and response.json['count'] == 3
+    assert response.json['reservation']['formation'] == 'A3P'
+    with db() as conn:
+        assert [x[0] for x in conn.execute('SELECT date FROM planning_room_reservations WHERE room_id="r1" ORDER BY date')] == [
+            '2027-03-26', '2027-03-30', '2027-03-31']
+    assert edit(client, response.json['reservation'], repeat_until='2027-04-04').status_code == 400
+    assert reserve(client, date='2027-03-29', repeat_until='2027-04-04').status_code == 400
+    assert reserve(client, date='2027-03-29', repeat_until='2029-01-01').status_code == 400
+
+
+def test_year_view_guard_grouping_and_conflict_alert(app, client, db):
+    from pathlib import Path
+    from jinja2 import FileSystemLoader
+    app.jinja_loader=FileSystemLoader(Path(__file__).resolve().parents[1]/'templates')
+    url='/admin/salles/annee?annee=2027'
+    assert app.test_client().get(url).status_code == 403
+    assert reserve(client,title='A3P <rentrée>',repeat_until='2027-01-05').status_code == 200
+    text=client.get(url).get_data(as_text=True)
+    assert 'Aucun chevauchement' in text and '2 jours' in text and 'A3P &lt;rentrée&gt;' in text
+    assert 'date=2027-01-05' in text and 'Salle r2' in text
+    with db() as conn:
+        conn.execute("UPDATE planning_room_reservations SET date='2027-01-04'")
+    assert '2 créneau(x) en conflit' in client.get(url).get_data(as_text=True)
+
+
+def test_holidays_derived_on_server_for_ranges_only(client, monkeypatch):
+    import planning_rooms
+    messages = []
+    def remote(path, method, data):
+        messages.append(data)
+        return dict(ok=True)
+    monkeypatch.setattr(planning_rooms, 'remote', remote)
+    params = dict(owner='session:x', room_id='r2', skip_holidays=True, holidays=['2028-04-20'],
+                  presence_start='2028-04-14', presence_end='2028-04-27')
+    assert call(client,'/rooms/sessions',params).status_code == 200
+    assert messages[-1]['holidays'] == ['2028-04-17']
+    assert call(client,'/rooms/sessions',dict(params,room_period=['2027-10-14','2027-12-13'])).status_code == 200
+    assert messages[-1]['holidays'] == ['2027-11-01','2027-11-11']
+    assert call(client,'/rooms/sessions',dict(params,room_period=['2027-11-30'])).status_code == 400

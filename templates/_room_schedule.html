@@ -26,6 +26,8 @@
   </button>
  </div>
  <div class="room-planner-controls rooms-more-actions"><button class="catalog-button" id="rooms-multiple" type="button" aria-pressed="false">Sélectionner plusieurs créneaux</button><button class="catalog-button primary" id="rooms-move-selected" type="button" hidden>Changer la salle de la sélection</button><button class="catalog-button" id="rooms-clear-selected" type="button" hidden>Vider la sélection</button><span id="rooms-selected-count" aria-live="polite"></span><button class="catalog-button" id="rooms-unavailable-add" type="button">Indiquer une indisponibilité</button><button class="catalog-button" id="rooms-export-open" type="button">Exporter en PDF</button>
+   <a class="catalog-button" id="rooms-year" href="/admin/salles/annee">Vue annuelle</a>
+   <button class="catalog-button" type="button" id="rooms-book-period">Réserver une période</button>
    <a class="catalog-button" href="https://plateformegestion.onrender.com/sessions" target="_blank" rel="noopener">Sessions ↗</a>
    <details class="rooms-help"><summary>Mode d’emploi</summary><p id="rooms-drag-help">Cliquez sur une case libre pour réserver. Cliquez sur un créneau pour le modifier ou glissez-le dans une autre salle de la même colonne. La sélection multiple conserve les dates et les horaires.</p></details>
  </div>
@@ -37,7 +39,11 @@
  {% include '_room_promotions.html' %}
  <details id="rooms-session-panel"><summary>Affecter une salle aux sessions de formation</summary><p>Sessions débutant à partir du 26/10/2026. La réservation suit les horaires du planning détaillé, y compris les examens en présentiel. Les créneaux à distance sont exclus. Les modifications ultérieures de la session revérifient la disponibilité de la salle.</p>
  <form id="rooms-session-form"><div class="room-session-fields"><label>Session<select name="owner" required><option value="">Chargement…</option></select></label><label>Salle à réserver<select name="room_id" required></select></label></div><p id="rooms-session-detail"></p>
- <fieldset id="rooms-session-fallback"><legend>Sans planning détaillé : période et horaires du présentiel</legend><div class="room-session-fields"><label>Début du présentiel<input name="presence_start" type="date" required></label><label>Fin du présentiel<input name="presence_end" type="date" required></label><label>Début<input name="start" type="time" value="08:00" required></label><label>Fin<input name="end" type="time" value="18:00" required></label></div><div class="room-weekdays">{% for n,label in [(0,'Lun'),(1,'Mar'),(2,'Mer'),(3,'Jeu'),(4,'Ven'),(5,'Sam'),(6,'Dim')] %}<label><input name="weekdays" type="checkbox" value="{{ n }}" {% if n<5 %}checked{% endif %}>{{ label }}</label>{% endfor %}</div></fieldset>
+ <div id="rooms-record-wrap" hidden>
+   <label class="room-all-day"><input type="checkbox" name="align_record"> <span id="rooms-record-label"></span></label>
+   <p>Les horaires détaillés dans la période et les examens sont conservés. Les jours ouvrés manquants sont réservés de 8 h à 18 h, hors distanciel et jours fériés. Les réservations de cours en dehors de cette période sont libérées. Le programme pédagogique reste inchangé.</p>
+ </div>
+ <fieldset id="rooms-session-fallback"><legend>Sans planning détaillé : période et horaires du présentiel</legend><div class="room-session-fields"><label>Début du présentiel<input name="presence_start" type="date" required></label><label>Fin du présentiel<input name="presence_end" type="date" required></label><label>Début<input name="start" type="time" value="08:00" required></label><label>Fin<input name="end" type="time" value="18:00" required></label></div><div class="room-weekdays">{% for n,label in [(0,'Lun'),(1,'Mar'),(2,'Mer'),(3,'Jeu'),(4,'Ven'),(5,'Sam'),(6,'Dim')] %}<label><input name="weekdays" type="checkbox" value="{{ n }}" {% if n<5 %}checked{% endif %}>{{ label }}</label>{% endfor %}</div><label class="room-all-day"><input type="checkbox" name="skip_holidays" checked> Exclure les jours fériés des cours, conserver les examens</label></fieldset>
  <p>Cette affectation s’applique à tous les créneaux de la session, examens compris, et remplace les salles choisies individuellement.</p>
  <a id="rooms-session-complete" target="_blank" rel="noopener" hidden>Compléter les horaires dans la session ↗</a>
  <p id="rooms-session-error" class="rooms-error" role="alert" hidden></p><button class="catalog-button primary" type="submit">Réserver cette salle pour la session</button><button class="catalog-button" type="button" id="rooms-sessions-reload">Actualiser les sessions</button></form>
@@ -75,6 +81,7 @@
  <label class="catalog-field">Intitulé<input name="title" maxlength="200" placeholder="Examen VTC, réunion…" required></label>
  <label class="catalog-field">Formateurs<input name="trainer_names" maxlength="1000" placeholder="Noms séparés par des virgules"></label>
  <div class="room-dialog-grid"><label class="catalog-field">Salle<select name="room_id" required></select></label><label class="catalog-field">Date<input name="date" type="date" required></label></div>
+ <div id="rooms-repeat-wrap"><label class="catalog-field">Répéter jusqu’au (facultatif)<input type="date" name="repeat_until"></label><small>Du lundi au vendredi, hors jours fériés. Chaque date reste modifiable séparément. Si une date est occupée, aucune réservation de la série ne sera créée.</small></div>
  <label class="room-all-day"><input name="all_day" type="checkbox"> Toute la journée</label>
  <div class="room-dialog-grid" id="rooms-reservation-times"><label class="catalog-field">De<input name="start" type="time" value="09:00" required></label><label class="catalog-field">À<input name="end" type="time" value="10:00" required></label></div>
  <label class="room-all-day" id="rooms-reservation-midnight"><input name="end_at_midnight" type="checkbox"> Fin à minuit (24 h)</label>
