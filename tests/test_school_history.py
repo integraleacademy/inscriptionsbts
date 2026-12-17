@@ -111,6 +111,7 @@ def portal_history(batch, monkeypatch):
     monkeypatch.setattr(company_portal,'today',lambda:today)
     monkeypatch.setattr(teaching,'now_paris',lambda:instant)
     monkeypatch.setattr(planning_portal,'_now_paris',lambda:instant)
+    data['exams'][0]['teacher']='M. PROF Alex'
     data['exams'].append(dict(data['exams'][0], title='Oral individuel',date='2026-11-03',count=1,average=16))
     data['rows'][0]['grades'].append([1,16])
     data['rows'][0]['events'].append(['D','2026-10-12 11:15','2026-10-12 11:45',30,0])
@@ -191,19 +192,114 @@ def test_attendance_is_read_only_scoped_and_survives_launch(portal_history,monke
     assert not sent
 
 
-def test_no_imported_personal_records_on_employer_routes(portal_history):
+def test_company_can_read_covered_marks_and_attendance_after_import(portal_history):
+    from test_report_cards import pdf_text
     from test_school_results import fields
     admin,student,other,company,sent=portal_history
     for client_,url in [(company,'/entreprise'),(admin,'/entreprise/consultation/co')]:
         results=url+'?tab=results&student=onsite&semestre=1'
         page=client_.get(results)
-        assert page.status_code==200 and 'Oral individuel' not in page.text and 'Travail écrit' not in page.text
-        assert client_.get(results+'&document=releve.pdf').status_code==404
-        assert '10 h 00' not in client_.get(url+'?tab=attendance&student=onsite&month=2026-11').text
+        assert page.status_code==200 and 'Oral individuel' in page.text and 'Travail écrit' in page.text
+        assert '8,00' in page.text and '2 notes' in page.text and 'document=bulletin.pdf' not in page.text
+        assert 'Oral individuel' in pdf_text(client_.get(results+'&document=releve.pdf'))
+        assert client_.get(results+'&document=bulletin.pdf').status_code==404
+        assert client_.get(results.replace('onsite','applicant')).status_code==404
+        assert client_.get(url+'?tab=attendance&student=applicant').status_code==404
+        home=client_.get(url)
+        assert home.status_code==200 and '10 h 00' in home.text and 'tab=attendance' in home.text
+        reply=client_.get(url+'?tab=attendance&student=onsite')
+        assert reply.status_code==200 and 'no-store' in reply.headers['Cache-Control']
+        history=BeautifulSoup(reply.text,'html.parser').select_one('#historique')
+        assert len(history.select('.history-events li'))==3
+        assert '10 h 00' in history.select_one('.stat-justified').text
+        assert '0 h 00' in history.select_one('.stat-unjustified').text
+        assert '0 h 10' in history.select_one('.stat-late').text and '0 h 30' in history.select_one('.stat-early').text
+        assert not history.select('a,button,form') and 'onsite@example.test' not in reply.text
     path='?promotion=p1&semestre=1&etudiant=onsite'
-    # Simulate a later administrative decision, in this synthetic database only.
+    # This release only occurs in the synthetic database, after an explicit approval.
     inputs=fields(admin,path,'publier')
     assert admin.post('/admin/bulletins'+path,data=inputs).status_code==303
     assert student.get('/espace/resultats?semestre=1&document=bulletin.pdf').status_code==200
-    assert company.get('/entreprise?tab=results&student=onsite&semestre=1&document=bulletin.pdf').status_code==404
+    report='/entreprise?tab=results&student=onsite&semestre=1&document=bulletin.pdf'
+    assert company.get(report).status_code==200
+    with application.db() as conn:
+        conn.execute("UPDATE company_students SET start_date='2026-11-01' WHERE candidate_id='onsite'")
+    assert company.get(report).status_code==404
+    assert not sent
+
+
+def test_history_checks_contract_dates_and_revocation(portal_history):
+    from test_report_cards import pdf_text
+    admin,student,other,company,sent=portal_history
+    result='/entreprise?tab=results&student=onsite&semestre=1'
+    attendance='/entreprise?tab=attendance&student=onsite'
+    with application.db() as conn:
+        conn.execute("UPDATE company_students SET start_date='2026-11-03' WHERE candidate_id='onsite'")
+    page=company.get(result)
+    assert 'Oral individuel' in page.text and 'Travail écrit' not in page.text and '16,00' in page.text
+    detail=pdf_text(company.get(result+'&document=releve.pdf'))
+    assert 'Oral individuel' in detail and 'Travail écrit' not in detail
+    # The original ten hours span Nov 2–3. No recoverable split at the Nov 3 start.
+    for path in [attendance,'/entreprise']:
+        fragment=company.get(path).text
+        assert '10 h 00' not in fragment and '02/11/2026' not in fragment and '0 h 10' not in fragment
+    assert '10 h 00' in student.get('/espace/absences').text
+    with application.db() as conn:
+        conn.execute("UPDATE company_students SET start_date='2026-11-04' WHERE candidate_id='onsite'")
+    assert company.get(result+'&document=releve.pdf').status_code==404
+    assert 'Oral individuel' not in company.get(result).text
+    with application.db() as conn:
+        conn.execute("UPDATE company_students SET start_date='2026-09-01',end_date='2026-12-16' WHERE candidate_id='onsite'")
+    for path in [attendance,result,result+'&document=releve.pdf']:
+        assert company.get(path).status_code==404
+    with application.db() as conn:
+        conn.execute("UPDATE company_students SET end_date=NULL WHERE candidate_id='onsite'")
+        conn.execute("UPDATE candidats SET statut='annulee' WHERE id='onsite'")
+    assert company.get(attendance).status_code==404
+    assert company.get(result).status_code==404
+    assert not sent
+
+
+def test_same_trainer_not_repeated_in_reports_and_pdf(portal_history):
+    from test_report_cards import pdf_text
+    from person_names import trainer_list
+    admin,student,other,company,sent=portal_history
+    assert trainer_list(['M. LE GRAND Paul','Paul LE GRAND','Mme LE GRAND Léa'])=='Léa LE GRAND, Paul LE GRAND'
+    assert trainer_list(['Mme. RIVIERE Eva','Éva RIVIÈRE'])=='Éva RIVIÈRE'
+    path='/admin/bulletins?promotion=p1&semestre=1&etudiant=onsite'
+    page=BeautifulSoup(admin.get(path).text,'html.parser')
+    assert page.select_one('.rc-subject').get_text().count('Alex PROF')==1
+    assert 'M. PROF Alex' not in page.get_text()
+    bulletin=pdf_text(admin.get(path.replace('/admin/bulletins?', '/admin/bulletins/bulletin.pdf?')))
+    assert bulletin.count('Alex PROF')==1 and 'M. PROF Alex' not in bulletin
+    assert 'M. PROF Alex' not in admin.get(URL+'?etudiant=onsite').text
+    assert not sent
+
+
+def test_justification_totals_exclude_late_early_and_pending(portal_history,monkeypatch):
+    from attendance_metrics import totals
+    from datetime import date
+    import student_workspace
+    admin,student,other,company,sent=portal_history
+    rows=[dict(kind=k,minutes=m,justification=j) for k,m,j in [
+        ('absence',480,'justified'),('absence',120,'justified'),('absence',120,'unjustified'),
+        ('late',15,'unjustified'),('early',30,'justified'),('absence',25,'pending')]]
+    stats=totals(rows)
+    assert stats['absence']['duration']=='12 h 25' and stats['absence']['count']==4
+    assert stats['justified']['count']==2 and stats['justified']['duration']=='10 h 00'
+    assert stats['unjustified']['count']==1 and stats['unjustified']['duration']=='2 h 00'
+    assert stats['pending']['duration']=='0 h 25'
+    monkeypatch.setattr(student_workspace,'today',lambda:date(2027,1,15))
+    with application.db() as conn:
+        for i,event in enumerate(rows):
+            if event['kind']=='early':
+                continue
+            conn.execute("INSERT INTO student_attendance VALUES(?, 'onsite', ?, 540, ?, ?, ?, 1, 0, 'now','now')",
+                         ('stat'+str(i),'2027-01-0'+str(i+1),540+event['minutes'],event['kind'],event['justification']))
+    page=BeautifulSoup(student.get('/espace/absences').text,'html.parser')
+    current=page.select_one('.attendance-figures')
+    for key in ['absence','justified','unjustified','pending','late']:
+        assert current.select_one('.stat-'+key+' strong').text==str(stats[key]['count'])
+        assert current.select_one('.stat-'+key+' small').text==stats[key]['duration']
+    assert page.select_one('#historique .stat-justified small').text=='10 h 00'
     assert not sent

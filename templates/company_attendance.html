@@ -3,18 +3,13 @@
 {% from 'ui_icons.html' import icon %}
 {% block body_class %}company-page{% endblock %}
 {% block content %}
+{% from '_attendance_metrics.html' import figures %}
 <div class="co-shell"><header class="co-heading"><div><span class="co-kicker">SUIVI DES ÉTUDIANTS</span><h1>Absences <em>et retards</em></h1><p>Renseignez les événements constatés en formation. Les entreprises rattachées retrouvent ce suivi dans leur espace.</p></div><div class="co-actions"><a class="co-button primary" href="/admin/assiduite/justificatifs">Justificatifs étudiants{% if pending_evidence %} · {{ pending_evidence }} à traiter{% endif %}</a><a class="co-button" href="/admin/entreprises">Entreprises</a></div></header>
 <section class="co-panel"><h2>Historique de rentrée 2026–2027</h2>
 {% if history %}
-<p>Du 01/09/2026 au {{ history.asof|dmy }} · {{ 'Étudiant sélectionné' if selected else 'Inscrits uniquement' }} · Accès réservé à l’administration.</p>
-<div style="display:flex;flex-wrap:wrap;gap:14px;margin:12px 0 20px">
-{% for n,d in history.figures %}
-<div style="background:#eff5fa;padding:14px 18px;border-radius:12px;flex:1 1 175px">
-  <strong>{{ ['Absences','Retards','Départs anticipés'][loop.index0] }}</strong>
-  <div style="font-size:1.35rem;margin-top:5px">{{ n }} <small>· {{ d }}</small></div>
-</div>
-{% endfor %}</div>
-{% else %}<p>Absences, retards et départs anticipés enregistrés avant le début des appels sur Campus. Accès réservé à l’équipe administrative.</p>{% endif %}
+<p>Du 01/09/2026 au {{ history.asof|dmy }} · {{ 'Étudiant sélectionné' if selected else 'Inscrits uniquement' }}. Chaque entreprise voit les événements de ses alternants pour la période de rattachement.</p>
+{{ figures(history.metrics) }}
+{% else %}<p>Absences, retards et départs anticipés enregistrés avant le début des appels sur Campus.</p>{% endif %}
 <a class="co-button" href="/admin/historique-scolaire{% if selected %}?etudiant={{ selected|urlencode }}{% endif %}">Consulter l’historique NetYParéo</a></section>
 {% if error %}<div class="co-notice error" role="alert">{{ error }}</div>{% endif %}
 {% if today < '2027-01-01' %}
@@ -26,6 +21,6 @@
 <label>Date<input name="date" type="date" value="{{ request.form.get('date', edit.date if edit else today) }}" max="{{ today }}" min="2027-01-01" required></label><label>Type<select name="kind">{% for value,label in kinds.items() %}<option value="{{ value }}" {% if value==request.form.get('kind',edit.kind if edit else 'absence') %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
 <label>De<input type="time" name="start" value="{{ request.form.get('start',edit.start if edit else '') }}" required></label><label>À<input type="time" name="end" value="{{ request.form.get('end',edit.end if edit else '') }}" required></label><label>Justificatif<select name="justification">{% for value,label in justifications.items() %}<option value="{{ value }}" {% if value==request.form.get('justification',edit.justification if edit else 'pending') %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label><p class="co-muted">Pour une journée interrompue par une pause, saisissez séparément le matin et l’après-midi. Pour un retard, indiquez le début du cours et l’heure d’arrivée.</p><div class="co-full co-actions"><button class="co-button primary">{{ 'Enregistrer la correction' if edit else 'Enregistrer l’événement' }}</button>{% if edit %}<a class="co-button" href="{{ url_for('admin_attendance', month=month) }}">Annuler</a>{% endif %}</div></form>
 {% if edit %}<details class="co-create"><summary>Supprimer cet événement</summary><form method="post" action="{{ url_for('admin_attendance_delete', record_id=edit.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="version" value="{{ edit.version }}"><p>Il disparaîtra du suivi entreprise. Une trace de la correction sera conservée.</p><button class="co-button danger">Confirmer la suppression</button></form></details>{% endif %}</details>
-<section class="co-panel"><form method="get" class="co-filters"><label>Mois<input type="month" name="month" value="{{ month }}" min="2027-01" max="2200-12" required></label><label>Étudiant<select name="student"><option value="">Tous les étudiants</option>{% for student in students %}<option value="{{ student.id }}" {% if student.id==selected %}selected{% endif %}>{{ person_name(student.nom,student.prenom) }} · {{ 'En présentiel' if student.mode=='presentiel' else 'En distanciel' if student.mode=='distanciel' else 'Modalité à préciser' }} · {{ program_name(student.bts) }}</option>{% endfor %}</select></label><button class="co-button primary">Afficher</button></form>{% set attendance_admin=true %}{% include '_company_attendance_table.html' %}</section></div>
+<section class="co-panel"><form method="get" class="co-filters"><label>Mois<input type="month" name="month" value="{{ month }}" min="2027-01" max="2200-12" required></label><label>Étudiant<select name="student"><option value="">Tous les étudiants</option>{% for student in students %}<option value="{{ student.id }}" {% if student.id==selected %}selected{% endif %}>{{ person_name(student.nom,student.prenom) }} · {{ 'En présentiel' if student.mode=='presentiel' else 'En distanciel' if student.mode=='distanciel' else 'Modalité à préciser' }} · {{ program_name(student.bts) }}</option>{% endfor %}</select></label><button class="co-button primary">Afficher</button></form><h2>Assiduité du mois · {{ month[5:] }}/{{ month[:4] }}</h2>{{ figures(metrics, false) }}{% set attendance_admin=true %}{% include '_company_attendance_table.html' %}</section></div>
 {% endif %}
 {% endblock %}

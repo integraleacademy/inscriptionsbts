@@ -1,0 +1,46 @@
+{% macro figures(metrics, show_early=true) %}
+<div class="attendance-figures" role="group" aria-label="Indicateurs d’assiduité">
+  {% for key,stat in metrics.items() %}
+  {% if (key!='pending' or stat.count) and (key!='early' or show_early or stat.count) %}
+  <div class="attendance-stat stat-{{ key }}">
+    <span>{{ stat.label }}</span>
+    <strong>{{ stat.count }}</strong><small>{{ stat.duration }}</small>
+  </div>
+  {% endif %}
+  {% endfor %}
+</div>
+{% endmacro %}
+
+{% macro period(history) -%}
+du {{ history.start[8:10] }}/{{ history.start[5:7] }}/{{ history.start[:4] }} au {{ history.asof[8:10] }}/{{ history.asof[5:7] }}/{{ history.asof[:4] }}
+{%- endmacro %}
+
+{% macro history_section(history, employer=false) %}
+<section id="historique" class="student-history" aria-labelledby="history-title">
+  <div class="ia-row">
+    <h2 id="history-title">Historique de rentrée</h2>
+    <small>NetYParéo · {{ period(history) }}</small>
+  </div>
+  {% if employer %}<p>Le relevé couvre les événements entièrement compris dans la période de rattachement de chaque alternant. Les justificatifs restent confidentiels.</p>{% endif %}
+  {{ figures(history.metrics) }}
+  <div class="ia-box">
+    {% if history.events %}
+    <ul class="history-events">
+      {% for event in history.events %}
+      <li>
+        <div><strong>{% if employer %}{{ event.student }} · {% endif %}{{ event.label }}</strong>
+          <span>{{ event.day[8:10] }}/{{ event.day[5:7] }}/{{ event.day[:4] }} à {{ event.start }} – {% if event.day != event.end_day %}{{ event.end_day[8:10] }}/{{ event.end_day[5:7] }}/{{ event.end_day[:4] }} à {% endif %}{{ event.end }}</span>
+        </div>
+        <b>{{ event.duration }}</b>
+        <span class="history-state{% if event.justified %} justified{% endif %}">{{ 'Justifié' if event.justified else 'Non justifié' }}{{ 'e' if event.kind=='absence' }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    <p>Les durées indiquées correspondent aux heures de cours manquées, y compris pour les absences sur plusieurs jours.</p>
+    {% if not employer %}<p>Pour faire corriger cet historique, contacte l’équipe pédagogique.</p>{% endif %}
+    {% else %}
+    <p>Aucune absence, aucun retard ni départ anticipé enregistré sur cette période.</p>
+    {% endif %}
+  </div>
+</section>
+{% endmacro %}

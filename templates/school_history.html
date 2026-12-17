@@ -30,13 +30,9 @@
 {% if person.action=='archive' %} · <span class="tag">Annulation conservée · historique seul</span>
 {% elif person.outside %} · Sans groupe dans NetYParéo
 {% else %} · <a href="/admin/bulletins?etudiant={{ person.candidate_id|urlencode }}">Voir le relevé semestriel</a>{% endif %}</p>
-<div class="statlist">
-{{ stat('Absences',duration(person.totals[0]),(person.events|selectattr('0','equalto','A')|list|length) ~ ' événements') }}
-{{ stat('Retards',duration(person.totals[1]),(person.events|selectattr('0','equalto','R')|list|length) ~ ' événements') }}
-{{ stat('Départs anticipés',duration(person.totals[2]),(person.events|selectattr('0','equalto','D')|list|length) ~ ' événements') }}
-{{ stat('Temps justifié',duration(person.totals[3]),'Tous événements') }}
-{{ stat('Temps non justifié',duration(person.totals[4]),'Tous événements') }}
-</div>
+{% from '_attendance_metrics.html' import figures %}
+{{ figures(person.metrics) }}
+<p>Absences, retards et départs anticipés réunis · {{ duration(person.totals[3]) }} justifiées et {{ duration(person.totals[4]) }} non justifiées.</p>
 <h2>Résultats des évaluations</h2>
 {% if person.grades %}
 <div class="scroll"><table><thead><tr><th>Date</th><th>Matière</th><th>Évaluation</th><th>Coef.</th><th>Résultat</th></tr></thead><tbody>
@@ -68,7 +64,7 @@
 {% if preview %}
 <form method="post" class="panel"><h2>Vérification terminée · aucune écriture définitive</h2>
 <p>{{ stats.create }} créations · {{ stats.confirm }} confirmations · {{ stats.transfer }} changement{{ "s" if stats.transfer > 1 }} de promotion · {{ stats.keep }} inscriptions conservées · {{ stats.archive }} annulations conservées.</p>
-<p>La reprise est unique. Aucun envoi, aucune publication et aucune relance de justificatif.</p>
+<p>Les inscrits et les entreprises rattachées verront les données qui les concernent. La reprise ne déclenche aucun envoi, aucune publication de bulletin et aucune relance de justificatif.</p>
 <input type="hidden" name="csrf_token" value="{{ campus_csrf() }}"><input type="hidden" name="lot" value="{{ raw }}">
 <button name="action" value="apply">Intégrer les données vérifiées</button> <a href="/admin/historique-scolaire">Annuler</a></form>
 {% endif %}

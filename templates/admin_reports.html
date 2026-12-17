@@ -130,7 +130,7 @@
     <div><p>Moyenne de la classe</p><strong>{{ average(report.average) }}</strong></div>
   </section>
   {% if report.history_count %}
-  <p class="rc-info">Cette promotion compte {{ report.history_count }} évaluation{{ 's' if report.history_count > 1 }} de NetYParéo. Chaque inscrit peut consulter ses propres résultats et son relevé. Les entreprises ne voient pas cet historique. La direction garde la main sur la publication des bulletins.</p>
+  <p class="rc-info">Cette promotion compte {{ report.history_count }} évaluation{{ 's' if report.history_count > 1 }} de NetYParéo. Chaque inscrit peut consulter ses résultats et son relevé. L’entreprise voit les résultats de son alternant pendant sa période de rattachement. La direction décide de la publication des bulletins.</p>
   {% endif %}
   {% if not can_review %}<p class="rc-window">{{ icon('calendar') }} Saisie des appréciations du {{ term.appraisal_start|dmy }} au {{ term.end|dmy }}.</p>{% endif %}
   {% include '_report_publication.html' %}
@@ -214,7 +214,7 @@
           </summary>
           {% for g in row.grades %}
           <div class="rc-grade">
-            <div><b>{{ g.title }}</b><p>{% if g.history %}NetYParéo · {% endif %}{{ g.day|dmy }}{% if g.trainer %} · {{ g.trainer }}{% endif %} · Coef. du devoir {{ g.coef_label }}</p></div>
+            <div><b>{{ g.title }}</b><p>{% if g.history %}NetYParéo · {% endif %}{{ g.day|dmy }}{% if g.trainer and ', ' in row.subject.trainers %} · {{ g.trainer }}{% endif %} · Coef. du devoir {{ g.coef_label }}</p></div>
             <b>{{ g.label }}</b>
             {% if g.comment %}<p class="rc-comment">{{ g.comment }}</p>{% endif %}
           </div>

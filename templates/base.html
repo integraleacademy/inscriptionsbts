@@ -105,8 +105,11 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
             data-rdv-url="{{ url_for('admin_candidate_calendly') }}"></script>
   {% endif %}
   {% if has_student_navigation or is_trainer_portal or request.endpoint == 'company_dashboard' %}
-  <link rel="stylesheet" href="{{ url_for('static',filename='css/academy-portals.css') }}?v=6">
+  <link rel="stylesheet" href="{{ url_for('static',filename='css/academy-portals.css') }}?v=7">
   <script defer src="{{ url_for('static',filename='js/academy-portals.js') }}?v=5"></script>
+  {% endif %}
+  {% if request.endpoint in ['student_absences','admin_attendance','admin_candidate_sheet','company_dashboard','admin_school_history'] %}
+  <link rel="stylesheet" href="{{ url_for('static',filename='css/student-history.css') }}?v=2">
   {% endif %}
   {% if memo_path %}
   <link rel="stylesheet" href="{{ url_for('static',filename='css/personal-memos.css') }}?v=1">

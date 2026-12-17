@@ -1,7 +1,7 @@
 """One-time, silent handover of the 2026 school records before call tracking opens.
 
-The import stays in the admin area. Active students can consult their own
-history without generating homework, alerts or attendance requests.
+Active students see their own history and linked employers see only the
+covered period. Reading never generates homework, alerts or evidence requests.
 """
 from collections import Counter
 from contextlib import closing
@@ -17,6 +17,8 @@ from flask import abort, g, make_response, redirect, render_template, request, s
 from candidate_creation import insert_candidate
 from promotions import assign_candidate_promotion, placement_year
 from campus_rules import TRACKING_START
+from person_names import person_name, trainer_label
+from attendance_metrics import duration, totals as attendance_totals
 
 START = '2026-09-01'
 KINDS = {'A': 'Absence', 'R': 'Retard', 'D': 'Départ anticipé'}
@@ -203,17 +205,16 @@ def import_batch(conn, payload):
               f"Évaluation {i+1} · effectif ou moyenne de la source non retrouvé")
 
 
-def duration(minutes):
-    return f'{minutes//60} h {minutes%60:02d}'
-
-
 def history_for(conn, cid):
     if not exists(conn):
         return None
     h = conn.execute('SELECT * FROM school_history WHERE candidate_id=?',(cid,)).fetchone()
     if not h:
         return None
-    return dict(h,**json.loads(h['data']))
+    record = dict(h,**json.loads(h['data']))
+    for grade in record['grades']:
+        grade['trainer'] = trainer_label(grade['trainer'])
+    return record
 
 
 def summary(conn):
@@ -241,18 +242,16 @@ def summary(conn):
 def attendance_summary(conn, selected):
     if not exists(conn):
         return None
-    totals, counts = Counter(), Counter()
+    events = []
     asof = None
     for row in conn.execute("""SELECT h.data,h.asof FROM school_history h
             JOIN candidats c ON c.id=h.candidate_id WHERE h.action<>'archive'
             AND c.statut IN ('confirmee','reconfirmee','rentree')
             AND (?='' OR h.candidate_id=?)""",(selected,selected)):
         asof = row['asof']
-        for k,_,_,mins,_ in json.loads(row['data'])['events']:
-            totals[k] += mins
-            counts[k] += 1
+        events.extend(_events(dict(json.loads(row['data']),asof=asof)))
     if asof:
-        return dict(asof=asof, figures=[(counts[k], duration(totals[k])) for k in KINDS])
+        return dict(asof=asof, metrics=attendance_totals(events))
 
 
 def _records(conn, pid, candidate_id):
@@ -274,22 +273,50 @@ def student_record(conn, cid, groups):
     return next((data for _, data in _records(conn, groups[0]['id'], cid)), None)
 
 
+def _events(record, first=START, last=TRACKING_START):
+    """Never infer a partial duration for a multi-day event across a contract boundary."""
+    kinds = {'A':'absence','R':'late','D':'early'}
+    for kind, start, end, length, justified in record['events']:
+        if (START <= start[:10] <= end[:10] <= record['asof'] < TRACKING_START
+                and first <= start[:10] and end[:10] <= last):
+            yield dict(label=KINDS[kind], kind=kinds[kind], day=start[:10], end_day=end[:10],
+                       start=start[11:], end=end[11:], duration=duration(length), minutes=length,
+                       justified=bool(justified), justification='justified' if justified else 'unjustified')
+
+
 def student_attendance(record):
-    """Read-only events with source durations, separate from the evidence workflow."""
     if not record:
         return None
-    events, minutes, counts = [], Counter(), Counter()
-    for kind, start, end, length, justified in sorted(record['events'], key=lambda e:e[1], reverse=True):
-        if not START <= start[:10] <= end[:10] <= record['asof'] < TRACKING_START:
+    events = sorted(_events(record), key=lambda e:(e['day'],e['start']), reverse=True)
+    metrics = attendance_totals(events)
+    figures = [dict(metrics[k], label=label) for k,label in
+               [('absence','Absences'),('late','Retards'),('early','Départs anticipés')]]
+    return dict(start=START, asof=record['asof'], figures=figures, metrics=metrics, events=events)
+
+
+def employer_attendance(conn, students, today):
+    """Only current grants from linked_students. No reasons, attachments or private notes."""
+    if not students or not exists(conn):
+        return None
+    from gradebook import student_groups
+    events, periods = [], []
+    for student in students:
+        start = max(student['start_date'], START)
+        end = min(student['end_date'] or today, today)
+        if student['start_date'] > today or end < today or start >= TRACKING_START:
             continue
-        minutes[kind] += length
-        counts[kind] += 1
-        events.append(dict(label=KINDS[kind], day=start[:10], end_day=end[:10],
-                           start=start[11:], end=end[11:], duration=duration(length),
-                           justified=bool(justified)))
-    figures = [dict(label=label, count=counts[k], duration=duration(minutes[k]))
-               for k,label in [('A','Absences'),('R','Retards'),('D','Départs anticipés')]]
-    return dict(start=START, asof=record['asof'], figures=figures, events=events)
+        cid = student['id']
+        record = student_record(conn, cid, student_groups(conn, cid))
+        if not record or start > min(end,record['asof']):
+            continue
+        periods.append((start, min(end,record['asof'])))
+        name = person_name(student['nom'],student['prenom'])
+        events.extend(dict(e, student=name) for e in _events(record,start,end))
+    if not periods:
+        return None
+    events.sort(key=lambda e:(e['day'],e['start']),reverse=True)
+    return dict(start=min(t[0] for t in periods),asof=max(t[1] for t in periods),
+                events=events,metrics=attendance_totals(events))
 
 
 def add_to_report(conn,pid,term,assignments,results,subjects,teachers, *, candidate_id=None):
@@ -299,9 +326,10 @@ def add_to_report(conn,pid,term,assignments,results,subjects,teachers, *, candid
                 continue
             sid,hid = note['subject_id'],note['id']
             subjects.setdefault(sid,note['subject'])
-            teachers[sid].add(note['trainer'])
             if hid not in assignments:
                 item = {k:note[k] for k in ('id','title','day','scale','coefficient','subject_id','subject','trainer')}
+                teachers[sid].add(note['trainer'])
+                item['trainer'] = trainer_label(note['trainer'])
                 assignments[hid] = dict(item,history=True,published=False)
             results[cid,hid] = dict(score=note['score'],status=note['status'],comment='')
 
@@ -347,6 +375,7 @@ def register_history(app,connect,guard):
                     person = history_for(conn,cid)
                     if person:
                         person['name']=next(r['name'] for r in result['rows'] if r['cid']==cid)
+                        person['metrics']=attendance_totals(_events(person))
                         person['events'].sort(key=lambda e:e[1],reverse=True)
                         person['grades'].sort(key=lambda e:e['day'],reverse=True)
             response = make_response(render_template('school_history.html',**result,person=person,

@@ -1,6 +1,7 @@
 """Enrollment directory, contextual student records and administration search."""
 import campus_rules
 import school_history
+from attendance_metrics import totals as attendance_totals
 import grade_averages
 from person_names import person_name
 from training_programs import program_name
@@ -86,12 +87,11 @@ def sheet_context(conn, cid):
         ORDER BY h.evaluation_date DESC,h.created_at DESC''', (cid, cid))]
     history = school_history.history_for(conn,cid)
     archived = bool(history and history['action']=='archive')
-    extra_minutes = extra_late = 0
+    all_events = list(events)
     if history:
         history['events'].sort(key=lambda e:e[1], reverse=True)
         if not archived:
-            extra_minutes = history['totals'][0]
-            extra_late = sum(v[0]=='R' for v in history['events'])
+            all_events.extend(school_history.student_attendance(history)['events'])
         for note in history['grades']:
             grades.append(dict(note, history=True, comment='', evaluation_date=note['day'], due_date=note['day'],
                                subject_name=note['subject'], bts=history['class_code'][:-1], published=False))
@@ -101,10 +101,11 @@ def sheet_context(conn, cid):
     trip = None
     if conn.execute("SELECT 1 FROM sqlite_master WHERE name='voyage_londres_inscriptions'").fetchone():
         trip = conn.execute('SELECT * FROM voyage_londres_inscriptions WHERE candidat_id=?', (cid,)).fetchone()
+    metrics = attendance_totals(all_events)
     return dict(school_history=history, attendance_events=events, absence_submissions=submissions, student_grades=grades,
+                attendance_metrics=metrics,
                 student_average=average, london_trip=dict(trip) if trip else None,
-                absence_minutes=extra_minutes+sum(e['end_min']-e['start_min'] for e in events if e['kind']=='absence'),
-                lateness_count=extra_late+sum(e['kind']=='late' for e in events))
+                absence_minutes=metrics['absence']['minutes'], lateness_count=metrics['late']['count'])
 
 
 FUNCTIONS = [

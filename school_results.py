@@ -62,8 +62,8 @@ def review(conn, report, selected):
         if previous:
             withdrawn.append((cid,previous['digest']))
         company = companies.get(cid)
-        # A personal import cannot be passed to an employer via a later bulletin.
-        if company and any(g.get('history') or g['day'] < company['start_date'] or
+        # An approved bulletin is indivisible. Do not share out-of-contract marks.
+        if company and any(g['day'] < company['start_date'] or
                 (company['end_date'] and g['day'] > company['end_date']) for g in person['grades']):
             company = None
         employer = company['company_id'] if company else None
@@ -116,7 +116,7 @@ def _approved(conn, group, term, cid, grant, company_id):
         return None
     if grant:
         first,last = grant['start_date'],grant['end_date'] or '9999-12-31'
-        if not first <= saved['issued'] <= last or any(g.get('history') or not first<=g['day']<=last
+        if not first <= saved['issued'] <= last or any(not first<=g['day']<=last
                 for row in student['subjects'] for g in row['grades']):
             return None
     # Original publications already include every mark inside its subject.
@@ -157,14 +157,16 @@ def _student_subjects(person, approved):
 def personal(conn, cid, today, *, grant=None, company_id=None, student_portal=False):
     """Call after authentication. The company grant is always resolved by the server."""
     import report_cards as rc
-    include_history = student_portal and grant is None and company_id is None
     semester = request.args.get('semestre')
     document = request.args.get('document')
     if document is not None and (document not in ('releve.pdf','bulletin.pdf') or not semester):
         abort(400)
+    if (grant is None) != (company_id is None):
+        abort(404)
     if company_id is not None and (not grant or grant['id'] != cid or today < grant['start_date'] or
                                    (grant['end_date'] and today > grant['end_date'])):
         abort(404)
+    include_history = student_portal or company_id is not None
     groups=gradebook.student_groups(conn,cid)
     if len(groups) != 1:
         if semester or document:

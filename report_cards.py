@@ -12,7 +12,7 @@ from zipfile import ZipFile
 from flask import abort, flash, g, jsonify, redirect, render_template, request, send_file, session, url_for
 from werkzeug.utils import secure_filename
 
-from person_names import person_name
+from person_names import person_name, trainer_list
 import grade_averages
 from planning import PlanningError
 import planning_years
@@ -165,7 +165,7 @@ def build_report(conn, promotion, term, today, *, subject_id=None, candidate_id=
         WHERE promotion_id=? AND year_start=? AND semester=?''', (pid, term.year_start, term.number))}
     rules = grade_averages.rules(conn, promotion['bts'])
     subjects = [dict(id=sid, name=subject_names[sid], **(rules.get(sid) or grade_averages.subject_rule({})),
-                     trainers=', '.join(sorted(teachers[sid])))
+                     trainers=trainer_list(teachers[sid]))
                 for sid in sorted(subject_names, key=lambda s: subject_names[s].casefold())]
     students = []
     for person in roster:

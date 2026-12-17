@@ -1,13 +1,28 @@
 .student-history{margin:18px 0 32px;scroll-margin-top:100px}
 .student-history .ia-row{display:flex;align-items:baseline;gap:8px 18px;flex-wrap:wrap}
 .student-history .ia-row h2{margin:0}
-.student-history .history-figures{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:16px 0}
-.student-history .history-figures>div{background:white;border:1px solid #dfe6ef;border-radius:16px;display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:8px;padding:20px}
-.student-history .history-figures span{grid-column:1/-1;font-size:14px;font-weight:650}
-.student-history .history-figures strong{font:800 30px/1.2 Manrope,Arial,sans-serif;letter-spacing:-.03em}
-.student-history .history-figures>div:first-child{background:#19314f;color:white;border-color:#19314f}
-.student-history .history-figures>div:first-child :is(span,small){color:#fff}
-.student-history .history-figures>div:first-child strong{color:#f4cd76}
+/* Absence totals never mix in minutes of lateness or early departures. */
+#main-content .attendance-figures{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));
+  gap:12px;margin:16px 0 20px;align-items:stretch
+}
+#main-content .attendance-figures .attendance-stat{
+  display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;
+  gap:5px;padding:17px 15px;border:1px solid #dfe6ef;border-radius:15px;
+  min-width:0;background:#fff;color:#203852;line-height:1.35;
+  font-variant-numeric:tabular-nums;overflow-wrap:anywhere
+}
+#main-content .attendance-stat>span{display:block;color:inherit;font-size:13px;font-weight:700;letter-spacing:0;text-transform:none}
+#main-content .attendance-stat>strong{display:block;color:inherit;font:800 30px/1.15 Manrope,Arial,sans-serif;letter-spacing:-.03em;margin:auto 0 0;padding-top:7px}
+#main-content .attendance-stat>small{display:block;color:inherit;font-size:14px;font-weight:600;line-height:1.3;margin:0}
+#main-content .attendance-figures .stat-absence{color:white;background:#19314f;border-color:#19314f}
+#main-content .attendance-figures .stat-absence>strong{color:#f4cd76}
+#main-content .attendance-figures .stat-justified{background:#e8f6f0;color:#155f48;border-color:#c4e6d9}
+#main-content .attendance-figures .stat-unjustified{background:#fef0ef;color:#972d35;border-color:#f6d2d2}
+#main-content .attendance-figures .stat-pending{background:#fff5e3;color:#875110;border-color:#efd8b5}
+#main-content .attendance-actions{display:flex;flex-wrap:wrap;gap:8px 20px;margin:0 0 16px}
+#main-content .attendance-actions span{font-size:14px;color:#425870}
+#main-content .attendance-actions strong{color:#1f3852}
 .student-history .history-events{list-style:none;padding:0;margin:0 0 16px}
 .student-history .history-events li{display:grid;grid-template-columns:1fr minmax(100px,auto) 130px;align-items:center;gap:16px;padding:16px 0;border-bottom:1px solid #e6ebf0}
 .student-history .history-events li:first-child{padding-top:0}
@@ -17,11 +32,12 @@
 .student-history .history-state.justified{color:#146144;background:#e6f6ed}
 .student-history .ia-box p{font-size:14px;line-height:1.55;color:#4b6175;margin:6px 0 0}
 @media(max-width:680px){
-  .student-history .history-figures{gap:7px}
-  .student-history .history-figures>div{display:flex;flex-direction:column;padding:12px 9px;gap:5px;border-radius:12px}
-  .student-history .history-figures span{font-size:12px;line-height:1.25;min-height:2.5em}
-  .student-history .history-figures strong{font-size:24px}
-  .student-history .history-figures small{font-size:12px}
+  #main-content .attendance-figures{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  #main-content .attendance-figures .attendance-stat{padding:13px;gap:3px;border-radius:12px}
+  #main-content .attendance-figures .stat-absence:nth-last-child(odd){grid-column:1/-1;display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:3px 12px}
+  #main-content .attendance-figures .stat-absence:nth-last-child(odd)>span{grid-column:1/-1}
+  #main-content .attendance-stat>strong{font-size:25px;padding-top:4px}
+  #main-content .attendance-stat>small{font-size:13px}
   .student-history .history-events li{grid-template-columns:1fr auto;gap:10px}
   .student-history .history-events li>div{grid-column:1/-1}
   .student-history .history-events div span{font-size:13px}

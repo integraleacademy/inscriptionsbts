@@ -380,6 +380,7 @@ def register_student_workspace(app, db_connect, uploads_dir, require_admin):
     @student_required
     def student_absences(identity):
         import school_history
+        from attendance_metrics import totals as attendance_totals
         from gradebook import student_groups
         with closing(connect()) as conn:
             rows = student_events(conn, identity)
@@ -388,12 +389,6 @@ def register_student_workspace(app, db_connect, uploads_dir, require_admin):
                 cid = identity['candidate_id']
                 record = school_history.student_record(conn, cid, student_groups(conn, cid))
                 history = school_history.student_attendance(record)
-        justified_absences = [r for r in rows if r['kind']=='absence' and r['state']=='accepted']
-        summary = dict(count=sum(r['kind']=='absence' for r in rows), minutes=sum(r['minutes'] for r in rows if r['kind']=='absence'),
-                       justified=len(justified_absences), justified_minutes=sum(r['minutes'] for r in justified_absences),
-                       late=sum(r['kind']=='late' for r in rows), pending=sum(r['state']=='pending' for r in rows),
-                       missing=sum(r['kind']=='absence' and r['state'] in ('missing','unjustified') for r in rows),
-                       incomplete=sum(r['state'] in ('needs_info','rejected') for r in rows))
         month, state = request.args.get('month', ''), request.args.get('status', '')
         if month:
             try:
@@ -403,6 +398,10 @@ def register_student_workspace(app, db_connect, uploads_dir, require_admin):
         if state not in ('', 'missing', 'pending', 'accepted', 'rejected', 'needs_info', 'unjustified'):
             abort(400)
         visible = [r for r in rows if (not month or r['date'].startswith(month)) and (not state or r['state']==state)]
+        summary = dict(metrics=attendance_totals(visible),
+                       pending=sum(r['state']=='pending' for r in visible),
+                       missing=sum(r['kind']=='absence' and r['state'] in ('missing','unjustified') for r in visible),
+                       incomplete=sum(r['state'] in ('needs_info','rejected') for r in visible))
         return page('student_absences.html', title='Mes absences · Espace étudiant', rows=visible, total=len(rows), history=history,
                     summary=summary, month=month, tracking_open=campus_rules.tracked(today().isoformat()), selected_state=state, can_group=any(r['can_group'] for r in rows))
 

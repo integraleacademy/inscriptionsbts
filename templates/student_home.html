@@ -91,10 +91,18 @@
   <section class="ia-box sw-home-documents" data-widget="documents" data-label="Mes documents" data-wide>
     <div class="ia-row"><h2>Mes documents</h2><a class="ia-link" href="{{ prefix }}/espace/documents">Tout voir {{ icon('arrow') }}</a></div>
     <div class="ia-quick">
-      <div class="ia-student-card">
-        <a class="ia-item" target="_blank" rel="noopener" href="{{ url_for('student_card_document',reference=hub.card,face='recto') if hub.card else prefix ~ '/espace/documents#ma-carte' }}"><span class="ia-tile">{{ icon('card') }}</span><span><b>Ma carte étudiante</b><small>{{ 'Présenter ma carte' if hub.card else 'Voir comment obtenir ma carte' }}</small></span></a>
-        {% if g.campus_test_time and hub.card %}<a class="ia-link" target="_blank" rel="noopener" href="{{ url_for('student_card_document', reference=hub.card, face='recto') }}">Aperçu de la carte · Spécimen</a>{% elif hub.wallet %}<a class="sw-wallet-badge" href="{{ url_for('student_card_wallet_bundle') }}"><img src="{{ url_for('static',filename='ajouter-a-cartes-apple.svg') }}" width="143" height="44" alt="Ajouter à Cartes Apple"></a>{% endif %}
-      </div>
+      {% set card_url = url_for('student_card_document',reference=hub.card,face='recto') if hub.card else prefix ~ '/espace/documents#ma-carte' %}
+      {% if hub.card and hub.wallet and not g.campus_test_time %}
+      <details class="ia-student-card">
+        <summary class="ia-item"><span class="ia-tile">{{ icon('card') }}</span><span><b>Ma carte étudiante</b><small>Présenter ou ajouter à Cartes</small></span>{{ icon('disclosure') }}</summary>
+        <div class="ia-card-actions">
+          <a class="ia-btn" target="_blank" rel="noopener" href="{{ card_url }}">Présenter ma carte {{ icon('arrow') }}</a>
+          <a class="sw-wallet-badge" href="{{ url_for('student_card_wallet_bundle') }}"><img src="{{ url_for('static',filename='ajouter-a-cartes-apple.svg') }}" width="143" height="44" alt="Ajouter à Cartes Apple"></a>
+        </div>
+      </details>
+      {% else %}
+      <a class="ia-item" target="_blank" rel="noopener" href="{{ card_url }}"><span class="ia-tile">{{ icon('card') }}</span><span><b>Ma carte étudiante</b><small>{{ 'Aperçu de la carte · Spécimen' if g.campus_test_time and hub.card else 'Présenter ma carte' if hub.card else 'Voir comment obtenir ma carte' }}</small></span></a>
+      {% endif %}
       <a class="ia-item" href="{{ url_for('student_certificate') if hub.documents else prefix ~ '/espace/documents' }}" {% if hub.documents %}target="_blank" rel="noopener"{% endif %}><span class="ia-tile">{{ icon('file') }}</span><span><b>Certificat de scolarité</b><small>{{ 'Ouvrir le spécimen' if g.campus_test_time else 'Ouvrir le PDF' if hub.documents else 'Après confirmation' }}</small></span></a>
       <a class="ia-item" target="_blank" rel="noopener" href="{{ url_for('student_calendar_document') if hub.calendar else prefix ~ '/espace/documents' }}"><span class="ia-tile">{{ icon('calendar') }}</span><span><b>Calendrier d’alternance</b><small>{{ 'Ouvrir le PDF · ' ~ hub.calendar.label if hub.calendar else 'Calendrier indisponible' }}</small></span></a>
     </div>

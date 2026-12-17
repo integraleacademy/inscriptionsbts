@@ -13,8 +13,16 @@
     </div>
     <div class="ia-row"><small>Ce relevé indique les absences et les retards de vos alternants pendant les cours.</small>
       <a class="ia-link" href="{{ attendance_csv_url }}?month={{ month }}">{{ icon('download') }} Exporter le relevé CSV</a></div>
-    {% else %}<h2>Absences et retards</h2><p>Le suivi des heures de formation commence le 1er janvier 2027.</p>
+    {% elif not history %}<h2>Absences et retards</h2><p>Le suivi des heures de formation commence le 1er janvier 2027.</p>
       {% if tracking_open %}<a class="ia-link" href="{{ company_home }}?tab=students">Voir le mois en cours</a>{% endif %}
+    {% endif %}
+    {% if history %}
+      {% if not show_attendance %}
+      {% from '_attendance_metrics.html' import period %}
+      <div class="ia-row"><h2>Absences et retards</h2><small>NetYParéo · {{ period(history) }}</small></div>
+      {{ figures(history.metrics) }}
+      {% endif %}
+      <a class="ia-link" href="{{ company_home }}?tab=attendance#historique">Voir l’historique de rentrée par alternant {{ icon('arrow') }}</a>
     {% endif %}
   </div>
   {% if memo_path %}{% include '_personal_memos.html' %}{% endif %}
@@ -32,7 +40,7 @@
       {% else %}<p>Aucune absence et aucun retard ce mois-ci.</p>{% endif %}{% endif %}
       <div class="ia-actions">
         <a class="ia-btn ia-primary" href="{{ company_home }}?tab=planning&amp;student={{ s.id }}">{{ icon('calendar') }} Voir le planning</a>
-        {% if show_attendance %}<a class="ia-btn" href="{{ company_home }}?tab=attendance&amp;student={{ s.id }}&amp;month={{ month }}">Absences et retards</a>{% endif %}
+        {% if show_attendance or (history and s.start_date<=history.asof) %}<a class="ia-btn" href="{{ company_home }}?tab=attendance&amp;student={{ s.id }}&amp;month={{ month }}">Absences et retards</a>{% endif %}
         {% if s.start_date<=day_iso %}<a class="ia-btn" href="{{ company_home }}?tab=results&amp;student={{ s.id }}">{{ icon('chart') }} Notes et bulletins</a>{% endif %}
         <a class="ia-link" target="_blank" rel="noopener" href="{{ planning_pdf_url }}?student={{ s.id }}">{{ icon('file') }} Semaine en PDF</a>
       </div>

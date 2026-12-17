@@ -6,6 +6,7 @@ Every route/export rechecks grants and account version. Admin writes are atomic.
 """
 import campus_rules
 from person_names import person_name
+from attendance_metrics import totals as attendance_totals
 from calendar import monthrange
 from contextlib import closing
 from datetime import date, datetime, timedelta, timezone
@@ -712,6 +713,8 @@ def register_company_portal(app, db_connect, send_mail, require_admin, upload_di
                 company = identity(conn)
                 if not company:
                     return redirect(url_for('company_login'))
+            if not conn.in_transaction:
+                conn.execute('BEGIN')
             students = linked_students(conn, company['id'])
             if tab=='results':
                 students = [s for s in students if s['start_date']<=today().isoformat()]
@@ -729,7 +732,12 @@ def register_company_portal(app, db_connect, send_mail, require_admin, upload_di
                                                   grant=selected_student,company_id=company['id'])
                 if request.args.get('document'):
                     return results
-            rows = [] if tab=='results' else attendance_rows(conn, start, end, [selected_student] if selected_student else students)
+            scope = [selected_student] if selected_student else students
+            history = None
+            if tab in ('students','attendance') and not (export_csv or pdf):
+                from school_history import employer_attendance
+                history = employer_attendance(conn,students if tab=='students' else scope,today().isoformat())
+            rows = [] if tab=='results' else attendance_rows(conn, start, end, scope)
             if tab=='students' and not (export_csv or pdf):
                 from portal_roles import employer_overview
                 if selected_student:
@@ -751,10 +759,11 @@ def register_company_portal(app, db_connect, send_mail, require_admin, upload_di
             for row in rows:
                 writer.writerow([safe(row[k]) for k in ('nom','prenom','bts','date','start','end','kind_label','minutes','justification_label')])
             return send_file(BytesIO(buffer.getvalue().encode('utf-8-sig')), mimetype='text/csv; charset=utf-8', as_attachment=True, download_name='absences-alternants-'+month+'.csv')
-        summary = dict(absences=sum(r['kind']=='absence' for r in rows), absent_minutes=sum(r['minutes'] for r in rows if r['kind']=='absence'),
-                       late_minutes=sum(r['minutes'] for r in rows if r['kind']=='late'), pending=sum(r['justification']=='pending' for r in rows))
+        metrics = attendance_totals(rows)
+        summary = dict(metrics=metrics, absences=metrics['absence']['count'], absent_minutes=metrics['absence']['minutes'],
+                       late_minutes=metrics['late']['minutes'], pending=sum(r['justification']=='pending' for r in rows))
         return page('company_dashboard.html', title='Mes alternants · Espace entreprise', company=company, students=students, selected=selected,
-                    company_preview=preview, results=results, day_iso=today().isoformat(), company_home=url_for('company_dashboard', **request.view_args),
+                    company_preview=preview, results=results, history=history, day_iso=today().isoformat(), company_home=url_for('company_dashboard', **request.view_args),
                     planning_pdf_url=url_for('company_planning_pdf', **request.view_args),
                     attendance_csv_url=url_for('company_attendance_csv', **request.view_args),
                     selected_student=selected_student, active_tab=tab, week=week, rows=rows, summary=summary, month=month, tracking_open=campus_rules.tracked(today().isoformat()), tracked_month=campus_rules.tracked(end), day_label=today().strftime("%d/%m/%Y"),
@@ -837,7 +846,7 @@ def register_company_portal(app, db_connect, send_mail, require_admin, upload_di
             from school_history import attendance_summary
             history = attendance_summary(conn, selected)
         return page('company_attendance.html', history=history, title='Absences et retards · Administration', students=students, rows=rows, month=month, selected=selected,
-                    edit=edit, error=error, today=today().isoformat(), kinds=KINDS, justifications=JUSTIFICATIONS, pending_evidence=pending_evidence), 400 if error else 200
+                    metrics=attendance_totals(rows), edit=edit, error=error, today=today().isoformat(), kinds=KINDS, justifications=JUSTIFICATIONS, pending_evidence=pending_evidence), 400 if error else 200
 
     @app.post('/admin/assiduite/<record_id>/supprimer')
     def admin_attendance_delete(record_id):

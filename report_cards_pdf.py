@@ -18,6 +18,7 @@ from reportlab.platypus import (BaseDocTemplate, Frame, Image, KeepTogether, Lon
                                PageTemplate, Paragraph, Spacer, Table, TableStyle)
 
 from report_cards import number
+from person_names import trainer_label, trainer_list
 from training_programs import BTS_LABELS
 
 NAVY, BLUE, MUTED = '#102B58', '#2352A5', '#4E617C'
@@ -151,7 +152,7 @@ def _results(student, detail):
             label = [_p(grade['subject'], 9.3, NAVY, True),
                      _p(grade['subject_weight'], 8.1, MUTED), _p(grade['title'], 9)]
             if grade['trainer']:
-                label.append(_p(grade['trainer'], 8.1, MUTED))
+                label.append(_p(trainer_label(grade['trainer']), 8.1, MUTED))
             rows.append([_p(_date(grade['day']), 8.6), label, _p(grade['coef_label'], 9, INK, False, TA_CENTER),
                          _p(grade['label'], 9, BLUE, True, TA_CENTER), _p(grade['comment'] or '—')])
     else:
@@ -159,7 +160,8 @@ def _results(student, detail):
             subject = row['subject']
             label = [_p(subject['name'], 9.5, NAVY, True)]
             if subject['trainers']:
-                label.append(_p(subject['trainers'], 8.2, MUTED))
+                # Older approved snapshots may still carry both display formats.
+                label.append(_p(trainer_list(subject['trainers'].split(', ')), 8.2, MUTED))
             rows.append([label, _p(row['count'], 9, MUTED, False, TA_CENTER),
                          _p(subject['shared_unit'] or subject['display_coef'], 9, INK, True, TA_CENTER),
                          _p(number(row['average']), 10, BLUE, True, TA_CENTER),
