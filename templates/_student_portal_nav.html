@@ -15,8 +15,9 @@
       {{ tab('devoirs-notes','Devoirs et notes','chart','grades') }}
       {{ tab('absences','Absences et retards','check','absences') }}
       {{ tab('entreprise','Mon entreprise','briefcase','company') }}
-      {{ tab('mot-de-passe','Mon compte','settings','account') }}
-      {% if g.student_preview %}<a class="student-portal-tab" href="{{ url_for('admin_candidate_sheet',cid=g.student_preview.candidate_id) }}">{{ icon('arrow-left') }}Retour à la fiche</a>
+      {% if not g.campus_test_time %}{{ tab('mot-de-passe','Mon compte','settings','account') }}{% endif %}
+      {% if g.campus_test_time %}<a class="student-portal-tab" href="/admin/tests">Quitter le test</a>
+      {% elif g.student_preview %}<a class="student-portal-tab" href="{{ url_for('admin_candidate_sheet',cid=g.student_preview.candidate_id) }}">{{ icon('arrow-left') }}Retour à la fiche</a>
       {% else %}
         {% if campus_store_id %}<a class="student-portal-tab" href="https://apps.apple.com/fr/app/id{{ campus_store_id }}">{{ icon('download') }}Télécharger sur l’App Store</a>{% endif %}
         <button type="button" class="student-portal-tab" data-install{% if campus_native %} hidden{% endif %}>{{ icon('download') }}Ajouter à l’écran d’accueil</button><small hidden data-install-help></small>

@@ -1,19 +1,48 @@
 <button type="button" class="ia-replay" hidden>✧ Revoir l’animation</button>
 <dialog id="ia-welcome" data-space="{{ welcome_role }}" aria-labelledby="ia-welcome-title">
-  <canvas aria-hidden="true"></canvas>
-  <div class="ia-mast">
-    <img src="{{ url_for('static',filename='academy-official-logo.png') }}" width="5906" height="1772" alt="Intégrale Academy">
-    <button type="button" aria-label="Passer l’introduction">Passer <span aria-hidden="true">×</span></button>
+  <div class="ia-launch-sky" aria-hidden="true">
+    <canvas class="ia-launch-skyArt"></canvas><canvas class="ia-launch-blueRibbon"></canvas>
+    <canvas class="ia-launch-goldRibbon"></canvas><canvas class="ia-launch-fireworks"></canvas>
   </div>
-  <div class="ia-salute">
-    <svg viewBox="0 0 100 100" aria-hidden="true">
-      <path pathLength="1" d='M24.5 94.9C24.6 94.9 26.1 94.2 27.9 93.5C41.9 87.9 54.6 78.5 62.2 67.9C65.4 63.4 69.3 55.5 70.7 50.5C71.3 48.5 71.8 46.5 71.8 46.1C71.8 45.5 71 45.3 67.1 44.7C48.6 41.9 31.6 34.1 20.4 23.4C14.1 17.5 8.8 9.9 6.2 3.4L5.4 1.1 7.9 3.4C14.2 9 19.2 13.2 23.4 16.1C44.5 31.1 66.1 38.3 84.9 36.6C87.8 36.3 90.2 36.2 90.3 36.3C90.6 36.5 89 42.9 87.7 46.9C82.8 61.8 73.6 74.2 61.5 82.3C51.3 89.2 41.2 92.7 26 94.9C25.1 95 24.4 95 24.5 94.9Z'/>
-      <path pathLength="1" d='M31.4 82.5C37.3 76.2 42.2 68.3 44.8 61C45.5 59.1 46 57.5 45.9 57.5C45.9 57.5 43.9 56.7 41.5 55.7C23 48.5 8.8 36.1 2.9 21.8C1.8 19.1 0.2 14.2 0.6 14.6C0.7 14.7 1.9 16.3 3.3 18.3C16 35.4 36.6 47.4 58.2 50.3L62.2 50.8 61.4 52.8C57.6 62.5 50 72.4 41.5 78.8C38.5 81 29.5 86 28.5 86C28.3 86 29.6 84.4 31.4 82.5Z'/>
-      <path pathLength="1" d='M75.3 30.7C72.3 30.2 64.2 28.3 63.5 27.8C62.7 27.3 65.3 24.3 68.6 21.8C73.9 17.7 79.4 16 86.1 16.3C90.9 16.6 94.3 17.5 97.4 19.6L99.6 21 98.4 21.2C95.5 21.8 93.4 24 92.5 27.6C92 29.3 91.7 29.7 90.5 30.2C88.7 31 79.1 31.3 75.3 30.7Z'/>
-    </svg>
-    <h2 id="ia-welcome-title"><em>Bienvenue</em>
-      <span>{{ {'student':'dans ton espace étudiant.', 'trainer':'dans votre espace formateur.', 'company':'dans votre espace entreprise.'}[welcome_role] }}</span>
-    </h2>
-    <button type="button" autofocus>Accéder à mon espace <span aria-hidden="true">→</span></button>
+  <svg class="ia-launch-flight" aria-hidden="true" focusable="false">
+    <defs>
+      <linearGradient id="ia-flight-gold" x2=".8" y2="1">
+        <stop stop-color="#fff8d9"/><stop offset=".48" stop-color="#ffde9a"/><stop offset="1" stop-color="#d5924a"/>
+      </linearGradient>
+      <radialGradient id="ia-flight-light"><stop stop-color="#fff7d6"/><stop offset=".23" stop-color="#ffd780" stop-opacity=".94"/><stop offset="1" stop-color="#ffaa48" stop-opacity="0"/></radialGradient>
+    </defs>
+    <path data-trail pathLength="1" fill="none" stroke="#ffdfa1" stroke-width="1.25" stroke-linecap="round" opacity="0"/>
+    <g data-dust fill="#ffdc9b" opacity="0">{% for i in range(10) %}<circle r="{{ 1.75 if i%3==0 else 0.8 }}"/>{% endfor %}</g>
+    <g data-bird fill="url(#ia-flight-gold)" fill-opacity="0">
+      <g stroke="#ffe0a2" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1" stroke-dashoffset="1">
+        <path pathLength="1" d="M24.5 94.9C24.6 94.9 26.1 94.2 27.9 93.5C41.9 87.9 54.6 78.5 62.2 67.9C65.4 63.4 69.3 55.5 70.7 50.5C71.3 48.5 71.8 46.5 71.8 46.1C71.8 45.5 71 45.3 67.1 44.7C48.6 41.9 31.6 34.1 20.4 23.4C14.1 17.5 8.8 9.9 6.2 3.4L5.4 1.1 7.9 3.4C14.2 9 19.2 13.2 23.4 16.1C44.5 31.1 66.1 38.3 84.9 36.6C87.8 36.3 90.2 36.2 90.3 36.3C90.6 36.5 89 42.9 87.7 46.9C82.8 61.8 73.6 74.2 61.5 82.3C51.3 89.2 41.2 92.7 26 94.9C25.1 95 24.4 95 24.5 94.9Z"/>
+        <path pathLength="1" d="M31.4 82.5C37.3 76.2 42.2 68.3 44.8 61C45.5 59.1 46 57.5 45.9 57.5C45.9 57.5 43.9 56.7 41.5 55.7C23 48.5 8.8 36.1 2.9 21.8C1.8 19.1 0.2 14.2 0.6 14.6C0.7 14.7 1.9 16.3 3.3 18.3C16 35.4 36.6 47.4 58.2 50.3L62.2 50.8 61.4 52.8C57.6 62.5 50 72.4 41.5 78.8C38.5 81 29.5 86 28.5 86C28.3 86 29.6 84.4 31.4 82.5Z"/>
+        <path pathLength="1" d="M75.3 30.7C72.3 30.2 64.2 28.3 63.5 27.8C62.7 27.3 65.3 24.3 68.6 21.8C73.9 17.7 79.4 16 86.1 16.3C90.9 16.6 94.3 17.5 97.4 19.6L99.6 21 98.4 21.2C95.5 21.8 93.4 24 92.5 27.6C92 29.3 91.7 29.7 90.5 30.2C88.7 31 79.1 31.3 75.3 30.7Z"/>
+      </g>
+      <g data-nib opacity="0" fill-opacity="1"><circle r="8" fill="url(#ia-flight-light)"/><circle r="1.35" fill="#fffbea"/></g>
+    </g>
+  </svg>
+  <div class="ia-launch-frame">
+    <div class="ia-launch-masthead">
+      <div class="ia-launch-brand">
+        <img class="ia-launch-logo" src="{{ url_for('static',filename='academy-official-logo.png') }}" width="5906" height="1772" alt="Intégrale Academy">
+        <svg class="ia-launch-landingCover" viewBox="0 0 5906 1772" aria-hidden="true">
+          <g transform="translate(400 530) scale(9.65)" fill="#272725" stroke="#272725" stroke-width=".55">
+        <path d="M24.5 94.9C24.6 94.9 26.1 94.2 27.9 93.5C41.9 87.9 54.6 78.5 62.2 67.9C65.4 63.4 69.3 55.5 70.7 50.5C71.3 48.5 71.8 46.5 71.8 46.1C71.8 45.5 71 45.3 67.1 44.7C48.6 41.9 31.6 34.1 20.4 23.4C14.1 17.5 8.8 9.9 6.2 3.4L5.4 1.1 7.9 3.4C14.2 9 19.2 13.2 23.4 16.1C44.5 31.1 66.1 38.3 84.9 36.6C87.8 36.3 90.2 36.2 90.3 36.3C90.6 36.5 89 42.9 87.7 46.9C82.8 61.8 73.6 74.2 61.5 82.3C51.3 89.2 41.2 92.7 26 94.9C25.1 95 24.4 95 24.5 94.9Z"/>
+        <path d="M31.4 82.5C37.3 76.2 42.2 68.3 44.8 61C45.5 59.1 46 57.5 45.9 57.5C45.9 57.5 43.9 56.7 41.5 55.7C23 48.5 8.8 36.1 2.9 21.8C1.8 19.1 0.2 14.2 0.6 14.6C0.7 14.7 1.9 16.3 3.3 18.3C16 35.4 36.6 47.4 58.2 50.3L62.2 50.8 61.4 52.8C57.6 62.5 50 72.4 41.5 78.8C38.5 81 29.5 86 28.5 86C28.3 86 29.6 84.4 31.4 82.5Z"/>
+        <path d="M75.3 30.7C72.3 30.2 64.2 28.3 63.5 27.8C62.7 27.3 65.3 24.3 68.6 21.8C73.9 17.7 79.4 16 86.1 16.3C90.9 16.6 94.3 17.5 97.4 19.6L99.6 21 98.4 21.2C95.5 21.8 93.4 24 92.5 27.6C92 29.3 91.7 29.7 90.5 30.2C88.7 31 79.1 31.3 75.3 30.7Z"/>
+          </g>
+        </svg>
+      </div>
+      <button type="button" class="ia-launch-skip" aria-label="Passer l’introduction">Passer <span class="ia-launch-cross" aria-hidden="true">×</span></button>
+    </div>
+    <div class="ia-launch-message">
+      <div class="ia-launch-ornament" aria-hidden="true"><i></i><b>✦</b><i></i></div>
+      <h2 class="ia-launch-title" id="ia-welcome-title">
+        <span class="ia-launch-wordLine"><span class="ia-launch-welcome">Bienvenue</span><i class="ia-launch-writingLight" aria-hidden="true"></i></span>
+        <span class="ia-launch-subtitle">{{ {'student':'dans ton espace étudiant.', 'trainer':'dans votre espace formateur.', 'company':'dans votre espace entreprise.'}[welcome_role] }}</span>
+      </h2>
+      <button class="ia-launch-discover" type="button" autofocus>Accéder à mon espace <span aria-hidden="true">→</span></button>
+    </div>
   </div>
 </dialog>

@@ -1,0 +1,34 @@
+{% extends 'base.html' %}
+{% from 'ui_icons.html' import icon %}
+{% block content %}
+<div class="tests-hub">
+  <header>
+    <p>BTS MOS &nbsp; / &nbsp; 1re année</p>
+    <h1>Profils de test</h1>
+    <div>Jeudi 21 janvier 2027, 10 h · Le cours de management se termine à 11 h.</div>
+  </header>
+  <div class="tests-grid">
+    {% for path,role,name,symbol,description in [
+      ('espace/mon-dossier','Étudiante','Camille LEROY','person','Consulter ses notes, son bulletin, ses absences et ses retards.'),
+      ('formateur','Formatrice','Lucie BERNARD','book','Faire l’appel, remplir le cahier de texte et publier les notes de Camille et de Noé MARTIN.'),
+      ('entreprise','Entreprise','Horizon Sécurité','briefcase','Vérifier le planning, les absences et les résultats de Camille depuis le compte de son employeur.')] %}
+    <a href="/admin/tests/{{ path }}">
+      <span>{{ icon(symbol) }} {{ role }}</span>
+      <strong>{{ name }}</strong>
+      <p>{{ description }}</p>
+      <b>Ouvrir l’espace {{ icon('arrow') }}</b>
+    </a>
+    {% endfor %}
+  </div>
+  <section>
+    <h2>Essayer le suivi d’une absence</h2>
+    <p>Dans l’espace de Lucie, ouvre <a href="/admin/tests/formateur/cours/cours-21#appel">l’appel de 9 h</a>. Indique que Camille est absente et valide. Consulte ensuite le relevé de <a href="/admin/tests/espace/absences">Camille</a> ou celui de <a href="/admin/tests/entreprise?tab=attendance">son entreprise</a>. Noé n’a pas d’entreprise et n’apparaît pas chez Horizon Sécurité.</p>
+    <p>Les essais sont partagés entre les administrateurs et conservés dans une base séparée. Les messages, services externes, dépôts de fichiers et cartes officielles sont désactivés.</p>
+    <details><summary>Réinitialiser les profils de test</summary>
+      <form method="post"><input type="hidden" name="token" value="{{ test_token }}">
+      <p>Les modifications apportées aux profils fictifs seront perdues pour toute l’équipe.</p>
+      <button type="submit">Rétablir les données de départ</button></form>
+    </details>
+  </section>
+</div>
+{% endblock %}

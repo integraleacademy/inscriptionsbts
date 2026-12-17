@@ -39,7 +39,7 @@ COURSE_FILE_LIMIT = 100 * 1024 * 1024
 
 
 def now_paris():
-    return datetime.now(PARIS)
+    return campus_rules.portal_time(PARIS)
 
 
 def stamp():
@@ -405,6 +405,8 @@ def state_for(conn, course, role, identity_id):
         call = dict(call) if call else dict(version=0, completed_at=None, updated_at=None)
         recorded = {row['candidate_id']: dict(row) for row in conn.execute('SELECT candidate_id,status,late_minutes FROM teaching_attendance WHERE course_id=?', (course['id'],))}
         call['students'] = [dict(s, **{k: v for k, v in recorded.get(s['id'], dict(status='present', late_minutes=0)).items() if k != 'candidate_id'}) for s in roster(conn, course)]
+        from trainer_companies import add_employers
+        add_employers(conn, call['students'], now_paris().date().isoformat())
         state.update(attendance=call, topics=topics_for(conn, course))
     return state
 

@@ -1,7 +1,7 @@
 <div class="ia-home ia-teacher">
   <header class="ia-welcome"><div><h1>Bonjour {{ first_name(trainer.prenom) }}<span>.</span></h1>
     <p>Espace formateur · {{ portal_today.today_label|capitalize }} · Heure de Paris</p></div>
-    {% if not trainer_admin_preview %}<form method="post" action="{{ url_for('trainer_logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="ia-btn">{{ icon('arrow') }} Me déconnecter</button></form>{% endif %}
+    {% if not trainer_admin_preview and not g.campus_test_time %}<form method="post" action="{{ url_for('trainer_logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="ia-btn">{{ icon('arrow') }} Me déconnecter</button></form>{% endif %}
   </header>
   <div class="ia-layout">
     <div class="ia-aside">
@@ -25,7 +25,7 @@
         <div class="ia-time">{{ icon('clock') }} {{ c.start }} – {{ c.end }} · {{ c.live_label or 'Terminé' }}</div>
         <h3>{{ c.display_subject_name }}</h3>
         <p>{{ c.promotion_names|join(' · ') }} · {{ c.room_name or 'Salle à confirmer' }}</p>
-        {% for issue in c.warnings if issue.code!='room_missing' %}<small>{{ issue.message }}</small>{% endfor %}
+        {% for issue in c.warnings if issue.code!='room_missing' and not (issue.code=='room_unconfirmed' and not c.room_name) %}<small>{{ issue.message }}</small>{% endfor %}
         {% if c.title and c.title!=c.display_subject_name %}<p>{{ c.title }}</p>{% endif %}
         {% if c.kind!='event' %}<div class="ia-actions">
           {% if overview.tracking_open %}
@@ -46,13 +46,6 @@
       </div>{% elif not overview.count %}<p>Vous n’avez pas encore de classe attribuée.</p>
       {% elif not overview.next %}<p>Aucun autre cours n’est programmé pour le moment.</p>{% endif %}
     </section>
-      <section class="ia-box">
-        <h2>Accès rapides</h2>
-        <a class="ia-item" href="/formateur/devoirs-notes"><span class="ia-tile">{{ icon('chart') }}</span><span><b>Devoirs et notes</b><small>Créer un devoir et saisir les notes</small></span>{{ icon('arrow') }}</a>
-        <a class="ia-item" href="/formateur/appreciations"><span class="ia-tile ia-amber">{{ icon('edit') }}</span><span><b>Appréciations</b><small>Rédiger les appréciations du bulletin</small></span>{{ icon('arrow') }}</a>
-        <a class="ia-item" href="/formateur/indisponibilites"><span class="ia-tile">{{ icon('calendar') }}</span><b>Mes indisponibilités</b>{{ icon('arrow') }}</a>
-        <a class="ia-item" href="#trainer-roster-title"><span class="ia-tile">{{ icon('person') }}</span><span><b>{{ total_students }} étudiant{{ 's' if total_students!=1 }} confirmé{{ 's' if total_students!=1 }}</b><small>{{ overview.count }} promotion{{ 's' if overview.count!=1 }} active{{ 's' if overview.count!=1 }}</small></span>{{ icon('arrow') }}</a>
-      </section>
     </div>
     <div class="ia-aside">
       <section class="ia-box tr-tasks">
@@ -68,11 +61,11 @@
         {% if not calls and not overview.marks and not overview.appraisals %}<p class="ia-clear">{{ icon('check') }} Aucune évaluation ou appréciation en attente.</p>{% endif %}
       </section>
       <section class="ia-box">
-        {% if overview.tracking_open %}<div class="ia-row"><h2>Cahiers à compléter</h2><span class="ia-number">{{ overview.waiting|length }}</span></div>
+        {% if overview.tracking_open %}<div class="ia-row"><h2>Cahier de texte à compléter</h2><span class="ia-number">{{ overview.waiting|length }}</span></div>
         <small>Cours terminés ces sept derniers jours</small>
         {% for c in overview.waiting[:3] %}<a class="ia-item" href="/formateur/cours/{{ c.id }}#cahier"><span class="ia-tile ia-amber">{{ icon('book') }}</span><span><b>{{ c.display_subject_name }}</b><small>{{ c.date_label|capitalize }} · {{ c.start }}</small></span>{{ icon('arrow') }}</a>
-        {% else %}<p class="ia-clear">{{ icon('check') }} Aucun cahier en attente</p>{% endfor %}
-        {% if overview.waiting|length>3 %}<details><summary>Voir les autres cahiers</summary>{% for c in overview.waiting[3:] %}<a class="ia-item" href="/formateur/cours/{{ c.id }}#cahier">{{ c.date_label }} · {{ c.display_subject_name }} · {{ c.start }}</a>{% endfor %}</details>{% endif %}
+        {% else %}<p class="ia-clear">{{ icon('check') }} Aucun cahier de texte en attente</p>{% endfor %}
+        {% if overview.waiting|length>3 %}<details><summary>Voir les autres cahiers de texte</summary>{% for c in overview.waiting[3:] %}<a class="ia-item" href="/formateur/cours/{{ c.id }}#cahier">{{ c.date_label }} · {{ c.display_subject_name }} · {{ c.start }}</a>{% endfor %}</details>{% endif %}
         {% else %}<h2>Appel et cahier de texte</h2><p>À partir du 1er janvier 2027, ouvrez le cours pour faire l’appel et remplir le cahier de texte.</p>{% endif %}
       </section>
 

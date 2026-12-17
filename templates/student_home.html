@@ -36,7 +36,7 @@
             {% if c.kind!='event' %}<p>{{ c.trainer_name }} · {{ 'Visioconférence' if row.mode=='distanciel' else c.room_name or 'Salle à confirmer' }}</p>
             {% if c.attendance_status in ('present','late','absent') %}<span class="study-badge attendance-{{ c.attendance_status }}">{{ c.attendance_label }}{% if c.late_minutes %} · {{ c.late_minutes }} min{% endif %}</span>{% endif %}
             {% if c.is_shared %}<small>Cours commun</small>{% endif %}
-            {% for issue in c.warnings if issue.code!='room_missing' and not (row.mode=='distanciel' and issue.code=='room_unconfirmed') %}<small>{{ issue.message }}</small>{% endfor %}
+            {% for issue in c.warnings if issue.code!='room_missing' and not (issue.code=='room_unconfirmed' and (row.mode=='distanciel' or not c.room_name)) %}<small>{{ issue.message }}</small>{% endfor %}
             <div class="ia-actions">
               {% if c.zoom_url %}<a href="{{ c.zoom_url }}" target="_blank" rel="noopener noreferrer" class="ia-btn ia-gold" data-zoom>{{ icon('video') }} Rejoindre sur Zoom</a>{% if c.zoom_code %}<small>Code d’accès <b>{{ c.zoom_code }}</b></small>{% endif %}{% elif row.mode=='distanciel' and d.date>=timetable.today %}<small>Lien Zoom non renseigné</small>{% endif %}
               <a class="ia-link" href="{{ prefix }}/espace/cours/{{ c.id }}">{{ 'Cahier de texte et devoirs' if hub.tracking_open and c.date>='2027-01-01' else 'Voir le cours' }} {{ icon('arrow') }}</a>
@@ -89,10 +89,12 @@
   <section class="ia-box sw-home-documents">
     <div class="ia-row"><h2>Mes documents</h2><a class="ia-link" href="{{ prefix }}/espace/documents">Tout voir {{ icon('arrow') }}</a></div>
     <div class="ia-quick">
-      <a class="ia-item" href="{{ url_for('student_card_document',reference=hub.card,face='recto') if hub.card else prefix ~ '/espace/documents#ma-carte' }}"><span class="ia-tile">{{ icon('card') }}</span><span><b>Ma carte étudiante</b><small>{{ 'Présenter ma carte' if hub.card else 'Voir comment obtenir ma carte' }}</small></span></a>
-      <a class="ia-item" href="{{ url_for('student_certificate') if hub.documents else prefix ~ '/espace/documents' }}" {% if hub.documents %}target="_blank" rel="noopener"{% endif %}><span class="ia-tile">{{ icon('file') }}</span><span><b>Certificat de scolarité</b><small>{{ 'Ouvrir le PDF' if hub.documents else 'Après confirmation' }}</small></span></a>
+      <div class="ia-student-card">
+        <a class="ia-item" href="{{ url_for('student_card_document',reference=hub.card,face='recto') if hub.card else prefix ~ '/espace/documents#ma-carte' }}"><span class="ia-tile">{{ icon('card') }}</span><span><b>Ma carte étudiante</b><small>{{ 'Présenter ma carte' if hub.card else 'Voir comment obtenir ma carte' }}</small></span></a>
+        {% if hub.wallet %}<a class="sw-wallet-badge" href="{{ url_for('student_card_wallet_bundle') }}"><img src="{{ url_for('static',filename='ajouter-a-cartes-apple.svg') }}" width="143" height="44" alt="Ajouter à Cartes Apple"></a>{% endif %}
+      </div>
+      <a class="ia-item" href="{{ url_for('student_certificate') if hub.documents and not g.campus_test_time else prefix ~ '/espace/documents' }}" {% if hub.documents %}target="_blank" rel="noopener"{% endif %}><span class="ia-tile">{{ icon('file') }}</span><span><b>Certificat de scolarité</b><small>{{ 'Indisponible en test' if g.campus_test_time else 'Ouvrir le PDF' if hub.documents else 'Après confirmation' }}</small></span></a>
       <a class="ia-item" href="{{ url_for('student_calendar_document',download=1) if hub.calendar else prefix ~ '/espace/documents' }}"><span class="ia-tile">{{ icon('calendar') }}</span><span><b>Calendrier d’alternance</b><small>{{ 'Télécharger le PDF · ' ~ hub.calendar.label if hub.calendar else 'Calendrier indisponible' }}</small></span></a>
-      {% if hub.wallet %}<a class="ia-item sw-wallet-badge" href="{{ url_for('student_card_wallet_bundle') }}"><img src="{{ url_for('static',filename='ajouter-a-cartes-apple.svg') }}" width="143" height="44" alt="Ajouter à Cartes Apple"></a>{% endif %}
     </div>
     {% if hub.calendar and hub.calendar.note %}<small>{{ hub.calendar.note }}</small>{% endif %}
   </section>
@@ -126,6 +128,6 @@
   <details class="ia-box" id="profil"><summary><span class="ia-initials">{{ person_initials(row.nom,row.prenom) }}</span> Mon dossier {{ icon('chevron-down') }}</summary>
     <p>{{ program_name(row.bts) }} · Rentrée {{ year }} · {{ labels.get(statut,'Dossier en cours') }}</p>
     <p>{{ row.numero_dossier or 'Numéro en cours d’attribution' }} · {{ row.email }}</p>
-    <a class="ia-link" href="{{ prefix }}/espace/mot-de-passe">Mon compte {{ icon('arrow') }}</a>
+    {% if not g.campus_test_time %}<a class="ia-link" href="{{ prefix }}/espace/mot-de-passe">Mon compte {{ icon('arrow') }}</a>{% endif %}
   </details>
 </div>

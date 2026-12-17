@@ -257,14 +257,14 @@ def test_trainer_sees_current_call_and_only_own_missing_journals(trainer_home,mo
     monkeypatch.setattr(pp,'_now_paris',lambda:now)
     monkeypatch.setattr(portal_roles,'_now_paris',lambda:now)
     page=c.get('/formateur').text
-    assert 'Faire l’appel' in page and 'Aucun cahier en attente' in page
+    assert 'Faire l’appel' in page and 'Aucun cahier de texte en attente' in page
     assert '/formateur/cours/course#appel' in page and 'zoom.us' not in page
     now+=timedelta(hours=1)
     assert 'Faire l’appel' not in c.get('/formateur').text
-    assert 'Aucun cahier en attente' not in c.get('/formateur').text
+    assert 'Aucun cahier de texte en attente' not in c.get('/formateur').text
     with application.db() as conn:
         conn.execute("INSERT INTO teaching_journals VALUES('course','Synthèse','[]',1,'now','t1')")
-    assert 'Aucun cahier en attente' in c.get('/formateur').text
+    assert 'Aucun cahier de texte en attente' in c.get('/formateur').text
 
 
 def test_employer_enrollment_and_month_filter(env,monkeypatch):
@@ -353,7 +353,7 @@ def test_upcoming_lesson_without_teaching_today(trainer_home,monkeypatch):
     html = c.get('/formateur').text
     assert 'Aucun cours aujourd’hui' in html and 'Votre prochain cours' in html
     assert '26 octobre 2026' in html and '/formateur/planning?date=2026-10-26' in html
-    assert 'Faire l’appel' not in html and 'Cahiers à compléter' not in html
+    assert 'Faire l’appel' not in html and 'Cahier de texte à compléter' not in html
     assert 'data-space="trainer"' in html
     assert 'campus.zoom.us' not in html and '010101' not in c.get('/formateur/cours/course').text
 

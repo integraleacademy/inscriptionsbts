@@ -113,6 +113,8 @@ def register_student_documents(app, db_connect, upload_dir):
             raise ValueError('L’équipe doit compléter tes informations avant de rendre ta carte disponible. Contacte l’école.') from None
 
     def availability(row):
+        if getattr(g, 'campus_test_time', None):
+            return 'Profil fictif', 'La carte officielle et son ajout à Cartes Apple sont désactivés pour ce profil fictif.', None
         message = enrollment_message(row)
         certificate_error = card_error = message
         card = None

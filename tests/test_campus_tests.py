@@ -1,0 +1,135 @@
+"""Exercise the same portal routes as users, with two disjoint databases."""
+from contextlib import closing
+from io import BytesIO
+from pathlib import Path
+import sqlite3
+
+from bs4 import BeautifulSoup
+from pypdf import PdfReader
+import pytest
+
+from test_admissions_2027 import application, auth, client, seed
+from trainer_companies import add_employers
+
+ROOT = '/admin/tests'
+CALL = ROOT+'/formateur/cours/cours-21'
+GRADE = ROOT+'/formateur/devoirs-notes/devoir-5'
+
+
+@pytest.fixture
+def campus(client, monkeypatch):
+    monkeypatch.setattr(application.app, 'secret_key', 'fixture-for-campus-only')
+    auth(client)
+    seed(2026, 'unrelated')
+    response = client.get(ROOT)
+    assert response.status_code == 200 and 'no-store' in response.headers['Cache-Control']
+    assert 'Contrats d’apprentissage' not in response.text
+    with client.session_transaction() as session:
+        token = session['_school_test_token']
+    yield client, {'X-CSRF-Token':token}
+    with client.session_transaction() as session:
+        assert session['admin_ok'] and not any(k in session for k in ('_student_auth','_trainer_auth','_company_auth'))
+    with closing(application.db()) as db:
+        assert [r[0] for r in db.execute('SELECT id FROM candidats')] == ['unrelated']
+        if db.execute("SELECT 1 FROM sqlite_master WHERE name='trainers'").fetchone():
+            assert not db.execute("SELECT id FROM trainers WHERE id='lucie'").fetchall()
+
+
+def test_no_unauthenticated_or_public_testing(client):
+    assert client.get(ROOT).status_code == 302
+    assert client.get(CALL).status_code == 403
+    assert client.post(ROOT).status_code == 403
+    assert not list(Path(application.DATA_DIR).glob('campus-tests*'))
+
+
+def test_scope_and_write_guards(campus):
+    c, headers = campus
+    for url in ('/formateur','/espace/mon-dossier','/entreprise','/formateur/appreciations',
+                '/espace/documents','/formateur/indisponibilites','/formateur/devoirs-notes'):
+        r = c.get(ROOT+url,follow_redirects=True)
+        assert r.status_code == 200 and 'unrelated' not in r.text
+        page = BeautifulSoup(r.data,'html.parser')
+        links = page.select('.ia-shortcuts nav a')
+        assert len(links)>=4 and all(a['href'].startswith(ROOT+'/') for a in links)
+        assert page.select_one('[data-test-root]') and page.select_one('.academy-sigle img')['src'].endswith('academy-official-logo.png')
+    assert c.get(ROOT+'/entreprise?tab=results&student=noe').status_code==404
+    assert c.get(ROOT+'/admin').status_code==404
+    assert c.post(CALL+'/appel',json={}).status_code==403
+    assert c.post(CALL+'/assistant',headers=headers,json={}).status_code==403
+    assert c.post(ROOT+'/formateur/appreciations/proposer',headers=headers,json={}).status_code==403
+    assert c.post(ROOT+'/espace/documents',headers=headers,json={}).status_code==403
+    assert c.post(ROOT,data={'token':'wrong'}).status_code==403
+
+
+def visible(response):
+    return ' '.join(BeautifulSoup(response.data,'html.parser').stripped_strings)
+
+
+def test_attendance_grades_and_reset_for_all_three_spaces(campus):
+    c, headers = campus
+    r = c.get(CALL+'/state').json['attendance']
+    assert r['version']==0
+    by_id={s['id']:s['employer'] for s in r['students']}
+    assert by_id['camille']['name']=='Horizon Sécurité' and by_id['camille']['tutor']=='Alex Lemaire'
+    assert by_id['noe']['state']=='none'
+    assert 'Horizon Sécurité' in c.get(ROOT+'/formateur').text
+    response=c.post(CALL+'/appel',headers=headers,json=dict(version=0,students=[
+        dict(id='camille',status='absent',late_minutes=0),dict(id='noe',status='present',late_minutes=0)]))
+    assert response.status_code==200 and response.json['attendance']['version']==1
+    assert '3 absences enregistrées' in visible(c.get(ROOT+'/entreprise?tab=attendance'))
+    assert '6 h 00' in visible(c.get(ROOT+'/espace/absences'))
+    course=c.get(ROOT+'/espace/cours/cours-21')
+    assert course.status_code==200 and 'Noé' not in course.text
+    grade=c.get(GRADE+'/state').json['item']
+    response=c.post(GRADE+'/notes',headers=headers,json=dict(version=grade['version'],students=[
+        dict(id='camille',score=18,status='graded',comment='Excellent exemple'),
+        dict(id='noe',score=11,status='graded',comment='Avis privé')]))
+    assert response.status_code==200
+    for url in ('/espace/resultats','/entreprise?tab=results'):
+        page=c.get(ROOT+url).text
+        assert 'Excellent exemple' in page and 'Avis privé' not in page
+        assert '15,25' in page
+    pdf=c.get(ROOT+'/espace/resultats?semestre=1&document=bulletin.pdf')
+    assert pdf.status_code==200 and pdf.mimetype=='application/pdf'
+    for page in PdfReader(BytesIO(pdf.data)).pages:
+        assert 'DOCUMENT FICTIF' in page.extract_text()
+    assert c.post(ROOT,data={'token':headers['X-CSRF-Token']}).status_code==303
+    assert c.get(CALL+'/state').json['attendance']['version']==0
+    assert '2 absences enregistrées' in visible(c.get(ROOT+'/entreprise?tab=attendance'))
+    assert '14,5' in c.get(ROOT+'/espace/resultats').text
+
+
+def test_active_future_and_expired_employers():
+    with closing(sqlite3.connect(':memory:')) as conn:
+        conn.executescript("""
+            CREATE TABLE companies(id,name,active,email);
+            CREATE TABLE company_students(candidate_id,company_id,start_date,end_date,tutor);
+            INSERT INTO companies VALUES('one','Employer',1,'private'),('two','Other',0,'private');
+            INSERT INTO company_students VALUES
+                ('active','one','2026-04-04','2027-01-21','Tutor'),
+                ('future','one','2027-02-01',NULL,'Tutor'),
+                ('expired','one','2026-04-04','2027-01-20','Tutor'),
+                ('disabled','two','2026-04-04',NULL,'Tutor'),
+                ('outside','one','2026-04-04',NULL,'Secret');
+        """)
+        roster = [dict(id=i) for i in ('active','future','expired','disabled','unknown')]
+        add_employers(conn, roster, '2027-01-21')
+        assert [r['employer']['state'] for r in roster]==['active','future','none','active','none']
+        assert 'Secret' not in str(roster) and 'private' not in str(roster)
+
+
+def test_checked_contract_without_portal_link(client):
+    from opco_fixtures import account, contract
+    seed(2026, 'cam')
+    with closing(application.db()) as db:
+        account(db)
+        contract(db, 'cam', employer_name='Horizon', employer_email='private@example.invalid')
+        contract(db, 'cam', employer_name='Terminated', rupture_notice=True)
+        contract(db, 'cam', employer_name='Mismatch', apprentice_last_name='Different')
+        rows = [dict(id='cam')]
+        add_employers(db, rows, '2027-01-21')
+        assert rows[0]['employer']['name']=='Horizon'
+        assert 'private' not in str(rows)
+        contract(db, 'cam', employer_name='Two employers')
+        add_employers(db, rows, '2027-01-21')
+        assert rows[0]['employer']['state']=='check'

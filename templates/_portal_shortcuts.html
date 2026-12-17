@@ -1,0 +1,20 @@
+{% if has_student_navigation %}
+  {% set root=(g.student_preview_prefix or '') ~ '/espace' %}
+  {% set links=[('/planning','Mon planning','calendar'),('/devoirs-notes','Devoirs et notes','book'),('/resultats','Mes résultats','chart'),('/absences','Absences et retards','clock'),('/documents#ma-carte','Ma carte étudiante','card'),('/entreprise','Mon entreprise','briefcase')] %}
+{% elif is_trainer_portal %}
+  {% set root='/formateur' %}
+  {% set links=[('/planning','Mon planning','calendar'),('/pedagogie','Appel et cahier de texte','book'),('/devoirs-notes','Devoirs et notes','chart'),('/appreciations','Appréciations','edit'),('/indisponibilites','Mes indisponibilités','clock'),('#trainer-roster-title','Mes étudiants et leurs entreprises','person')] %}
+{% else %}
+  {% set root=company_home %}
+  {% set student_arg='&student=' ~ (selected|urlencode) if selected else '' %}
+  {% set result_arg=student_arg if selected_student and selected_student.start_date<=day_iso else '' %}
+  {% set links=[('?tab=students','Mes alternants','person'),('?tab=planning' ~ student_arg,'Planning','calendar'),('?tab=attendance' ~ student_arg,'Absences et retards','clock'),('?tab=results' ~ result_arg,'Notes et bulletins','chart')] %}
+{% endif %}
+<details class="ia-shortcuts" data-dropdown>
+  <summary aria-label="Accès rapides" title="Accès rapides">{{ icon('grid') }}<span>Accès rapides</span>{{ icon('chevron-down') }}</summary>
+  <nav class="ia-pop" aria-label="Accès rapides">
+    {% for path,label,symbol in links %}
+      <a href="{{ root }}{{ path }}">{{ icon(symbol) }} {{ label }}</a>
+    {% endfor %}
+  </nav>
+</details>

@@ -1,0 +1,25 @@
+.tests-hub{max-width:1120px;margin:12px auto;font:15px/1.6 system-ui,sans-serif;color:#314660}
+.tests-hub header{margin-bottom:26px}
+.tests-hub header p{color:#81602d;font-size:12px;font-weight:800;letter-spacing:.13em;margin:0}
+.tests-hub h1,.tests-hub h2{color:#172e4a;letter-spacing:-.04em;margin:0 0 8px;line-height:1.2}
+.tests-hub h1{font-size:clamp(28px,4vw,44px)}
+.tests-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:16px}
+.tests-grid>a,.tests-hub section{padding:24px;border:1px solid #dfe5ec;background:white;color:inherit;border-radius:18px}
+.tests-grid>a{display:flex;flex-direction:column;text-decoration:none;transition:box-shadow .16s,border-color .16s}
+.tests-grid>a:hover,.tests-grid>a:focus-visible{border-color:#b18947;box-shadow:0 5px 16px #1634540d}
+.tests-grid a span,.tests-grid b{display:flex;align-items:center;gap:9px;color:#285289;font-size:14px;font-weight:700}
+.tests-grid a span .ui-icon{padding:10px;box-sizing:content-box;background:#edf4fc;border-radius:12px}
+.tests-grid a:nth-child(2) span .ui-icon{background:#fff1d2;color:#8f5c13}
+.tests-grid a:nth-child(3) span .ui-icon{background:#def6eb;color:#09644b}
+.tests-grid strong{font-size:21px;color:#1b324d;margin-top:22px}
+.tests-grid p{margin:6px 0 24px}
+.tests-grid b{margin-top:auto}
+.tests-hub section{margin-top:22px}
+.tests-hub section h2{font-size:21px}
+.tests-hub section a{color:#2058a0;text-decoration:underline}
+.tests-hub summary{cursor:pointer;font-weight:700}
+.tests-hub button{background:#233b5b;padding:12px 16px;border:0;border-radius:10px;color:white;cursor:pointer}
+.ia-test-bar{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 16px;background:#fff2cd;padding:8px 12px;color:#473b24;font:600 13px/1.4 system-ui,sans-serif}
+.ia-test-bar a{color:inherit;text-decoration:underline;text-underline-offset:3px;padding:4px 0}
+.ia-test-bar a[aria-current]{text-decoration:none;font-weight:850}
+body[data-test-root] :is(.teach-ai,.teach-upload,.trp-assist,.ia-adviser,.bts-contact,[data-book],.sw-school-document-actions,[data-install],.sw-help,[href^="mailto:"],[href^="tel:"]){display:none!important}

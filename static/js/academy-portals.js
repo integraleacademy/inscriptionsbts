@@ -73,7 +73,7 @@
   const choices = all('[data-day]');
   function clock() {
     if (document.hidden) return;
-    const now = Date.now();
+    const now = Date.parse(document.body.dataset.testClock) || Date.now();
     const visible = panels.find(p => !p.hidden);
     if (visible) {
       const lessons = all('[data-lesson]',visible);
@@ -227,7 +227,7 @@
       }
     } catch { /* The booking link remains usable when the calendar is unavailable. */ }
   }
-  if (rdv) appointment();
+  if (rdv && !document.body.dataset.testRoot) appointment();
 
   if (!live) return;
   const install = one('[data-install]');

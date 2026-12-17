@@ -382,3 +382,48 @@ body.academy-ui.ia-portal {
   .ia-portal .ia-greeting{gap:12px}
   .ia-portal #main-content .ia-greeting .ia-initials{width:50px;height:50px;font-size:16px}
 }
+
+/* Header shortcuts, shared across every page of each private portal. */
+.ia-portal #academy-header .ia-shortcuts{position:relative;order:4;flex:none;margin:0;border:0;background:none;padding:0}
+.ia-portal #academy-header .ia-shortcuts summary{
+  display:flex;align-items:center;gap:8px;cursor:pointer;background:#fff1cf;color:#172e4a;
+  border-radius:24px;padding:0 15px;height:42px;white-space:nowrap;font:750 13px/1 system-ui,sans-serif
+}
+.ia-portal #academy-header .ia-shortcuts summary:hover,.ia-portal #academy-header .ia-shortcuts[open] summary{background:#ffdf98}
+.ia-portal #academy-header .ia-shortcuts .ui-icon{height:18px;width:18px;flex:none}
+.ia-portal #academy-header .ia-shortcuts .ia-pop a{display:flex;align-items:center;gap:12px;color:#213b58;font-weight:650;text-decoration:none;padding:11px;border-radius:10px}
+.ia-portal #academy-header .ia-shortcuts .ia-pop a:hover{background:#eef4fa}
+.ia-portal #academy-header .ia-shortcuts .ia-pop a .ui-icon{color:#496d90}
+.ia-portal #main-content .ia-quick{align-items:start}
+.ia-portal .ia-student-card,.ia-portal .sw-wallet-under-card{display:flex;flex-direction:column;align-items:flex-start;gap:10px}
+.ia-portal .ia-student-card>a.ia-item{width:100%}
+.ia-portal #main-content .ia-student-card a.sw-wallet-badge{align-self:center;display:inline-flex;width:143px;max-width:100%;margin:0;background:none}
+.ia-portal .sw-wallet-under-card{margin-top:12px;align-items:center}
+.ia-portal .sw-wallet-under-card p{text-align:center}
+.ia-portal .trainer-roster-filters{flex-wrap:wrap}
+.ia-portal .trainer-roster-filters label{max-width:100%;min-width:0}
+.ia-portal .tr-company,.ia-portal .tr-employer{white-space:normal;overflow-wrap:anywhere}
+.ia-portal .tr-company small{display:block;color:#546981;font-size:12px;margin:4px 0}
+.ia-portal .tr-employer{font-size:13px;font-weight:750;color:#116649}
+.ia-portal .tr-employer:not(.active){color:#865813}
+.ia-portal .tr-gallery-employer{display:none}
+.ia-portal .tr-gallery .tr-gallery-employer{display:block;margin:6px 0;font-size:12px}
+@media(max-width:960px){
+  .ia-portal #academy-header .academy-header-actions .sw-kicker{display:none}
+  .ia-portal #academy-header .ia-shortcuts summary{padding:0 12px}
+  .ia-portal #academy-header .ia-shortcuts summary svg:last-child{display:none}
+}
+@media(max-width:760px){
+  .ia-portal #academy-header .ia-shortcuts summary{width:42px;justify-content:center;padding:0}
+  .ia-portal #academy-header .ia-shortcuts summary span{display:none}
+  .ia-portal #academy-header .ia-shortcuts .ia-pop{position:fixed;inset:72px 10px auto;width:auto}
+  .ia-portal #academy-header .academy-account-toggle{width:42px;height:42px;min-height:0;padding:0}
+  .ia-portal #academy-header .academy-account-toggle .ui-icon{display:block}
+  .ia-portal #academy-header .academy-account-toggle span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  .ia-portal #academy-header .academy-account-panel{position:fixed;inset:72px 10px auto;width:auto}
+  .ia-portal #main-content .trainer-students-table td.tr-company:before{content:'ENTREPRISE'}
+}
+@media(max-width:385px){
+  .ia-portal #academy-header .ia-tools .ia-profile{display:none}
+}
+.ia-portal #main-content [data-student-row][hidden],.ia-portal #main-content [data-promotion-roster][hidden]{display:none!important}

@@ -39,7 +39,7 @@
     {% endif %}
     {% endif %}
     {% if promotions %}
-    <div class="trainer-roster-filters trainer-promotion-filters"><label class="trainer-roster-search">Rechercher<input type="search" id="trainer-student-search" autocomplete="off" placeholder="Nom, prénom ou e-mail"></label><label class="trainer-roster-promotion">Promotion<select id="trainer-student-promotion"><option value="">Toutes mes promotions</option>{% for promotion in promotions %}<option value="{{ promotion.id }}" {% if selected_promotion|string == promotion.id|string %}selected{% endif %}>{{ promotion.nom }}</option>{% endfor %}</select></label><button type="button" class="trainer-button" id="trainer-student-reset">Réinitialiser</button></div>
+    <div class="trainer-roster-filters trainer-promotion-filters"><label class="trainer-roster-search">Rechercher<input type="search" id="trainer-student-search" autocomplete="off" placeholder="Nom, prénom, entreprise ou e-mail"></label><label class="trainer-roster-promotion">Promotion<select id="trainer-student-promotion"><option value="">Toutes mes promotions</option>{% for promotion in promotions %}<option value="{{ promotion.id }}" {% if selected_promotion|string == promotion.id|string %}selected{% endif %}>{{ promotion.nom }}</option>{% endfor %}</select></label><label>Entreprise<select id="trainer-employer-filter"><option value="">Tous les étudiants</option><option value="active">Avec entreprise</option><option value="none">Sans entreprise renseignée</option><option value="future">Entreprise à venir</option><option value="check">À vérifier</option></select></label><button type="button" class="trainer-button" id="trainer-student-reset">Réinitialiser</button></div>
     {% endif %}
     {% if students %}
       {% for promotion in promotions %}
@@ -47,12 +47,18 @@
       {% if group_students %}
       <section class="trainer-promotion-roster" data-promotion-roster aria-label="Étudiants de {{ promotion.nom }}">
         <div class="trainer-promotion-roster-title"><div><h3>{{ promotion.nom }}</h3><p>{{ program_name(promotion.bts) }} · {{ ('1re année' if promotion.niveau == 1 else '2e année') if promotion.niveau else 'Niveau à compléter' }} · Rentrée {{ promotion.rentree_annee }}</p></div><span data-promotion-result>{{ group_students|length }} étudiant{{ 's' if group_students|length != 1 else '' }}</span></div>
-        <div class="trainer-table-wrap"><table class="trainer-table trainer-students-table"><thead><tr><th scope="col">Étudiant</th><th scope="col">BTS & rentrée</th><th scope="col">Format</th><th scope="col">Coordonnées</th><th scope="col">Inscription</th></tr></thead><tbody>
+        <div class="trainer-table-wrap"><table class="trainer-table trainer-students-table"><thead><tr><th scope="col">Étudiant</th><th scope="col">BTS & rentrée</th><th scope="col">Format</th><th scope="col">Coordonnées</th><th scope="col">Entreprise</th></tr></thead><tbody>
         {% for student in group_students %}
-        <tr data-student-row data-promotion="{{ promotion.id }}" data-search="{{ person_name(student.nom,student.prenom) }} {{ student.email or '' }}">
-          <td><div class="trainer-person"><span class="trainer-avatar trainer-student-avatar" aria-hidden="true"><span>{{ person_initials(student.nom,student.prenom) }}</span>{% if student.photo_url %}<img src="{{ student.photo_url }}" alt="" width="48" height="60" loading="lazy" decoding="async" data-student-photo>{% endif %}</span><div><b>{{ person_name(student.nom,student.prenom) }}</b>{% if student.numero_dossier %}<small>Dossier {{ student.numero_dossier }}</small>{% endif %}</div></div></td>
+        <tr data-student-row data-promotion="{{ promotion.id }}" data-employer="{{ student.employer.state }}" data-search="{{ student.employer.name }} {{ person_name(student.nom,student.prenom) }} {{ student.email or '' }}">
+          <td><div class="trainer-person"><span class="trainer-avatar trainer-student-avatar" aria-hidden="true"><span>{{ person_initials(student.nom,student.prenom) }}</span>{% if student.photo_url %}<img src="{{ student.photo_url }}" alt="" width="48" height="60" loading="lazy" decoding="async" data-student-photo>{% endif %}</span><div><b>{{ person_name(student.nom,student.prenom) }}</b><small>Inscription confirmée{% if student.numero_dossier %} · Dossier {{ student.numero_dossier }}{% endif %}</small>
+            <span class="tr-gallery-employer tr-employer {{ student.employer.state }}">{{ student.employer.name }}</span></div></div></td>
           <td><span class="trainer-group-tag trainer-promotion-tag">{{ program_name(student.bts) }} <i>· {{ promotion.rentree_annee }}</i></span></td><td>{{ study_mode(student.mode) }}</td>
-          <td><div class="trainer-student-contact">{% if student.email %}<a href="mailto:{{ student.email }}">{{ icon('mail') }} {{ student.email }}</a>{% endif %}{% if student.tel %}<a href="tel:{{ student.tel }}">{{ icon('phone') }} {{ student.tel }}</a>{% endif %}{% if not student.email and not student.tel %}<small>Coordonnées non renseignées</small>{% endif %}</div></td><td><span class="trainer-confirmed">{{ icon('check') }} Inscription confirmée</span></td>
+          <td><div class="trainer-student-contact">{% if student.email %}<a href="mailto:{{ student.email }}">{{ icon('mail') }} {{ student.email }}</a>{% endif %}{% if student.tel %}<a href="tel:{{ student.tel }}">{{ icon('phone') }} {{ student.tel }}</a>{% endif %}{% if not student.email and not student.tel %}<small>Coordonnées non renseignées</small>{% endif %}</div></td>
+          <td class="tr-company">
+            <span class="tr-employer {{ student.employer.state }}">{{ student.employer.name }}</span>
+            {% if student.employer.period %}<small>{{ student.employer.period }}</small>{% endif %}
+            {% if student.employer.tutor %}<small>Tuteur ou tutrice · {{ student.employer.tutor }}</small>{% endif %}
+          </td>
         </tr>{% endfor %}</tbody></table></div>
       </section>
       {% endif %}{% endfor %}

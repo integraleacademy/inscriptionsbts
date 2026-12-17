@@ -1,5 +1,6 @@
 (() => {
   'use strict';
+  const portalRoot = document.body.dataset.testRoot || '';
   const root = document.querySelector('[data-gradebook]');
   if (!root) return;
   const $ = id => document.getElementById(id), state = JSON.parse($('gradebook-state').textContent);
@@ -12,7 +13,7 @@
   async function api(path, data) {
     const options = {method:data === undefined ? 'GET' : 'POST', credentials:'same-origin', cache:'no-store', headers:{Accept:'application/json', 'X-CSRF-Token':root.dataset.csrf}};
     if (data !== undefined) { options.headers['Content-Type'] = 'application/json'; options.body = JSON.stringify(data); }
-    const response = await fetch('/formateur/devoirs-notes/' + path, options), answer = await response.json().catch(() => ({}));
+    const response = await fetch(portalRoot + '/formateur/devoirs-notes/' + path, options), answer = await response.json().catch(() => ({}));
     if (!response.ok || !answer.ok) throw new Error(answer.message || 'Impossible d’enregistrer. Vérifiez votre connexion puis réessayez.');
     return answer.item;
   }
@@ -192,7 +193,7 @@
     });
     restoring = false;
     autosave = window.teacherDraft({
-      url:'/formateur/devoirs-notes/' + encodeURIComponent(item.id) + '/brouillon',
+      url:portalRoot + '/formateur/devoirs-notes/' + encodeURIComponent(item.id) + '/brouillon',
       csrf:root.dataset.csrf,initial:item.draft,status:$('gb-progress'),discard:$('gb-discard'),
       disabled:root.hasAttribute('data-preview'),
       onSaved(active) {

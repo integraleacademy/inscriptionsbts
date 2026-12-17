@@ -720,6 +720,9 @@ def register_trainer_access(app, db_connect, send_mail, require_admin, *, upload
         with closing(db_connect()) as conn:
             assignments=get_assignments(conn,trainer['id'])
             students = _trainer_students(conn, trainer)
+            from trainer_companies import add_employers
+            from company_portal import today
+            add_employers(conn, students, today().isoformat())
             concern_options = [(s['id'],person_name(s['nom'],s['prenom']),s['promotion_name']) for s in students]
             for student in students:
                 candidate_id = student.pop('id')

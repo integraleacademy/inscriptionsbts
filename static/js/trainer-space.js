@@ -219,11 +219,14 @@
   $('tr-concern-close')?.addEventListener('click', () => $('tr-concern').close());
   const rosterRows = [...document.querySelectorAll('[data-student-row]')];
   const studentSearch = $('trainer-student-search'), promotion = $('trainer-student-promotion');
+  const employer = $('trainer-employer-filter');
   if (studentSearch && promotion) {
     function filter() {
       let count = 0; const query = normal(studentSearch.value);
       rosterRows.forEach(row => {
-        row.hidden = !normal(row.dataset.search).includes(query) || (!!promotion.value && row.dataset.promotion !== promotion.value);
+        row.hidden = !normal(row.dataset.search).includes(query)
+          || (!!promotion.value && row.dataset.promotion !== promotion.value)
+          || (!!employer?.value && row.dataset.employer !== employer.value);
         if (!row.hidden) count++;
       });
       document.querySelectorAll('[data-promotion-roster]').forEach(group => {
@@ -235,10 +238,11 @@
       $('trainer-student-result-count').textContent = count + ' étudiant' + (count !== 1 ? 's' : '') + ' affiché' + (count !== 1 ? 's' : '');
       if ($('trainer-student-empty')) $('trainer-student-empty').hidden = count !== 0;
     }
+    employer?.addEventListener('change',filter);
     studentSearch.addEventListener('input', filter); promotion.addEventListener('change', filter);
-    $('trainer-student-reset').addEventListener('click', () => { studentSearch.value = ''; promotion.value = ''; filter(); });
+    $('trainer-student-reset').addEventListener('click', () => { studentSearch.value = ''; if (employer) employer.value = ''; promotion.value = ''; filter(); });
     document.querySelectorAll('[data-focus-promotion]').forEach(button => button.addEventListener('click', () => {
-      studentSearch.value = ''; promotion.value = button.dataset.focusPromotion; filter();
+      studentSearch.value = ''; if (employer) employer.value = ''; promotion.value = button.dataset.focusPromotion; filter();
       $('trainer-roster-title').scrollIntoView({block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});
       promotion.focus({preventScroll: true});
     }));

@@ -30,23 +30,13 @@
       <h2 id="card-heading">Ma carte d’étudiant des métiers</h2>
       {% if card_error %}
       <p class="sw-school-document-notice">{{ card_error }}</p>
-      <p>Tu pourras l’ajouter à Cartes Apple dès qu’elle sera prête.</p>
+      {% if not g.campus_test_time %}<p>Tu pourras l’ajouter à Cartes Apple dès qu’elle sera prête.</p>{% endif %}
       {% else %}
       <p>Du {{ card.start.strftime('%d/%m/%Y') }} au {{ card.end.strftime('%d/%m/%Y') }}{% if card.signed %} · Copie signée{% endif %}</p>
       <div class="sw-card-tools">
-        {% if wallet_available %}
-        <a class="sw-wallet-badge" href="{{ url_for('student_card_wallet_bundle') }}"><img src="{{ url_for('static', filename='ajouter-a-cartes-apple.svg') }}" width="143" height="44" alt="Ajouter le recto et le verso à Cartes Apple"></a>
-        {% endif %}
         <a class="sw-link" href="{{ url_for('student_card_document', reference=reference, face='recto') }}" target="_blank" rel="noopener">Présenter ma carte en grand</a>
         <a class="sw-link" href="{{ url_for('student_card_document') }}" target="_blank" rel="noopener">{{ icon('file') }} Ouvrir les deux faces en PDF</a>
       </div>
-      {% if wallet_available %}
-      <p class="sw-card-instruction">Le bouton ajoute les deux faces de ta carte du ministère. Pour agrandir une face depuis Cartes, ouvre les détails de la carte, puis « Carte en grand ».</p>
-      {% elif wallet_error %}
-      <p class="sw-school-document-notice" role="status">{{ wallet_error }}</p>
-      {% else %}
-      <p class="sw-school-document-notice">L’ajout à Cartes Apple est momentanément indisponible. Tu peux présenter ta carte en grand ou télécharger le PDF.</p>
-      {% endif %}
       <div class="sw-card-faces">
         {% for face, label in [('recto', 'Recto'), ('verso', 'Verso')] %}
         <figure id="student-card-{{ face }}" data-card-face="{{ face }}">
@@ -61,6 +51,18 @@
           </div>
         </figure>
         {% endfor %}
+      </div>
+      <div class="sw-wallet-under-card">
+        {% if wallet_available %}
+        <a class="sw-wallet-badge" href="{{ url_for('student_card_wallet_bundle') }}"><img src="{{ url_for('static', filename='ajouter-a-cartes-apple.svg') }}" width="143" height="44" alt="Ajouter le recto et le verso à Cartes Apple"></a>
+        {% endif %}
+      {% if wallet_available %}
+      <p class="sw-card-instruction">Le bouton ajoute les deux faces de ta carte du ministère. Pour agrandir une face depuis Cartes, ouvre les détails de la carte, puis « Carte en grand ».</p>
+      {% elif wallet_error %}
+      <p class="sw-school-document-notice" role="status">{{ wallet_error }}</p>
+      {% else %}
+      <p class="sw-school-document-notice">L’ajout à Cartes Apple est momentanément indisponible. Tu peux présenter ta carte en grand ou télécharger le PDF.</p>
+      {% endif %}
       </div>
       <details class="sw-card-info">
         <summary>Lire toutes les informations de ma carte</summary>
@@ -80,7 +82,8 @@
         <div><dt>Étudiant</dt><dd>{{ person_name(row.nom, row.prenom) }}</dd></div>
         <div><dt>Formation</dt><dd>{{ program_name(row.bts) }} · {{ year }}–{{ year + 2 }}</dd></div>
       </dl>
-      {% if certificate_error %}
+      {% if g.campus_test_time %}<p>Le certificat officiel est désactivé pour ce profil fictif.</p>
+      {% elif certificate_error %}
       <p class="sw-school-document-notice">{{ certificate_error }}</p>
       {% else %}
       <div class="sw-school-document-actions">

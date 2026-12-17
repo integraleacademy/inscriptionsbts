@@ -101,7 +101,7 @@ def test_planning_catalog_pages_share_admin_navigation_and_secure_assets(connect
         assert 'css/planning-catalog.css' in page.text
         assert 'js/main_admin.js' not in page.text
         assert 'googletagmanager.com' not in page.text
-        assert '/static/logo-integrale.png?v=2' in page.text
+        assert '/static/academy-favicon.png?v=2' in page.text
         assert 'href="/admin/matieres"' in page.text
         assert 'href="/admin/salles"' in page.text
         assert page.headers['Cache-Control'] == 'no-store'

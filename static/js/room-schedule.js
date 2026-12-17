@@ -173,7 +173,87 @@
       (buttons.find(button => button.dataset.pendingKey === focused) || buttons[0] || $('rooms-browse-sessions')).focus({preventScroll: true});
     }
   }
+  // The date picker controls both the point-in-time view and its ISO week.
+  const dayField = $('rooms-date'), timeField = $('rooms-time'), glance = $('rooms-glance');
+  const parisTime = () => new Intl.DateTimeFormat('fr-FR', {
+    hour:'2-digit', minute:'2-digit', hourCycle:'h23', timeZone:'Europe/Paris'
+  }).format(new Date());
+  const clockValue = minutes => String(Math.floor(minutes/60)).padStart(2,'0') + ':' + String(minutes%60).padStart(2,'0');
+  let liveTime = true, loadedWeek = '', uncertain = false;
+  function showOccupancy() {
+    const day = dayField.value;
+    if (!day || !timeField.value || monday(day) !== loadedWeek) {
+      glance.replaceChildren();
+      $('rooms-tally').textContent = 'Choisissez une date et une heure.';
+      return;
+    }
+    const [hour, mins] = timeField.value.split(':').map(Number), minute = 60*hour + mins;
+    const items = rooms.filter(r => validOn(r,day));
+    const list = document.createDocumentFragment();
+    let free = 0, occupied = 0;
+    for (const room of items) {
+      const bookings = reservations.filter(b => b.room_id === room.id && b.date === day)
+        .sort((a,b) => a.start_min-b.start_min);
+      const active = bookings.filter(b => b.start_min <= minute && minute < b.end_min);
+      const current = active.find(b => b.source === 'unavailable') || active[0];
+      const next = bookings.find(b => b.start_min > minute);
+      let label, state, detail;
+      if (!room.active) {
+        label = 'Inactive'; state = 'closed'; detail = 'Hors planning';
+      } else if (current) {
+        const blocked = current.source === 'unavailable';
+        const conflict = active.some(b => b.conflict);
+        if (!blocked) occupied++;
+        label = conflict ? 'Conflit' : blocked ? 'Indisponible' : current.pending ? 'En attente' : 'Occupée';
+        state = conflict ? 'conflict' : blocked ? 'closed' : 'busy';
+        detail = current.title + ' · ' + current.start + '–' + current.end;
+      } else if (uncertain) {
+        label = 'À vérifier'; state = 'closed'; detail = 'Données incomplètes';
+      } else {
+        free++;
+        label = 'Libre'; state = 'free'; detail = next ? 'Jusqu’à ' + next.start : 'Jusqu’à minuit';
+      }
+      const tile = node('button',undefined,'room-instant is-'+state);
+      tile.type = 'button'; tile.dataset.room = room.id;
+      tile.append(node('b',room.name),node('span',label),node('small',detail));
+      tile.disabled = !room.active || (!current && uncertain);
+      tile.title = room.name + ' · ' + label + ' · ' + detail;
+      tile.addEventListener('click', () => {
+        if (current) {
+          const card = Array.from(table.querySelectorAll('button[data-key]')).find(el => el.dataset.key === current.key);
+          card?.scrollIntoView({block:'center',inline:'nearest'}); card?.focus();
+          return;
+        }
+        openReservation(room.id,day);
+        const f = reservationForm.elements, end = Math.min(minute+60, next?.start_min ?? 1440);
+        f.start.value = clockValue(minute);
+        f.end_at_midnight.checked = end === 1440;
+        f.end.value = end === 1440 ? '23:59' : clockValue(end);
+        reservationTimes();
+      });
+      list.append(tile);
+    }
+    const focused = glance.contains(document.activeElement) && document.activeElement.dataset.room;
+    glance.replaceChildren(list);
+    if (focused) Array.from(glance.children).find(el=>el.dataset.room===focused)?.focus({preventScroll:true});
+    const count = (n,word) => n + ' ' + word + (n===1?'':'s');
+    $('rooms-tally').textContent = !items.length ? 'Aucune salle à cette date' :
+      (uncertain ? 'Données incomplètes' : count(free,'libre')) + ' · ' + count(occupied,'occupée') +
+      (!uncertain && items.length>free+occupied ? ' · ' + count(items.length-free-occupied,'indisponible') : '');
+    for (const cell of table.querySelectorAll('[data-date]')) cell.classList.toggle('is-chosen-day',cell.dataset.date===day);
+  }
+  function resetTime() {
+    liveTime = true; dayField.value = today(); timeField.value = parisTime(); load();
+  }
+  $('rooms-now').addEventListener('click', resetTime);
+  timeField.addEventListener('input', () => { liveTime = false; showOccupancy(); });
+  $('rooms-density').addEventListener('click', e => {
+    const compact = plannerView.classList.toggle('rooms-compact');
+    e.currentTarget.textContent = compact ? 'Afficher les détails' : 'Vue compacte';
+    e.currentTarget.setAttribute('aria-pressed',String(!compact));
+  });
   function render(result, start) {
+    $('rooms-week').textContent = frenchDate(start).slice(0,5) + ' – ' + frenchDate(add(start,6)).slice(0,5);
     rooms = result.rooms.filter(r => r.id);
     roomPeriods = result.room_periods || rooms;
     reservations = result.reservations.filter(b => b.room_id);
@@ -182,7 +262,10 @@
     renderPending(result);
     table.replaceChildren();
     const head = node('thead'), header = node('tr'); header.append(node('th', 'Salle'));
-    for (let i = 0; i < 7; i++) header.append(node('th', label(add(start, i))));
+    for (let i = 0; i < 7; i++) {
+      const day = add(start,i), th = node('th', label(day).slice(0,-5));
+      th.dataset.date = day; th.scope = 'col'; header.append(th);
+    }
     head.append(header); table.append(head); const body = node('tbody');
     for (const room of rooms) {
       const row = node('tr'), heading = node('th', room.name + (room.active ? '' : ' · inactive')); heading.scope = 'row'; row.append(heading);
@@ -205,6 +288,7 @@
           }
           const action = b.source === 'unavailable' ? 'Modifier l’indisponibilité' : b.source === 'reservation' ? 'Modifier ou supprimer' : b.source === 'session' ? 'Changer ou libérer la salle' : 'Modifier ou supprimer';
           card.setAttribute('aria-label', (b.exam ? 'EXAMEN · ' : '') + action + ' · ' + b.title + ' · ' + label(b.date) + ' · ' + b.start + '–' + b.end);
+          card.title = card.getAttribute('aria-label') + (b.promotion_name ? ' · ' + b.promotion_name : '');
           if (b.exam) card.append(node('span', 'EXAMEN', 'room-exam-badge'));
           card.append(node('strong', b.start === '00:00' && b.end === '24:00' ? 'Journée entière' : b.start + '–' + b.end), node('span', b.title));
           if (b.source === 'session') card.append(node('small', 'Présentiel : ' + frenchDate(b.presence_start)));
@@ -247,7 +331,16 @@
     if (pointerHeld || dragging || dragBusy) { refreshAfterDrag = true; syncAfterDrag ||= forceSync; return; }
     const dateDisplay = $('rooms-date-display');
     if (!dateDisplay.validity.valid || (document.activeElement === dateDisplay && !dateDisplay.value)) return;
-    const seq = ++sequence, start = monday($('rooms-date').value || today()); $('rooms-date').value = start;
+    if (liveTime) {
+      dayField.value = today(); timeField.value = parisTime();
+    }
+    if (!dayField.value) return;
+    const seq = ++sequence, start = monday(dayField.value);
+    if (start !== loadedWeek) {
+      glance.replaceChildren();
+      $('rooms-tally').textContent = 'Chargement…';
+      table.hidden = true;
+    }
     const sync = forceSync || Date.now() - lastSync > 60000;
     if (sync) lastSync = Date.now();
     table.setAttribute('aria-busy', 'true');
@@ -256,10 +349,16 @@
       if (seq !== sequence || pointerHeld || dragging || dragBusy) return;
       error('rooms-error', result.sync_warning);
       error('rooms-pending-error', result.sync_warning);
-      const next = JSON.stringify(result);
+      const next = start + JSON.stringify(result);
+      loadedWeek = start;
+      table.hidden = false;
+      uncertain = Boolean(result.sync_warning || (result.connected && !result.ready));
       if (next !== fingerprint) { render(result, start); fingerprint = next; }
+      showOccupancy();
     } catch (e) {
       if (seq === sequence) {
+        loadedWeek = ''; uncertain = true; table.hidden = true;
+        glance.replaceChildren(); $('rooms-tally').textContent = 'Disponibilités à vérifier';
         error('rooms-error', e.message); error('rooms-pending-error', e.message);
         if (!pendingFingerprint) $('rooms-pending-status').hidden = true;
       }
@@ -621,15 +720,18 @@
       $('rooms-session-fallback').disabled = !selectedSession() || selectedSession().generated;
     }
   });
-  $('rooms-prev').addEventListener('click', () => { $('rooms-date').value = add($('rooms-date').value, -7); load(); });
-  $('rooms-next').addEventListener('click', () => { $('rooms-date').value = add($('rooms-date').value, 7); load(); });
-  $('rooms-date').addEventListener('change', () => load()); $('rooms-today').addEventListener('click', () => { $('rooms-date').value = today(); load(); });
+  $('rooms-prev').addEventListener('click', () => { liveTime = false; $('rooms-date').value = add($('rooms-date').value || today(), -7); load(); });
+  $('rooms-next').addEventListener('click', () => { liveTime = false; $('rooms-date').value = add($('rooms-date').value || today(), 7); load(); });
+  dayField.addEventListener('change', () => { liveTime = false; load(); });
+  $('rooms-today').addEventListener('click', resetTime);
   $('rooms-refresh').addEventListener('click', () => load(true));
   window.addEventListener('academy:rooms-changed', () => load());
   window.addEventListener('focus', () => load());
   document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
   const requestedDate = new URLSearchParams(location.search).get('date');
   $('rooms-date').value = /^\d{4}-\d{2}-\d{2}$/.test(requestedDate || '') ? requestedDate : today();
+  liveTime = !requestedDate || !dayField.value;
+  timeField.value = liveTime ? parisTime() : '09:00';
   load();
   if (new URLSearchParams(location.search).has('session_id')) $('rooms-session-panel').open = true;
   setInterval(() => { if (!document.hidden) load(); }, 20000);

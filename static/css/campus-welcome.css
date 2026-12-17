@@ -1,57 +1,249 @@
-html:has(#ia-welcome[open]){overflow:hidden}
+@font-face {
+  font-family: 'Launch Instrument Serif';
+  src: url('/static/fonts/InstrumentSerif-Italic.woff2') format('woff2');
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+}
+
+#ia-welcome:not([open]) { display:none!important }
+#ia-welcome, #ia-welcome * { box-sizing:border-box }
+#ia-welcome button { width:auto;height:auto;text-transform:none;letter-spacing:normal;font-family:inherit; }
+#ia-welcome .ia-launch-skip { background:none;border:0;padding:0;box-shadow:none }
+#ia-welcome h2.ia-launch-title { font-family:system-ui,sans-serif;line-height:1;text-align:center;text-transform:none;color:#fff9ec;margin:0;padding:0 }
 .ia-portal button.ia-replay:not([hidden]){display:block;color:#465e79;background:transparent;padding:10px 18px;font:650 13px/1.5 Manrope,sans-serif;cursor:pointer;margin:12px auto;border:0;box-shadow:none}
-.ia-portal #ia-welcome:not([open]){display:none!important}
-#ia-welcome::backdrop{background:#07162e}
-.ia-portal #ia-welcome[open]{
-  position:fixed;inset:0;display:grid;place-items:center;isolation:isolate;width:100%;height:100%;
-  max-width:none;max-height:none;box-sizing:border-box;margin:0;padding:0;overflow:hidden;border:0;border-radius:0;color:#fff;
-  background:radial-gradient(ellipse at 60% 100%,#1d4565 0%,transparent 60%),
-    radial-gradient(ellipse at 10% 12%,#18304f 0%,transparent 58%),linear-gradient(145deg,#060e21,#0c2040);
+#ia-welcome {
+  font:500 16px/1.4 system-ui,sans-serif;
+  border-radius:0;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: var(--site-layout-viewport-height, 100dvh);
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  isolation: isolate;
+  background: #0c1222;
+  color: #fff7e6;
+  color-scheme: dark;
 }
-.ia-portal #ia-welcome canvas{position:absolute;inset:0;height:100%;width:100%;pointer-events:none;z-index:-1}
-#ia-welcome .ia-mast{position:absolute;inset:clamp(18px,4vh,42px) 5vw auto;display:flex;align-items:center;justify-content:space-between}
-#ia-welcome .ia-mast img{width:clamp(146px,18vw,246px);height:auto}
-.ia-portal #ia-welcome button{
-  display:inline-flex;align-items:center;justify-content:center;gap:14px;cursor:pointer;border:1px solid #ffffff44;
-  border-radius:40px;padding:12px 20px;line-height:1;font:650 14px/1 Manrope,Arial,sans-serif;
-  color:white;background:#0c1d394d;width:auto;height:auto;box-shadow:none;letter-spacing:normal
+#ia-welcome::backdrop { background: transparent; }
+#ia-welcome[data-leaving] { background: transparent; }
+html:has(#ia-welcome[open]) { overflow: hidden; }
+.ia-launch-sky {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
 }
-.ia-portal #ia-welcome button span{font-size:21px}
-.ia-portal #ia-welcome button:focus-visible{outline:2px solid white!important;outline-offset:3px}
-#ia-welcome .ia-salute{position:relative;text-align:center;padding:0 12px;max-width:100%;box-sizing:border-box}
-#ia-welcome .ia-salute svg{
-  width:clamp(54px,9vh,106px);height:auto;fill:#ffd884;stroke:#ffe09b;stroke-width:1.6;
-  stroke-dasharray:1;filter:drop-shadow(0 0 14px #f6c36164);
-  animation:ia-bird 3.65s both cubic-bezier(.36,.1,.35,1)
+.ia-launch-sky::before {
+  position: absolute;
+  inset: 0;
+  content: '';
+  background:
+    radial-gradient(ellipse at 9% 47%, #60413655, transparent 37%),
+    radial-gradient(ellipse at 83% 18%, #263c654a, transparent 36%),
+    radial-gradient(ellipse at 52% 118%, #78482c85, transparent 54%),
+    radial-gradient(ellipse at 95% 78%, #39364eab, transparent 39%),
+    linear-gradient(155deg, #121b2e, #0b1120 50%, #1a1b2b);
 }
-@keyframes ia-bird{
-  0%{stroke-dashoffset:1;fill-opacity:0;transform:translate(-45px,22px) scale(.8)}
-  25%{stroke-dashoffset:0;fill-opacity:1;transform:translate(0)}
-  72%{transform:translate(0,-8px) rotate(4deg);opacity:1}
-  100%{transform:translate(35vw,-34vh) scale(.38) rotate(-8deg);opacity:0}
+.ia-launch-skyArt, .ia-launch-blueRibbon, .ia-launch-goldRibbon, .ia-launch-fireworks, .ia-launch-flight { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ia-launch-skyArt, .ia-launch-blueRibbon, .ia-launch-goldRibbon, .ia-launch-flight { pointer-events: none; }
+.ia-launch-flight { z-index: 2; opacity: 0; }
+.ia-launch-flight > g:last-child { filter: drop-shadow(0 0 3px #ffd17a99); }
+
+.ia-launch-fireworks { touch-action: manipulation; }
+.ia-launch-frame {
+  --edge: clamp(1.4rem, 4.5vw, 5.5rem);
+  position: relative;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-height: 100%;
+  padding: max(1.5rem, env(safe-area-inset-top)) max(var(--edge), env(safe-area-inset-right))
+    max(1.35rem, env(safe-area-inset-bottom)) max(var(--edge), env(safe-area-inset-left));
+  pointer-events: none;
 }
-.ia-portal #ia-welcome .ia-salute h2{margin:0!important;padding:0;color:white!important;font:500 clamp(20px,2.4vw,36px)/1.3 Manrope,Arial,sans-serif!important;letter-spacing:-.03em;text-transform:none;text-align:center}
-.ia-portal #ia-welcome .ia-salute h2 em{
-  display:block;font:italic 500 clamp(56px,min(18vw,18vh),174px)/1.12 Georgia,serif;
-  color:#ffdf98;letter-spacing:-.055em;padding:0 .2em .05em .11em;background:linear-gradient(150deg,#fff1bf,#edba59 51%,#ffe8ac);
-  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
-  animation:ia-writing 1.15s .16s ease-out both
+.ia-launch-masthead { display: flex; align-items: center; justify-content: space-between; gap: 1.25rem; }
+.ia-launch-brand { position: relative; width: clamp(10.5rem, 17.5vw, 16.25rem); margin-left: -.3rem; }
+.ia-launch-logo { display: block; width: 100%; height: auto; }
+.ia-launch-landingCover { display: none; position: absolute; inset: 0; width: 100%; height: 100%; }
+#ia-welcome button { pointer-events: auto; cursor: pointer; touch-action: manipulation; }
+.ia-launch-skip { display: inline-flex; min-height: 44px; align-items: center; gap: .75rem; color: #f2eada; font-size: .88rem; font-weight: 550; }
+.ia-launch-cross {
+  display: grid;
+  width: 2.4rem;
+  height: 2.4rem;
+  place-items: center;
+  border: 1px solid #fff3da55;
+  border-radius: 50%;
+  font-size: 1.45rem;
+  font-weight: 300;
+  line-height: 1;
 }
-@keyframes ia-writing{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
-.ia-portal #ia-welcome h2 span{display:block;animation:ia-rise .7s .58s both}
-.ia-portal #ia-welcome .ia-salute button{padding:16px 23px;margin-top:clamp(22px,6vh,60px);background:#ffdc8d;border-color:#ffeab9;color:#10233e;box-shadow:0 8px 34px #ffcd6720;animation:ia-rise .55s .86s both}
-.ia-portal #ia-welcome button:hover{background:#fff1cf;color:#192f4b}
-@keyframes ia-rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
-.ia-portal #ia-welcome.ia-leaving,.ia-portal #ia-welcome.ia-leaving::backdrop{animation:ia-exit .35s ease-in both}
-@keyframes ia-exit{to{opacity:0}}
-@media(max-height:500px){
-  #ia-welcome .ia-mast{inset:10px 4vw auto}
-  #ia-welcome .ia-mast img{width:134px}
-  #ia-welcome .ia-salute svg{width:40px}
-  .ia-portal #ia-welcome .ia-salute h2 em{font-size:15vh}
-  .ia-portal #ia-welcome .ia-salute button{margin-top:12px}
+.ia-launch-skip:hover .ia-launch-cross { background: #faf3e716; border-color: #ffe3ad; }
+.ia-launch-message {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  align-self: center;
+  width: 100%;
+  padding: 1.7rem 0 2.2rem;
+  text-align: center;
 }
-@media(prefers-reduced-motion:reduce){
-  .ia-portal #ia-welcome *{animation:none!important}
-  #ia-welcome canvas{display:none}
+.ia-launch-message::before {
+  position: absolute;
+  z-index: -1;
+  inset: -10% 12%;
+  background: radial-gradient(ellipse, #0c1223b0, transparent 72%);
+  content: '';
+}
+.ia-launch-ornament { display: flex; align-items: center; justify-content: center; gap: 1rem; margin-bottom: clamp(.85rem, 2.2vh, 1.7rem); color: #ffdfa3; }
+.ia-launch-ornament i { width: clamp(2.4rem, 5vw, 4.9rem); height: 1px; background: linear-gradient(90deg, transparent, #ddae6aab); }
+.ia-launch-ornament i:last-child { transform: rotate(180deg); }
+.ia-launch-ornament b { font-size: 1.55rem; font-weight: 400; line-height: 1; text-shadow: 0 0 18px #fbc8788c; }
+.ia-launch-title { margin: 0; color: inherit; }
+.ia-launch-wordLine { position: relative; display: block; width: fit-content; margin: auto; }
+.ia-launch-writingLight { display: none; }
+
+.ia-launch-welcome {
+  display: block;
+  width: fit-content;
+  margin: 0 auto;
+  padding: 0 .11em .055em .03em;
+  color: #ffe3ac;
+  background: linear-gradient(155deg, #fff8df 18%, #ffebbf 46%, #efbd7c 79%, #fff2ce 97%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  font: italic 400 clamp(5.5rem, 15.8vw, 17rem) / .95 'Launch Instrument Serif', Georgia, serif;
+  letter-spacing: -.052em;
+}
+.ia-launch-subtitle {
+  display: block;
+  margin: clamp(.25rem, .9vh, .8rem) auto 0;
+  color: #fff9ec;
+  font-size: clamp(1.05rem, 2.35vw, 2.45rem);
+  font-weight: 490;
+  letter-spacing: -.035em;
+  line-height: 1.25;
+}
+#ia-welcome .ia-launch-discover {
+  display: inline-flex;
+  min-height: 3.65rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+  margin-top: clamp(1.6rem, 4.2vh, 3.3rem);
+  padding: .4rem .45rem .4rem 1.55rem;
+  border: 1px solid #ffe7b0;
+  border-radius: 999px;
+  background: linear-gradient(115deg, #fff1c8, #f8cc85 84%);
+  box-shadow: 0 .6rem 2.5rem #06091466, 0 0 2.1rem #ffc97926;
+  color: #172035;
+  font-size: 1.065rem;
+  font-weight: 750;
+  transition: transform .24s ease, box-shadow .24s ease;
+}
+.ia-launch-discover span {
+  display: grid;
+  width: 2.65rem;
+  height: 2.65rem;
+  place-items: center;
+  border-radius: 50%;
+  background: #1b2030;
+  color: #ffe4a8;
+  font: 1.45rem/1 system-ui, sans-serif;
+}
+.ia-launch-discover:hover { transform: translateY(-2px); box-shadow: 0 .8rem 2.8rem #06091477, 0 0 2.8rem #ffc97944; }
+#ia-welcome button:focus-visible { outline: 2px solid #fff5d5; outline-offset: 5px; }
+
+
+
+
+
+
+@media (prefers-reduced-motion: no-preference) {
+  #ia-welcome[open] .ia-launch-landingCover { display: block; animation: iaLaunchDock var(--bird-dock) linear var(--bird-landing) both; }
+  #ia-welcome[open] .ia-launch-welcome {
+    -webkit-mask-image: linear-gradient(90deg, #000 45%, transparent 52%);
+    mask-image: linear-gradient(90deg, #000 45%, transparent 52%);
+    -webkit-mask-size: 230% 100%;
+    mask-size: 230% 100%;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    animation: iaLaunchWriteword var(--bird-glide) cubic-bezier(.36,.08,.28,.96) var(--bird-takeoff) both;
+  }
+  #ia-welcome[open] .ia-launch-writingLight {
+    position: absolute;
+    display: block;
+    width: clamp(4px, .55vw, 8px);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: #fffce5;
+    box-shadow: 0 0 5px 1px #fff2bd, 0 0 16px 5px #f6bc6899;
+    animation: iaLaunchPen var(--bird-glide) cubic-bezier(.36,.08,.28,.96) var(--bird-takeoff) both;
+  }
+  .ia-launch-writingLight::after {
+    position: absolute; inset: 40% -150%; content: '';
+    background: linear-gradient(90deg, transparent, #ffedb9, transparent); transform: rotate(-15deg);
+  }
+  #ia-welcome[open] .ia-launch-subtitle { animation: iaLaunchAppear .55s ease calc(var(--bird-takeoff) + 80ms) both; }
+  #ia-welcome[data-leaving] .ia-launch-frame { animation: iaLaunchWithdraw .18s ease-out both; }
+  #ia-welcome[data-leaving] .ia-launch-flight { display: none; }
+  #ia-welcome[data-leaving] .ia-launch-sky::before, #ia-welcome[data-leaving] .ia-launch-skyArt, #ia-welcome[data-leaving] .ia-launch-fireworks {
+    -webkit-mask-image: radial-gradient(ellipse var(--opening-width, .1%) var(--opening-height, .1%) at 50% 100%, transparent 96%, #000 100%);
+    mask-image: radial-gradient(ellipse var(--opening-width, .1%) var(--opening-height, .1%) at 50% 100%, transparent 96%, #000 100%);
+  }
+  #ia-welcome[data-leaving] .ia-launch-goldRibbon { transform-origin: 0 60%; animation: iaLaunchGoldcurtain .5s cubic-bezier(.48,.02,.70,.97) both; }
+  #ia-welcome[data-leaving] .ia-launch-blueRibbon { transform-origin: 100% 60%; animation: iaLaunchBluecurtain .5s cubic-bezier(.48,.02,.70,.97) both; }
+  @keyframes iaLaunchDock { from { opacity: 1; } to { opacity: 0; } }
+  @keyframes iaLaunchWriteword {
+    from { -webkit-mask-position: 100% 0; mask-position: 100% 0; }
+    to { -webkit-mask-position: 0 0; mask-position: 0 0; }
+  }
+  @keyframes iaLaunchPen {
+    0% { left: 0; top: 72%; opacity: 0; }
+    12% { opacity: 1; }
+    26% { top: 31%; }
+    42% { top: 69%; }
+    62% { top: 36%; }
+    80% { top: 57%; opacity: 1; }
+    100% { left: 98%; top: 39%; opacity: 0; }
+  }
+  @keyframes iaLaunchAppear { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes iaLaunchWithdraw { to { opacity: 0; transform: translateY(-4px); } }
+  @keyframes iaLaunchGoldcurtain { 28% { transform: translate(-5%, -11%) rotate(-4deg); } to { transform: translate(-86%, -105%) rotate(-22deg); } }
+  @keyframes iaLaunchBluecurtain { 28% { transform: translate(5%, -11%) rotate(4deg); } to { transform: translate(86%, -105%) rotate(22deg); } }
+}
+@media (max-width: 600px) {
+  .ia-launch-frame { --edge: 1.3rem; padding-top: max(1.05rem, env(safe-area-inset-top)); }
+  .ia-launch-brand { width: clamp(10rem, 43.5vw, 11rem); }
+  .ia-launch-skip { gap: .45rem; font-size: .8rem; }
+  .ia-launch-cross { width: 2rem; height: 2rem; }
+  .ia-launch-welcome { font-size: clamp(5rem, 23vw, 8.3rem); }
+  .ia-launch-subtitle { font-size: clamp(1.04rem, 4.7vw, 1.47rem); }
+
+}
+@media (max-height: 510px) {
+  .ia-launch-frame { padding-block: max(.55rem, env(safe-area-inset-top)) max(.55rem, env(safe-area-inset-bottom)); }
+  .ia-launch-brand { width: 9.5rem; }
+  .ia-launch-message { padding-block: .4rem; }
+  .ia-launch-ornament { display: none; }
+  .ia-launch-welcome { font-size: clamp(4.5rem, 21vh, 7rem); }
+  .ia-launch-subtitle { font-size: 1.05rem; }
+  #ia-welcome .ia-launch-discover { min-height: 2.9rem; margin-top: .85rem; }
+  .ia-launch-discover span { width: 2rem; height: 2rem; }
+
+}
+@media (prefers-reduced-motion: reduce) {
+  .ia-launch-fireworks, .ia-launch-flight { display: none; }
+  #ia-welcome .ia-launch-discover { transition: none; }
+}
+@media (forced-colors: active) {
+  .ia-launch-welcome { background: none; color: CanvasText; -webkit-text-fill-color: currentColor; }
+  .ia-launch-discover, .ia-launch-skip { border: 1px solid ButtonText; }
 }

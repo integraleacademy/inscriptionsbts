@@ -73,7 +73,7 @@ def directory_area(postal_code, city):
 
 
 def today():
-    return datetime.now(PARIS).date()
+    return campus_rules.portal_time(PARIS).date()
 
 
 def now_iso():

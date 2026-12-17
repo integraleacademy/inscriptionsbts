@@ -10,7 +10,8 @@
     <span class="co-kicker">{{ 'ESPACE ENTREPRISE · LECTURE SEULE' if company_preview else 'VOTRE ESPACE ENTREPRISE' }}</span>
     <h1>{{ company.name }}</h1><p>{{ students|length }} alternant{{ "s" if students|length!=1 }} · {{ day_label }}</p>
   </div>
-  {% if company_preview %}
+  {% if g.campus_test_time %}
+  {% elif company_preview %}
     <a class="co-button" href="{{ url_for('admin_company_detail', company_id=company.id, tab='overview') }}">{{ icon('arrow-left') }} Revenir à la fiche entreprise</a>
   {% else %}
     <form method="post" action="{{ url_for('company_logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="co-button small">Me déconnecter</button></form>

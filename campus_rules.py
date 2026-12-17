@@ -15,3 +15,12 @@ def alternance_kind(kind, day, promotion):
     if any(p['start_date'] <= iso <= p['end_date'] for p in periods(promotion)):
         return 'company'
     return kind
+
+
+def portal_time(zone):
+    """The admin test clock is scoped to the current request only."""
+    from datetime import datetime
+    from flask import g, has_request_context
+    if has_request_context() and getattr(g, 'campus_test_time', None):
+        return g.campus_test_time.astimezone(zone)
+    return datetime.now(zone)

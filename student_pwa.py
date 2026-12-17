@@ -129,7 +129,7 @@ def reminders(db, key, now):
 
 @lru_cache(maxsize=2)
 def logo(folder, size):
-    with Image.open(Path(folder)/'faviconbts.png') as image:
+    with Image.open(Path(folder)/'academy-favicon.png') as image:
         output = BytesIO()
         image.resize((size,size),Image.Resampling.LANCZOS).save(output,format='PNG')
         return output.getvalue()

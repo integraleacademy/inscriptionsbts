@@ -6,7 +6,7 @@
   </div>
   {% if is_admin %}<div class="global-search" data-global-search><label class="sr-only" for="global-search-input">Rechercher un étudiant, un formateur, une entreprise ou une fonction</label><svg class="global-search-symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input id="global-search-input" type="search" autocomplete="off" placeholder="Rechercher partout…" aria-controls="global-search-results" aria-expanded="false"><kbd>⌘ K</kbd><div id="global-search-results" class="global-search-results" hidden><p data-search-status role="status"></p><div data-search-items></div></div></div>{% endif %}
   {% if has_student_navigation %}
-  <div class="ia-tools" data-hub data-prefix="{{ g.student_preview_prefix or '' }}" {% if not g.student_preview %}data-csrf="{{ student_csrf_token }}"{% endif %}>
+  <div class="ia-tools" data-hub data-prefix="{{ g.student_preview_prefix or (request.script_root if g.campus_test_time else '') }}" {% if not g.student_preview %}data-csrf="{{ student_csrf_token }}"{% endif %}>
     <details class="ia-bell" data-dropdown><summary aria-label="Notifications">{{ icon('bell') }}<b data-count {% if not student_overview or not student_overview.unread %}hidden{% endif %}>{{ student_overview.unread if student_overview else '' }}</b></summary>
     <div class="ia-pop"><div class="ia-row"><strong>Notifications</strong>{% if not g.student_preview %}<button type="button" class="ia-link" data-read hidden>Tout marquer comme lu</button>{% endif %}</div>
     <div data-notices aria-live="polite">Chargement…</div>
@@ -17,7 +17,8 @@
   {% endif %}
   <div class="academy-header-actions">
     {% if is_admin %}<a class="academy-preview-link" href="/candidature?preview=1" target="_blank" rel="noopener">Aperçu du formulaire de candidature ↗</a>{% endif %}
-    {% if admissions_preview %}<a class="academy-preview-link" href="{{ url_for('admin_candidate_sheet', cid=row.id) }}">Revenir à la fiche candidat</a>
+    {% if g.campus_test_time %}<span class="sw-kicker">PROFIL FICTIF</span>
+    {% elif admissions_preview %}<a class="academy-preview-link" href="{{ url_for('admin_candidate_sheet', cid=row.id) }}">Revenir à la fiche candidat</a>
     {% elif company_preview %}<span class="sw-kicker">Consultation administrateur</span>
     {% elif g.student_preview %}<span class="sw-kicker">Consultation · {{ person_name(g.student_preview.nom, g.student_preview.prenom) }}</span>
     {% elif has_student_navigation %}<span class="sw-kicker">ESPACE ÉTUDIANT</span>{% else %}
@@ -32,4 +33,5 @@
     </details>
     {% endif %}
   </div>
+  {% if has_student_navigation or is_trainer_portal or request.endpoint=='company_dashboard' %}{% include '_portal_shortcuts.html' %}{% endif %}
 </header>

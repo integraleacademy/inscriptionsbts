@@ -1,10 +1,11 @@
 (() => {
   'use strict';
+  const portalRoot = document.body.dataset.testRoot || '';
   const root = document.querySelector('[data-teaching-course]');
   if (!root) return;
   const $ = id => document.getElementById(id);
   let state = JSON.parse($('teaching-state').textContent);
-  const teacher = state.role === 'trainer', base = '/formateur/cours/' + encodeURIComponent(state.course.id);
+  const teacher = state.role === 'trainer', base = portalRoot + '/formateur/cours/' + encodeURIComponent(state.course.id);
   const dirty = new Set();
   let busy = false;
   let clockOffset = Date.parse(state.window.server_now) - Date.now();
@@ -143,7 +144,7 @@
     if (!state.documents.length) list.append(el('p', 'Aucun document partagé pour le moment.', 'teach-empty'));
     state.documents.forEach(doc => {
       const row = el('div', undefined, 'teach-document-row'), link = el('a', doc.filename);
-      link.href = '/formateur/documents/' + encodeURIComponent(doc.id);
+      link.href = portalRoot + '/formateur/documents/' + encodeURIComponent(doc.id);
       const remove = el('button', 'Retirer', 'teach-button subtle'); remove.type = 'button'; remove.dataset.deleteDocument = doc.id;
       row.append(link, el('small', Math.round(doc.size / 1024) + ' Ko'), remove); list.append(row);
     });

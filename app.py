@@ -55,7 +55,7 @@ from trainer_admin_planning import register_admin_trainer_planning
 from legacy_links import snapshot_legacy_links, verify_legacy_link
 from campaign import (ADMISSION_YEAR, OPENS_AT, OPENING_LABEL, BACHELOR_OPENING_LABEL, BACHELOR_OPENS_AT, BACHELOR_PERIOD,
                       BACHELOR_YEAR, bachelor_is_open, campaign_is_open, candidate_year)
-from flask import Flask, g, render_template, request, redirect, url_for, send_file, session, abort, jsonify, flash
+from flask import Flask, g, has_app_context, render_template, request, redirect, url_for, send_file, session, abort, jsonify, flash
 from werkzeug.utils import secure_filename
 from utils import send_mail, send_sms_brevo, new_token, sign_token, make_signed_link
 from dotenv import load_dotenv
@@ -634,7 +634,8 @@ STATUTS = [
 ]
 
 def db():
-    conn = sqlite3.connect(DB_PATH, timeout=10)
+    path = getattr(g, "campus_test_db", DB_PATH) if has_app_context() else DB_PATH
+    conn = sqlite3.connect(path, timeout=10)
     conn.row_factory = sqlite3.Row
     return conn
 
@@ -3760,6 +3761,9 @@ render_title_journey, render_bachelor_journey = register_formation_intake(
     app, db, lambda *args, **kwargs: send_mail(*args, **kwargs), require_admin,
     validate_application, guided_application_fields, security_dossier_fields, attach_formation_dossier,
     save_application_draft, admissions_available, lambda: UPLOAD_DIR, log_event)
+
+import campus_tests
+campus_tests.register(app, db, init_db, lambda: DATA_DIR, require_admin)
 
 if __name__ == "__main__":
     # Render starts this file with Werkzeug's reloader. Start in the serving

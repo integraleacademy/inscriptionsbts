@@ -84,6 +84,24 @@ async function fixture(unassigned = false, dated = false) {
 async function run() {
   let f = await fixture();
   try {
+    const instant = id => f.doc.querySelector('#rooms-glance [data-room="' + id + '"]');
+    const hour = time => { f.$('rooms-time').value = time; f.event(f.$('rooms-time'), 'input'); };
+    hour('08:15');
+    assert.match(instant('r1').textContent, /Libre.*09:00/);
+    hour('09:00');
+    assert.match(instant('r1').textContent, /Occupée.*09:00–11:00/);
+    assert.ok(instant('r4').disabled);
+    assert.match(f.$('rooms-tally').textContent, /3 libres · 1 occupée · 1 indisponible/);
+    hour('11:00');
+    assert.match(instant('r1').textContent, /Libre/);
+    await f.week('2027-01-05'); hour('10:15');
+    assert.match(instant('r3').textContent, /Indisponible.*Travaux/);
+    assert.match(instant('r2').textContent, /Occupée/);
+    f.$('rooms-density').click();
+    assert.ok(!f.$('rooms-planner-view').classList.contains('rooms-compact'));
+    f.$('rooms-density').click();
+    assert.ok(f.$('rooms-planner-view').classList.contains('rooms-compact'));
+    await f.week('2027-01-04');
     f.select('course:a', 'session:b', 'session:c');
     assert.match(f.$('rooms-selected-count').textContent, /3.*tout le groupe/);
     assert.ok(!f.start('course:a').defaultPrevented);

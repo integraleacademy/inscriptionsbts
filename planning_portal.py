@@ -26,7 +26,7 @@ _DAY_LABELS = {'school': 'À l’école', 'company': 'En entreprise', 'holiday':
 
 
 def _now_paris():
-    return datetime.now(PARIS)
+    return campus_rules.portal_time(PARIS)
 
 
 def _date_label(day, short=False):

@@ -15,7 +15,7 @@ import sqlite3
 import time
 from zoneinfo import ZoneInfo
 
-from flask import jsonify, redirect, render_template, request, session, url_for
+from flask import g, jsonify, redirect, render_template, request, session, url_for
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 
 from planning import PlanningError, _clock, _iso, _load_courses, _unavailability, ensure_planning_schema
@@ -29,7 +29,8 @@ PREVIEW_TTL = 15 * 60
 
 
 def _now_paris():
-    return datetime.now(ZoneInfo('Europe/Paris'))
+    from campus_rules import portal_time
+    return portal_time(ZoneInfo('Europe/Paris'))
 
 
 def ensure_trainer_availability_schema(conn):
@@ -345,7 +346,7 @@ def register_trainer_availability(app, db_connect, send_mail=None):
                     added.append(day)
             conn.execute('''INSERT INTO planning_trainer_availability_versions(trainer_id,version) VALUES(?,1)
                 ON CONFLICT(trainer_id) DO UPDATE SET version=version+1''', (trainer['id'],))
-            notification_id = enqueue_availability_notification(conn, trainer, action, added, removed,
+            notification_id = None if getattr(g,'campus_test_time',None) else enqueue_availability_notification(conn, trainer, action, added, removed,
                 [dict(_course_summary(course), duration_minutes=course['end_min']-course['start_min'],
                       room_name=course.get('room_name') or '') for course in courses], preview['reason'], _revision(conn,trainer['id']))
             conn.commit()

@@ -1,12 +1,34 @@
 <section class="room-planner" aria-labelledby="room-planner-title">
- <div id="rooms-planner-view">
- <div class="room-planner-heading"><div><p class="catalog-kicker">UN PLANNING COMMUN</p><h2 id="room-planner-title">Toutes les salles, au même endroit.</h2><p id="rooms-drag-help">Cliquez sur une case libre pour réserver une salle. Glissez un créneau vers une autre salle dans la même colonne, ou cliquez dessus pour le modifier. Pour en déplacer plusieurs, sélectionnez-les, puis glissez l’un d’eux vers la salle souhaitée. Chacun conserve sa date et ses horaires. Les horaires sont ceux de Paris.</p></div><div class="room-planner-actions"><button class="catalog-button primary" id="rooms-fullscreen" type="button" aria-pressed="false">⛶ Plein écran</button><a class="catalog-button" href="https://plateformegestion.onrender.com/sessions" target="_blank" rel="noopener">Consulter les sessions ↗</a></div></div>
- <div class="room-planner-controls"><button class="catalog-button" id="rooms-prev" type="button" aria-label="Semaine précédente">←</button><label>Semaine du <input type="date" id="rooms-date"></label><button class="catalog-button" id="rooms-next" type="button" aria-label="Semaine suivante">→</button><button class="catalog-button" id="rooms-today" type="button">Aujourd’hui</button><button class="catalog-button" id="rooms-refresh" type="button">Actualiser</button>
+ <div id="rooms-planner-view" class="rooms-compact">
+ <div class="room-planner-heading">
+  <h2 id="room-planner-title">Occupation des salles</h2>
+  <div class="room-planner-actions">
+    <button class="catalog-button" id="rooms-now" type="button">Maintenant</button>
+    <button class="catalog-button" id="rooms-refresh" type="button">Actualiser</button>
+    <button class="catalog-button" id="rooms-fullscreen" type="button" aria-pressed="false">⛶ Plein écran</button>
+  </div>
+ </div>
+ <div class="rooms-at">
+   <label>Le <input type="date" id="rooms-date"></label>
+   <label>à <input type="time" id="rooms-time" required></label>
+   <span>Heure de Paris</span>
+   <strong id="rooms-tally" role="status">Chargement…</strong>
+ </div>
+ <div id="rooms-glance" aria-label="Occupation par salle"></div>
+ <div class="room-planner-controls">
+  <button class="catalog-button" id="rooms-prev" type="button" aria-label="Semaine précédente">←</button>
+  <b id="rooms-week"></b>
+  <button class="catalog-button" id="rooms-next" type="button" aria-label="Semaine suivante">→</button>
+  <button class="catalog-button" id="rooms-today" type="button">Aujourd’hui</button>
+  <button class="catalog-button" id="rooms-density" type="button" aria-pressed="false">Afficher les détails</button>
   <button class="catalog-button" id="rooms-unassigned-sessions" type="button" aria-haspopup="dialog">
    <span>Salles à affecter</span><span class="room-pending-count" id="rooms-session-count" hidden></span><span class="room-pending-count" id="rooms-released-count" hidden></span>
   </button>
  </div>
- <div class="room-planner-controls"><button class="catalog-button" id="rooms-multiple" type="button" aria-pressed="false">Sélectionner plusieurs créneaux</button><button class="catalog-button primary" id="rooms-move-selected" type="button" hidden>Changer la salle de la sélection</button><button class="catalog-button" id="rooms-clear-selected" type="button" hidden>Vider la sélection</button><span id="rooms-selected-count" aria-live="polite"></span><button class="catalog-button" id="rooms-unavailable-add" type="button">Indiquer une indisponibilité</button><button class="catalog-button" id="rooms-export-open" type="button">Exporter en PDF</button></div>
+ <div class="room-planner-controls rooms-more-actions"><button class="catalog-button" id="rooms-multiple" type="button" aria-pressed="false">Sélectionner plusieurs créneaux</button><button class="catalog-button primary" id="rooms-move-selected" type="button" hidden>Changer la salle de la sélection</button><button class="catalog-button" id="rooms-clear-selected" type="button" hidden>Vider la sélection</button><span id="rooms-selected-count" aria-live="polite"></span><button class="catalog-button" id="rooms-unavailable-add" type="button">Indiquer une indisponibilité</button><button class="catalog-button" id="rooms-export-open" type="button">Exporter en PDF</button>
+   <a class="catalog-button" href="https://plateformegestion.onrender.com/sessions" target="_blank" rel="noopener">Sessions ↗</a>
+   <details class="rooms-help"><summary>Mode d’emploi</summary><p id="rooms-drag-help">Cliquez sur une case libre pour réserver. Cliquez sur un créneau pour le modifier ou glissez-le dans une autre salle de la même colonne. La sélection multiple conserve les dates et les horaires.</p></details>
+ </div>
  <p id="rooms-status" role="status" aria-live="polite"></p><p id="rooms-error" class="rooms-error" role="alert" hidden></p>
  <p id="rooms-drag-status" class="room-drag-feedback" role="status" aria-live="polite" hidden></p>
  <div class="room-calendar-scroll" tabindex="0" aria-label="Planning de toutes les salles"><table class="room-calendar" id="rooms-calendar"></table></div>
