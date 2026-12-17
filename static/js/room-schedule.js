@@ -109,10 +109,17 @@
     }
     select.value = value;
   }
-  function sessionRoomOptions(value = form.elements.room_id.value) {
+  function sessionRoomOptions(value = form.elements.room_id.value, arrival = form.elements.arrival_room_id.value) {
     const first = form.elements.presence_start.value;
     const last = form.elements.presence_end.value || first || $('rooms-date').value;
     roomOptions(form.elements.room_id, value, last, first || last);
+    const alt = form.elements.arrival_room_id;
+    const active = Boolean(first) && !selectedSession()?.exam_dates?.includes(first);
+    $('rooms-arrival-field').hidden = !active;
+    $('rooms-arrival-label').textContent = 'Salle du premier jour' + (active ? ' · ' + frenchDate(first) : '');
+    roomOptions(alt, active ? arrival : '', first);
+    alt.options[0].text = 'Même salle que le reste de la session';
+    if (alt.selectedIndex < 0) alt.value = '';
   }
   function updateSelection() {
     for (const id of ['rooms-multiple', 'rooms-move-selected', 'rooms-clear-selected']) $(id).disabled = dragBusy;
@@ -674,7 +681,7 @@
     $('rooms-session-complete').hidden = !(s?.needs_schedule && s.generated);
     if (s) $('rooms-session-complete').href = 'https://plateformegestion.onrender.com/sessions/' + encodeURIComponent(s.owner.slice(8));
     form.elements.presence_start.value = s?.start || ''; form.elements.presence_end.value = s?.end || '';
-    sessionRoomOptions(s?.config?.room_id || '');
+    sessionRoomOptions(s?.config?.room_id || '', s?.config?.arrival_date === s?.start ? (s?.config?.arrival_room_id || '') : '');
     if (s && !s.config?.room_id && !s.assigned) {
       const preferred = s.formation === 'A3P' ? 'Salle 1'
         : s.formation === 'DESP' && /\bPARIS\b/i.test(s.name) ? '34 rue Poissonnière' : '';
@@ -722,7 +729,10 @@
     (form.elements.owner.value ? form.elements.room_id : form.elements.owner).focus();
   }
   $('rooms-browse-sessions').addEventListener('click', () => editPendingSession());
-  for (const field of ['presence_start', 'presence_end']) form.elements[field].addEventListener('change', () => sessionRoomOptions());
+  for (const field of ['presence_start', 'presence_end']) form.elements[field].addEventListener('change', () => {
+    if (field === 'presence_start') form.elements.arrival_room_id.value = '';
+    sessionRoomOptions();
+  });
   sessionsOnlyUnassigned.addEventListener('change', () => renderSessionOptions());
   sessionEditor.addEventListener('close', () => {
     if (!sessionPlaceholder) return;
@@ -748,6 +758,10 @@
     error('rooms-session-error', ''); form.dataset.busy = '1'; sessionEditor.dataset.busy = '1'; sessionsOnlyUnassigned.disabled = true;
     const f = form.elements, payload = {owner: s.owner, revision: s.revision, room_id: f.room_id.value, start: f.start.value, end: f.end.value,
       presence_start: f.presence_start.value, presence_end: f.presence_end.value, weekdays: [...form.querySelectorAll('[name=weekdays]:checked')].map(n => Number(n.value))};
+    if (f.arrival_room_id.value && f.arrival_room_id.value !== f.room_id.value) {
+      payload.arrival_date = f.presence_start.value;
+      payload.arrival_room_id = f.arrival_room_id.value;
+    }
     if (!s.generated) {
       payload.skip_holidays = f.skip_holidays.checked;
       payload.pause_start = f.pause_start.value;

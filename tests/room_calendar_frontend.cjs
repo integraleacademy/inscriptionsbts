@@ -355,6 +355,31 @@ async function run() {
     assert.ok(f.$('rooms-session-editor').open && !f.$('rooms-sessions-only-unassigned').checked);
     assert.equal(f.$('rooms-session-form').elements.owner.options.length, 5);
   } finally { f.close(); }
+  f = await fixture(true, true);
+  try {
+    const saved = [];
+    const initialFetch = f.w.fetch;
+    f.w.fetch = async (url, opts) => {
+      if (url.endsWith('/rooms/sessions') && opts.method === 'POST') saved.push(JSON.parse(opts.body));
+      return initialFetch(url, opts);
+    };
+    const s = f.sessions.find(row => row.owner === 'session:missing');
+    s.config = {room_id:'r1', arrival_room_id:'c1', arrival_date:s.start};
+    f.$('rooms-unassigned-sessions').click(); await tick();
+    f.$('rooms-pending-sessions-list').querySelector('[data-pending-key="session:missing"]').click(); await tick();
+    const form = f.$('rooms-session-form'), fields = form.elements;
+    assert.equal(fields.arrival_room_id.value, 'c1');
+    assert.equal(fields.room_id.value, 'r1');
+    assert.match(f.$('rooms-arrival-label').textContent, /01\/02\/2027/);
+    fields.presence_start.value = '2027-02-02';
+    fields.presence_start.dispatchEvent(new f.w.Event('change'));
+    assert.equal(fields.arrival_room_id.value, '');
+    fields.arrival_room_id.value = 'c1';
+    form.dispatchEvent(new f.w.Event('submit',{cancelable:true})); await tick();
+    assert.equal(saved[0].arrival_date, '2027-02-02');
+    assert.equal(saved[0].arrival_room_id, 'c1');
+    assert.equal(saved[0].room_id, 'r1');
+  } finally { f.close(); }
   console.log('Room calendar: booking, drag, fullscreen, single and grouped moves, and assignment lists passed.');
 }
 run().catch(error => { console.error(error); process.exitCode = 1; });
