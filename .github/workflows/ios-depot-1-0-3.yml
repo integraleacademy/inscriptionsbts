@@ -1,0 +1,152 @@
+name: Intégrale Academy — envoi iOS 1.0 (3)
+on:
+  push:
+    branches: ['ios/distribution-1-0-3-171226']
+    paths: ['.github/workflows/ios-depot-1-0-3.yml']
+permissions:
+  contents: read
+concurrency:
+  group: integrale-academy-ios-distribution
+  cancel-in-progress: false
+jobs:
+  verify:
+    name: Vérifier les outils sans accès aux secrets
+    if: github.repository == 'integraleacademy/inscriptionsbts' && github.ref == 'refs/heads/ios/distribution-1-0-3-171226'
+    runs-on: macos-15
+    permissions: {}
+    timeout-minutes: 5
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - name: Tester la disponibilité de Xcode et du service d’envoi
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcrun --find altool
+          xcrun altool --help >"$RUNNER_TEMP/tooloptions" 2>&1 || true
+          grep -iE 'jwt|upload-app|upload-package|auth-string|token' "$RUNNER_TEMP/tooloptions" | head -22 || true
+          xcrun --find iTMSTransporter
+          xcrun iTMSTransporter -help >"$RUNNER_TEMP/toolhelp" 2>&1 || true
+          grep -Ei 'assetFile|jwt|transporter version' "$RUNNER_TEMP/toolhelp" | head -12 || true
+  upload:
+    needs: verify
+    name: Signer et envoyer à App Store Connect
+    if: github.repository == 'integraleacademy/inscriptionsbts' && github.ref == 'refs/heads/ios/distribution-1-0-3-171226' && github.actor == 'integraleacademy'
+    environment: ios-appstore-1-0-3-171226
+    runs-on: macos-15
+    timeout-minutes: 17
+    defaults:
+      run:
+        shell: bash
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+      TEAM: A9GLWT9872
+      APP_ID: com.integraleacademy.campus
+    steps:
+      - name: Lire seulement la version iOS testée
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 394a633744e8ea2dd2b842891c41471ce4edc4b0
+          persist-credentials: false
+          sparse-checkout: ios
+      - name: Vérifier la révision, le projet et les outils
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = '394a633744e8ea2dd2b842891c41471ce4edc4b0'
+          xcodebuild -version
+          xcrun --find iTMSTransporter
+          cd ios
+          test -f IntegraleAcademy.xcodeproj/project.pbxproj
+          if grep -Eq 'PBXShellScriptBuildPhase|XCRemoteSwiftPackageReference' IntegraleAcademy.xcodeproj/project.pbxproj; then exit 1; fi
+          plutil -lint Campus/Info.plist Campus/PrivacyInfo.xcprivacy
+      - name: Installer le profil de cette app et le certificat dans un trousseau temporaire
+        env:
+          BUNDLE: ${{ secrets.IOS_SIGNING }}
+          PASSPHRASE: ${{ secrets.IOS_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          : "${BUNDLE:?Dossier de signature absent}" "${PASSPHRASE:?Mot de passe absent}"
+          cd "$RUNNER_TEMP"
+          mkdir distribution
+          cd distribution
+          printf '%s' "$BUNDLE" | base64 -D > material.zip
+          unset BUNDLE
+          unzip -q material.zip certificate.p12 app.mobileprovision
+          security cms -D -i app.mobileprovision -o profile.plist
+          plread() { /usr/libexec/PlistBuddy -c "Print :$1" profile.plist; }
+          test "$(plread 'TeamIdentifier:0')" = "$TEAM"
+          test "$(plread 'Entitlements:application-identifier')" = "$TEAM.$APP_ID"
+          test "$(plread 'Entitlements:get-task-allow')" = false
+          uuid="$(plread UUID)"
+          [[ "$uuid" =~ ^[0-9A-Fa-f-]{36}$ ]]
+          PP_DIR="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
+          mkdir -p "$PP_DIR"
+          cp app.mobileprovision "$PP_DIR/$uuid.mobileprovision"
+          echo "PROFILE_UUID=$uuid" >> "$GITHUB_ENV"
+          KC="$PWD/upload.keychain-db"
+          unlock="$(openssl rand -hex 32)"
+          security create-keychain -p "$unlock" "$KC"
+          security set-keychain-settings -lut 1500 "$KC"
+          security unlock-keychain -p "$unlock" "$KC"
+          security import certificate.p12 -k "$KC" -P "$PASSPHRASE" -T /usr/bin/codesign -T /usr/bin/security >/dev/null
+          unset PASSPHRASE
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$unlock" "$KC" >/dev/null
+          unset unlock
+          security list-keychains -d user -s "$KC" "$HOME/Library/Keychains/login.keychain-db"
+          security find-identity -v -p codesigning "$KC" | grep -q "Apple Distribution: .*($TEAM)"
+          rm -f certificate.p12 material.zip
+      - name: Compiler et vérifier la signature pour iOS
+        working-directory: ios
+        run: |
+          set -euo pipefail
+          umask 077
+          target="$RUNNER_TEMP/distribution"
+          archive="$target/IntegraleAcademy.xcarchive"
+          xcodebuild -quiet -project IntegraleAcademy.xcodeproj -scheme IntegraleAcademy \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath "$archive" -derivedDataPath "$target/Build" \
+            CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_IDENTITY="Apple Distribution" \
+            PROVISIONING_PROFILE_SPECIFIER="$PROFILE_UUID" archive >"$target/archive.log" 2>&1 ||
+            { echo "::error::La compilation ou la signature a échoué."; grep -iEo 'no profiles|provisioning profile|certificate not found|code signing|no signing certificate|[a-z]+ failed|cannot be used|expired|invalid|entitlements|no such file or directory|missing required|does not include|does not match|not supported|swiftcompile|actool|codesign|not trusted' "$target/archive.log" | sort -u | head -8 || true; exit 1; }
+          app="$archive/Products/Applications/IntegraleAcademy.app"
+          codesign --verify --strict --deep "$app"
+          test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = "$APP_ID"
+          test "$(plutil -extract CFBundleShortVersionString raw "$app/Info.plist")" = 1.0
+          test "$(plutil -extract CFBundleVersion raw "$app/Info.plist")" = 3
+          plist="$target/export.plist"
+          cp Export-App-Store.plist "$plist"
+          plutil -replace destination -string export "$plist"
+          plutil -replace signingStyle -string manual "$plist"
+          plutil -replace manageAppVersionAndBuildNumber -bool NO "$plist"
+          plutil -insert signingCertificate -string 'Apple Distribution' "$plist"
+          /usr/libexec/PlistBuddy -c 'Add :provisioningProfiles dict' -c "Add :provisioningProfiles:$APP_ID string $PROFILE_UUID" "$plist"
+          xcodebuild -exportArchive -archivePath "$archive" -exportPath "$target/export" \
+            -exportOptionsPlist "$plist" >"$target/export.log" 2>&1 ||
+            { echo "::error::L’export App Store a échoué."; grep -iEo 'no profiles|provisioning profile|certificate not found|code signing|no signing certificate|[a-z]+ failed|cannot be used|expired|invalid|entitlements|no such file or directory|missing required|does not include|does not match|not supported|swiftcompile|actool|codesign|not trusted' "$target/export.log" | sort -u | head -8 || true; exit 1; }
+          test -s "$target/export/IntegraleAcademy.ipa"
+      - name: Envoyer la version 1.0 (3) avec un jeton de courte durée
+        env:
+          UPLOAD_TOKEN: ${{ secrets.IOS_UPLOAD_TOKEN }}
+        run: |
+          set -euo pipefail
+          umask 077
+          : "${UPLOAD_TOKEN:?Autorisation absente}"
+          cd "$RUNNER_TEMP/distribution"
+          if ! xcrun iTMSTransporter -m upload -jwt "$UPLOAD_TOKEN" -assetFile "$PWD/export/IntegraleAcademy.ipa" -v informational >transfer.log 2>&1; then
+            echo "::error::Échec du transfert à Apple."
+            grep -Eo '(ITMS-[0-9]+|ERROR ITMS-[0-9]+|HTTP [0-9]{3}|STATE_ERROR\.[A-Z0-9_.]+|[Tt]oken has expired|[Aa]uthentication failed|[Ii]nvalid [Tt]oken)' transfer.log | sort -u | head -8 || true
+            exit 1
+          fi
+          echo "Transfert à Apple terminé. Vérifier le traitement dans App Store Connect."
+      - name: Retirer le trousseau, le profil et les fichiers temporaires
+        if: always()
+        run: |
+          set -eu
+          target="$RUNNER_TEMP/distribution"
+          security list-keychains -d user -s "$HOME/Library/Keychains/login.keychain-db" || true
+          security delete-keychain "$target/upload.keychain-db" >/dev/null 2>&1 || true
+          if [[ -n "${PROFILE_UUID:-}" ]]; then
+            rm -f "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/$PROFILE_UUID.mobileprovision"
+          fi
+          rm -rf "$target"
