@@ -38,6 +38,13 @@
   {% for s in incomplete %}<p>{{ s.name }} · présentiel à préciser</p>{% endfor %}
 </section>
 {% elif not warning %}<p class="ok">Aucun chevauchement ni créneau sans salle sur le planning enregistré en {{ year }}.</p>{% endif %}
+{% if differences %}
+<section class="warn"><b>Dates à vérifier avec Plateforme Gestion</b>
+  {% for s in differences %}
+    <p>{{ s.name }} · Fiche du {{ link(s.onsite_period[0]) }} au {{ fr(s.onsite_period[1]) }} · Salle réservée du {{ fr(s.start) }} au {{ fr(s.end) }} hors examen.</p>
+  {% endfor %}
+</section>
+{% endif %}
 <p class="hint">Ouvre une ligne pour voir les horaires, les salles et les examens. Clique sur une date pour afficher sa semaine.</p>
 {% set labels = {'session':'Session', 'bts':'BTS', 'event':'Événement', 'reservation':'Réservation interne', 'unavailable':'Indisponibilité'} %}
 {% for g in groups %}

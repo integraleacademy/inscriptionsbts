@@ -102,9 +102,14 @@ def register(app,connect,guard,result,fail,transact):
             abort(400)
         first, last = f'{year}-01-01', f'{year}-12-31'
         warning = False
+        differences = []
         if configured():
             try:
-                remote('/sessions')
+                for s in remote('/sessions').get('sessions', []):
+                    period = s.get('onsite_period')
+                    if (s.get('assigned') and not s.get('generated') and period and s.get('start') and s.get('end')
+                            and first <= period[0] <= last and period != [s['start'], s['end']]):
+                        differences.append(s)
             except PlanningError:
                 warning = True
         with closing(connect()) as conn:
@@ -134,7 +139,7 @@ def register(app,connect,guard,result,fail,transact):
         incomplete = [s for s in data['unassigned_sessions'] if s['needs_schedule']
                       and (not s['start'] or first <= s['start'] <= last)]
         return render_template('room_year.html', year=year, groups=list(groups.values()), conflicts=conflicts,
-                               missing=missing, incomplete=incomplete, warning=warning or not data['ready'])
+                               missing=missing, differences=differences, incomplete=incomplete, warning=warning or not data['ready'])
 
     @app.get('/admin/planning/api/rooms/affichage-tv')
     def room_display_today():

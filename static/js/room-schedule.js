@@ -687,6 +687,12 @@
     form.elements.align_record.checked = Boolean(adjustable && s.config?.room_period?.join() === period.join());
     $('rooms-record-label').textContent = adjustable ? 'Caler les réservations sur la fiche du ' + frenchDate(period[0]) + ' au ' + frenchDate(period[1]) : '';
     form.elements.skip_holidays.checked = !s?.assigned || Boolean(s.config?.holidays);
+    form.elements.pause_start.value = s?.config?.pause_start || '';
+    form.elements.pause_end.value = s?.config?.pause_end || '';
+    if (s && !s.generated && s.onsite_period && (s.start !== s.onsite_period[0] || s.end !== s.onsite_period[1])) {
+      $('rooms-session-detail').textContent += ' · Dates de la fiche à vérifier du ' +
+        frenchDate(s.onsite_period[0]) + ' au ' + frenchDate(s.onsite_period[1]) + '.';
+    }
     form.elements.start.value = s?.config?.start || '08:00'; form.elements.end.value = s?.config?.end || '18:00';
     for (const input of form.querySelectorAll('[name=weekdays]')) input.checked = (s?.config?.weekdays || [0, 1, 2, 3, 4]).includes(Number(input.value));
   }
@@ -742,7 +748,11 @@
     error('rooms-session-error', ''); form.dataset.busy = '1'; sessionEditor.dataset.busy = '1'; sessionsOnlyUnassigned.disabled = true;
     const f = form.elements, payload = {owner: s.owner, revision: s.revision, room_id: f.room_id.value, start: f.start.value, end: f.end.value,
       presence_start: f.presence_start.value, presence_end: f.presence_end.value, weekdays: [...form.querySelectorAll('[name=weekdays]:checked')].map(n => Number(n.value))};
-    if (!s.generated) payload.skip_holidays = f.skip_holidays.checked;
+    if (!s.generated) {
+      payload.skip_holidays = f.skip_holidays.checked;
+      payload.pause_start = f.pause_start.value;
+      payload.pause_end = f.pause_end.value;
+    }
     if (f.align_record.checked && s.onsite_period) {
       payload.room_period = s.onsite_period;
       payload.start = '08:00'; payload.end = '18:00';

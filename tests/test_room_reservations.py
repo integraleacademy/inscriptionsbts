@@ -176,3 +176,17 @@ def test_holidays_derived_on_server_for_ranges_only(client, monkeypatch):
     assert call(client,'/rooms/sessions',dict(params,room_period=['2027-10-14','2027-12-13'])).status_code == 200
     assert messages[-1]['holidays'] == ['2027-11-01','2027-11-11']
     assert call(client,'/rooms/sessions',dict(params,room_period=['2027-11-30'])).status_code == 400
+
+
+def test_year_reports_date_mismatch_even_when_session_assigned(app, client, monkeypatch):
+    from pathlib import Path
+    from jinja2 import FileSystemLoader
+    import planning_rooms
+    app.jinja_loader=FileSystemLoader(Path(__file__).resolve().parents[1]/'templates')
+    monkeypatch.setattr(planning_rooms, 'configured', lambda: True)
+    row = dict(name='A3P JUIN',assigned=True,generated=False,onsite_period=['2027-06-07','2027-08-10'],
+               start='2027-06-08',end='2027-08-10')
+    monkeypatch.setattr(planning_rooms, 'remote', lambda *args: dict(sessions=[row]))
+    text = client.get('/admin/salles/annee?annee=2027').get_data(as_text=True)
+    assert 'A3P JUIN' in text and '07/06/2027' in text and '08/06/2027' in text
+    assert 'A3P JUIN' not in client.get('/admin/salles/annee?annee=2028').get_data(as_text=True)
