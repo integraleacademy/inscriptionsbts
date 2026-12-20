@@ -33,7 +33,14 @@ def mobile_snapshot(conn):
 
 
 def register_apple_campus(app, db_connect):
-    register_campus_visit(app)
+    def specimen_signer():
+        # A demonstration can only request the fixed, watermarked Wallet sample.
+        from student_wallet import current_signer
+        with closing(db_connect()) as conn:
+            conn.execute('PRAGMA query_only=ON')
+            return current_signer(conn, app.secret_key)
+
+    register_campus_visit(app, specimen_signer)
 
     @app.context_processor
     def student_download():

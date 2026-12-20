@@ -1,4 +1,4 @@
-"""Isolated practice account for App Review. Never create a school identity.
+"""Isolated practice accounts. Never create or impersonate a school identity.
 
 The opt-in secret is a random token (at least 192 bits). Only its SHA-256
 fingerprint belongs in CAMPUS_VISIT_HASH. Remove or rotate it to revoke visits.
@@ -42,7 +42,7 @@ def _tag(fingerprint):
     return hmac.digest(bytes.fromhex(fingerprint), b'campus-visit-v1', 'sha256').hex()
 
 
-def _week(role, selected, today):
+def _week(role, selected, today, practice=False):
     first = selected - timedelta(days=selected.weekday())
     last = first + timedelta(days=6)
     week = json.loads((SAMPLES / 'semaine.json').read_text(encoding='utf-8'))
@@ -56,10 +56,12 @@ def _week(role, selected, today):
             row['status'] = 'Cours' if row['courses'] else 'Aucun cours prévu'
         for course in row['courses']:
             course['id'] = row['date'] + '-' + course['id']
+            if practice:
+                course['room'] = 'Zoom · essai' if role == 'student' else 'Salle de test 3C'
     return week
 
 
-def _overview(now, week):
+def _overview(now, week, practice=False):
     home = json.loads((SAMPLES / 'accueil.json').read_text(encoding='utf-8'))
     today = now.date()
     row = week['days'][today.weekday()]
@@ -72,7 +74,8 @@ def _overview(now, week):
             if course['end'] > hour:
                 lesson = {key: value for key, value in course.items() if key != 'id'}
                 home['nextLesson'] = dict(lesson, day=calendar._date_label(day),
-                                          live=course['start'] <= hour, zoom='')
+                                          live=course['start'] <= hour,
+                                          zoom='https://zoom.us/test' if practice else '')
                 return home
     return home
 
@@ -95,11 +98,50 @@ def _check_post():
 
 
 def _page(role, **kwargs):
+    visit = session.get('_campus_visit', {})
     return render_template('campus_visit.html', role=role, label=LABELS[role], home=HOMES[role],
-                           csrf=_token(), pages=PAGES, nonce=g.visit_nonce, **kwargs)
+                           csrf=_token(), pages=PAGES, nonce=g.visit_nonce,
+                           practice=visit.get('practice', False), mark=visit.get('mark', 16),
+                           attendance=visit.get('attendance', 'Présent'), **kwargs)
 
 
-def register_campus_visit(app):
+def _active_visit():
+    visit = session.get('_campus_visit')
+    if not visit:
+        return None
+    fingerprint = _fingerprint()
+    if (_personal() or not fingerprint or visit['expires'] <= time.time()
+            or not hmac.compare_digest(visit['tag'], _tag(fingerprint))):
+        session.pop('_campus_visit', None)
+        return None
+    return visit
+
+
+def _practice_card(name, specimen_signer):
+    # No real card lookup, identifiers, template parameters or user-supplied content.
+    from student_wallet_admin import _specimen
+    from student_wallet import student_pass
+    row, card = _specimen()
+    row['id'] = 'campus-demonstration-specimen-v1'
+    if name == 'essai.pdf':
+        response = make_response(card.pdf)
+        response.mimetype = 'application/pdf'
+        return response
+    sides = {'recto.pkpass': 'recto', 'verso.pkpass': 'verso', 'essai.pkpasses': 'both'}
+    try:
+        signer = specimen_signer()
+    except ValueError:
+        signer = None
+    if not signer:
+        abort(503, 'Cartes Apple est momentanément indisponible.')
+    content = student_pass(row, card, signer, face=sides[name],
+                           document_path=CARD+'essai.pdf', presentation_path='/espace/documents')
+    response = make_response(content)
+    response.mimetype = 'application/vnd.apple.pkpasses' if sides[name] == 'both' else 'application/vnd.apple.pkpass'
+    return response
+
+
+def register_campus_visit(app, specimen_signer):
     @app.context_processor
     def visit_link():
         if request.endpoint in ('candidate_login', 'company_login', 'trainer_login'):
@@ -134,22 +176,63 @@ def register_campus_visit(app):
         session.pop('_visit_token', None)
         return redirect(HOMES[role].split('/mon-dossier')[0] + '/connexion', 303)
 
+    @app.post('/application/visite/essais')
+    def visit_practice():
+        visit = _active_visit()
+        if not visit or request.args:
+            abort(403)
+        _check_post()
+        action = request.form.get('action')
+        if action in ('start', 'stop'):
+            visit = {key: visit[key] for key in ('role', 'expires', 'tag')}
+            visit['practice'] = action == 'start'
+        elif action == 'grade' and visit['role'] == 'trainer' and visit.get('practice'):
+            mark = request.form.get('mark', '')
+            status = request.form.get('attendance')
+            if not re.fullmatch(r'(?:[0-9]|1[0-9]|20)', mark) or status not in ('Présent', 'Absent', 'En retard'):
+                abort(400)
+            visit.update(mark=int(mark), attendance=status)
+        else:
+            abort(400)
+        session['_campus_visit'] = visit
+        return redirect(HOMES[visit['role']], 303)
+
+    @app.post('/application/visite/essais/justificatif')
+    def visit_try_upload():
+        visit = _active_visit()
+        if not visit or visit['role'] != 'student' or not visit.get('practice') or request.args:
+            abort(403)
+        if request.mimetype != 'multipart/form-data':
+            abort(415)
+        _check_post()
+        if request.form.get('blank') != 'yes':
+            abort(400)
+        # Use the normal file validation, but never call the persistence or messaging layer.
+        from student_workspace import validated_files
+        try:
+            count = len(validated_files(request.files.getlist('documents')))
+            if not count:
+                raise ValueError('Sélectionne un document de test.')
+        except ValueError as exc:
+            return _page('student', title='Essai du justificatif', upload_error=str(exc)), 400
+        return _page('student', title='Essai du justificatif', received=count)
+
     @app.before_request
     def visit_only():
         if request.path.startswith('/application/visite/'):
             g.visit_nonce = secrets.token_urlsafe(24)
-            if request.content_length and request.content_length > 4096:
-                abort(413)
+            if request.method == 'POST':
+                limit = 21 * 1024 * 1024 if request.endpoint == 'visit_try_upload' else 4096
+                if request.content_length is None:
+                    abort(400)
+                if request.content_length > limit:
+                    abort(413)
             return
-        visit = session.get('_campus_visit')
+        visit = _active_visit()
         if not visit:
             return
         role = visit['role']
-        fingerprint = _fingerprint()
-        if (_personal() or not fingerprint or visit['expires'] <= time.time()
-                or not hmac.compare_digest(visit['tag'], _tag(fingerprint))):
-            session.pop('_campus_visit', None)
-            return
+        practice = visit.get('practice', False)
         path = request.path
         if not (path.startswith(('/espace/', '/entreprise/', '/formateur/', '/application/ios/'))
                 or path in HOMES.values()):
@@ -164,26 +247,28 @@ def register_campus_visit(app):
                 selected = calendar._requested_day(request.args.get('date'))
             except ValueError:
                 abort(400)
-            return _week(role, selected, calendar._now_paris().date())
+            return _week(role, selected, calendar._now_paris().date(), practice)
         if request.args:
             abort(400)
         now = calendar._now_paris()
         today = now.date()
         if role == 'student':
+            if practice and path in (CARD+'recto.pkpass', CARD+'verso.pkpass', CARD+'essai.pkpasses', CARD+'essai.pdf'):
+                return _practice_card(path.rsplit('/', 1)[1], specimen_signer)
             if path in (CARD + 'recto.png', CARD + 'verso.png'):
                 response = make_response((SAMPLES / path.rsplit('/', 1)[1]).read_bytes())
                 response.mimetype = 'image/png'
                 response.headers['X-Campus-Specimen'] = '1'
                 return response
             if path == '/application/ios/student/accueil' or path in PAGES:
-                week = _week(role, today, today)
-                overview = _overview(now, week)
+                week = _week(role, today, today, practice)
+                overview = _overview(now, week, practice)
                 if path == '/application/ios/student/accueil':
                     return overview
                 return _page(role, title=PAGES[path], week=week, overview=overview)
         elif path == HOMES[role]:
             return _page(role, title='Mes cours' if role == 'trainer' else 'Mon alternant',
-                         week=_week(role, today, today))
+                         week=_week(role, today, today, practice))
         abort(404)
 
     @app.after_request

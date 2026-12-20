@@ -17,7 +17,14 @@ Ouvrir `Envoyer-App-Store.command` dans le dossier décompressé et confirmer l�
 
 ## Accès de démonstration
 
-Le lien « Compte de démonstration » se trouve sous chaque formulaire de connexion dans l’app. Le mot de passe aléatoire du profil de démonstration se saisit uniquement dans les champs privés d’App Review. Seule son empreinte SHA-256 est configurée dans `CAMPUS_VISIT_HASH` sur le serveur. Changer cette empreinte révoque les sessions de démonstration. La supprimer désactive la visite. La carte porte la mention « Spécimen » et ne produit aucun pass Wallet. Les documents scannés dans cette visite restent sur l’appareil.
+Le lien « Compte de démonstration » se trouve sous chaque formulaire de connexion dans l’app. Le mot de passe aléatoire du profil de démonstration se saisit uniquement dans les champs privés d’App Review. Seule son empreinte SHA-256 est configurée dans `CAMPUS_VISIT_HASH` sur le serveur. Changer cette empreinte révoque les sessions de démonstration. La supprimer désactive la visite. Dans la visite simple, la carte « Spécimen » ne produit aucun pass et le scan reste sur l’appareil.
+
+Depuis le 20 décembre 2026, « Activer les essais » dans l’onglet Espace permet d’exercer les fonctions du build 3 avec des données fictives. Chaque choix se limite à la session de démonstration. La visite simple reste disponible. La session expire après huit heures.
+
+- Étudiant. Actualiser Accueil pour afficher le lien de test de Zoom. Dans Documents, « Tester Cartes Apple » propose un spécimen distinct, filigrané et signé par le service de l’école. La carte habituelle de démonstration garde sa mention dans l’onglet Ma carte.
+- Justificatif. Utiliser uniquement une feuille blanche. Un envoi volontaire après confirmation appelle le validateur de la plateforme. Aucun enregistrement de pièce, demande réelle ou notification.
+- Formateur et entreprise. La validation d’une note fictive et la simulation de l’appel restent dans la session formateur. L’entreprise consulte un autre exemple en lecture seule.
+- Pour une soumission, décrire les limites de l’accès initial et les essais disponibles. Ne pas promettre l’accès aux dossiers réels, aux réunions privées, aux envois réels ou aux appels IA externes.
 
 ## Chiffrement
 

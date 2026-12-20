@@ -21,6 +21,12 @@
     summary{list-style:none}summary::-webkit-details-marker{display:none}
     summary::before{content:'+';display:inline-block;width:1.35em;color:#486787}
     details[open]>summary::before{content:'−'}
+    .try{border-left:4px solid #197064}.try button{margin-bottom:0}
+    .try a,.try label{display:block;margin:10px 0}
+    .consent{font-weight:500;line-height:1.45;margin:14px 0}
+    .consent input{display:inline-block;width:20px;height:20px;vertical-align:middle;margin:0 6px 0 0}
+    select{width:100%;padding:12px;font:inherit;background:white;border-radius:10px;border:1px solid #aebdd0}
+    button:focus-visible,a:focus-visible{outline:3px solid #bc8126;outline-offset:3px}
   </style>
 </head>
 <body>
@@ -30,7 +36,7 @@
     <h1>{{ ('Espace ' ~ label) if login else title }}</h1>
     {% if login %}<p>Utilisez les identifiants de démonstration fournis par l’école.</p>
     {% else %}<p>{{ {'student':'Camille Exemple · BTS MOS', 'trainer':'Léa Exemple · BTS MOS', 'company':'Entreprise Exemple'}[role] }}</p>
-    <p>Les données sont fictives. Aucun changement ne sera enregistré.</p>{% endif %}
+    <p>Les données sont fictives. Aucun dossier réel ne sera modifié.</p>{% endif %}
   </header>
   {% if login %}
     <form class="entry" method="post">
@@ -42,23 +48,62 @@
       <a href="{{ home }}">Revenir à la connexion</a>
     </form>
   {% else %}
+    {% if request.path == home or (role == 'student' and request.path in ['/espace/documents','/espace/absences']) %}
+      <article class="try">
+        <h2>{{ 'Essais activés' if practice else 'Essayer les fonctionnalités' }}</h2>
+        {% if role == 'student' %}
+          {% if practice %}
+            <p>Reviens dans « Accueil » et actualise pour voir le bouton Zoom. Seule la page de test de Zoom s’ouvrira.</p>
+            {% if request.path != '/espace/documents' %}<a href="/espace/documents">Essayer Cartes Apple sur iPhone</a>{% endif %}
+            <a href="/espace/absences/justifier">Tester le scanner et l’envoi</a>
+          {% else %}
+            <p>Teste Zoom, l’envoi d’une feuille blanche et l’ajout d’un spécimen dans Cartes Apple sur un iPhone compatible.</p>
+          {% endif %}
+        {% elif role == 'trainer' %}
+          <p>L’activation change la salle dans le planning. Vous pouvez faire l’appel ou modifier une note fictive. Les essais restent limités à cette session.</p>
+        {% else %}
+          <p>Consultez les résultats, les absences et les retards d’un apprenti fictif.</p>
+        {% endif %}
+        <form method="post" action="/application/visite/essais">
+          <input type="hidden" name="csrf_token" value="{{ csrf }}">
+          <button name="action" value="{{ 'stop' if practice else 'start' }}">{{ 'Revenir à la visite simple' if practice else 'Activer les essais' }}</button>
+        </form>
+      </article>
+    {% endif %}
     {% if role == 'student' %}
       <nav aria-label="Mon espace">
         {% for path, name in pages.items() if not path.endswith('justifier') %}
           <a href="{{ path }}" {% if path == request.path %}aria-current="page"{% endif %}>{{ name }}</a>
         {% endfor %}
       </nav>
-      {% if request.path == home %}
+      {% if received or upload_error %}
+        <article class="try">
+          {% if received %}<h2 role="status">Envoi de test réussi</h2>
+            <p>{{ received }} fichier{{ 's' if received != 1 else '' }} vérifié{{ 's' if received != 1 else '' }}. Aucune pièce conservée. L’école ne reçoit aucune demande.</p>
+          {% else %}<p role="alert">{{ upload_error }}</p>{% endif %}
+          <a href="/espace/absences/justifier">Revenir au scanner</a>
+        </article>
+      {% elif request.path == home %}
         <article><h2>{{ overview.day|capitalize }}</h2><p>{{ overview.status }}</p>
           {% set course = overview.nextLesson %}
           <small>{{ 'Cours en cours' if course.live else 'Prochain cours' }}</small>
           <strong>{{ course.subject }}</strong><p>{{ course.day|capitalize }} de {{ course.start }} à {{ course.end }} · {{ course.room }}</p>
+          {% if practice %}<p><a href="{{ course.zoom }}" rel="noreferrer">Ouvrir la page de test Zoom</a></p>{% endif %}
           <a href="/espace/pedagogie">Voir mes cours</a>
         </article>
         <article id="notifications"><h2>Messages de l’école</h2>
           <p>Ton exposé d’anglais est à préparer. Les consignes sont dans <a href="/espace/devoirs-notes#travail-exemple">Mes devoirs</a>.</p>
           <p>Ta carte étudiante est disponible. Consulte le <a href="/espace/documents">recto et le verso</a>.</p>
         </article>
+        {% if practice %}
+          <article><h2>Liens de l’espace étudiant</h2>
+            <p>Ces liens externes s’ouvrent uniquement si tu les touches. Ne réserve pas de rendez-vous et n’envoie pas de message pour un essai.</p>
+            <p><a href="https://integraleacademy.com" rel="noreferrer">Site de l’école</a> ·
+            <a href="https://labonnealternance.apprentissage.beta.gouv.fr/recherche" rel="noreferrer">Offres d’alternance</a></p>
+            <p><a href="https://calendly.com/aurelie-integraleacademy/bts" rel="noreferrer">Rendez-vous</a> ·
+            <a href="https://wa.me/33744304527" rel="noreferrer">WhatsApp</a></p>
+          </article>
+        {% endif %}
       {% elif request.path == '/espace/devoirs-notes' %}
         <article id="travail-exemple"><strong>Anglais professionnel</strong><small>{{ overview.tasks[0].detail }}</small><h2>{{ overview.tasks[0].title }}</h2>
           <p>Présente ton entreprise en anglais en trois minutes. Choisis une mission et explique ton rôle à un visiteur.</p>
@@ -70,7 +115,14 @@
           <p>Présentation claire et structurée. Pense à ralentir à la fin de tes phrases.</p>
           <strong>Culture générale · 14 / 20</strong><p>Ton argumentation est solide. Développe le deuxième exemple.</p></article>
       {% elif request.path == '/espace/documents' %}
-        <article><h2>Carte étudiante</h2><p>Ce spécimen ne vaut pas justificatif et ne peut pas être ajouté à Cartes Apple.</p>
+        {% if practice %}
+        <article class="try"><h2>Cartes Apple</h2>
+          <p>Sur un iPhone compatible, tu peux essayer l’ajout des deux faces d’un spécimen distinct, sans valeur de carte étudiante. Annule l’ajout ou supprime les deux faces après l’essai.</p>
+          <a href="/espace/documents/carte-etudiante/essai.pdf">Voir le spécimen en PDF</a>
+          <a href="/espace/documents/carte-etudiante/essai.pkpasses">Tester Cartes Apple</a>
+        </article>
+        {% endif %}
+        <article><h2>Carte étudiante</h2><p>La carte affichée dans « Ma carte » sert uniquement à tester l’affichage. Elle ne vaut pas justificatif.</p>
           {% for side in ['recto', 'verso'] %}<img src="/espace/documents/carte-etudiante/{{ side }}.png" alt="Carte de démonstration, {{ side }}">{% endfor %}
         </article>
       {% elif request.path == '/espace/absences' %}
@@ -78,17 +130,30 @@
           <a href="/espace/absences/justifier">Préparer un justificatif</a></article>
       {% elif request.path == '/espace/absences/justifier' %}
         <article><h2>Essayer le scanner</h2>
-          <p>Utilise une feuille d’essai, sans information personnelle. Le fichier reste sur cet appareil.</p>
+          {% if practice %}
+          <p>Scanne uniquement une feuille blanche. Si tu choisis de tester l’envoi, le serveur vérifie le fichier puis le supprime. Aucun dossier n’est créé.</p>
+          <form method="post" enctype="multipart/form-data" action="/application/visite/essais/justificatif">
+            <input type="hidden" name="csrf_token" value="{{ csrf }}">
+          {% else %}<p>Utilise une feuille d’essai, sans information personnelle. Le fichier reste sur cet appareil.</p>{% endif %}
           <label>Joindre un exemple<input type="file" name="documents" accept="image/*,application/pdf" multiple></label>
           <output aria-live="polite"></output><button type="button" class="quiet" id="clear">Retirer les fichiers</button>
+          {% if practice %}
+            <label class="consent"><input type="checkbox" name="blank" value="yes" required>Je confirme que les documents de test ne contiennent aucune donnée personnelle.</label>
+            <button type="submit">Tester l’envoi</button>
+          </form>
+          {% endif %}
           <a href="/espace/absences">Retour aux absences</a>
         </article>
         <script nonce="{{ nonce }}">
           const input = document.querySelector('[name=documents]'), result = document.querySelector('output');
+          const consent = document.querySelector('[name=blank]');
+          if (consent) input.required = true;
           input.addEventListener('change', () => {
+            if (consent) consent.checked = false;
             result.textContent = Array.from(input.files, f => f.name).join(' · ');
           });
           document.querySelector('#clear').addEventListener('click', () => {
+            if (consent) consent.checked = false;
             input.value = ''; result.textContent = 'Aucun fichier sélectionné.';
           });
         </script>
@@ -97,11 +162,29 @@
       <article><h2>Camille Exemple · BTS MOS</h2><p>Première année · Contrat d’apprentissage</p>
         <details><summary>Suivi de l’alternance</summary><p>Camille doit apprendre à présenter le service à un nouveau collègue. Le maître d’apprentissage fera le point avec Camille.</p></details>
       </article>
+      {% if practice %}
+      <article><h2>Assiduité et résultats</h2>
+        <p>Anglais professionnel · 16 / 20</p><p>Culture générale · 14 / 20</p>
+        <details open><summary>Une absence à justifier</summary><p>Mardi · 9 h à 12 h · Anglais professionnel</p></details>
+        <details><summary>Un retard de 15 minutes</summary><p>Lundi · Culture générale · Arrivée à 9 h 15</p></details>
+      </article>
+      {% endif %}
     {% else %}
       <article><h2>BTS MOS · Première année</h2><p>Culture générale et expression · Anglais professionnel</p>
         <details><summary>Travail demandé à la classe</summary><p>Présenter son entreprise à l’oral en anglais en trois minutes.</p></details>
-        <details><summary>Dernière évaluation</summary><strong>Camille Exemple · 16 / 20</strong><p>Présentation claire et structurée.</p></details>
+        <details><summary>Dernière évaluation</summary><strong>Camille Exemple · {{ mark }} / 20</strong><p>Présentation claire et structurée.</p></details>
       </article>
+      {% if practice %}
+      <article class="try"><h2>Appel et évaluation</h2>
+        <p>Camille Exemple · {{ attendance }} · {{ mark }} / 20</p>
+        <form method="post" action="/application/visite/essais">
+          <input type="hidden" name="csrf_token" value="{{ csrf }}">
+          <label>Assiduité<select name="attendance">{% for value in ['Présent','Absent','En retard'] %}<option{% if value == attendance %} selected{% endif %}>{{ value }}</option>{% endfor %}</select></label>
+          <label>Note sur 20<input type="number" step="1" min="0" max="20" required name="mark" value="{{ mark }}"></label>
+          <button name="action" value="grade">Enregistrer pour cet essai</button>
+        </form>
+      </article>
+      {% endif %}
     {% endif %}
     {% if role != 'student' or request.path == '/espace/pedagogie' %}
       <article><h2>{{ week.label }}</h2>
