@@ -4,12 +4,6 @@ from datetime import date
 from functools import lru_cache
 from io import BytesIO
 from pathlib import Path
-from xml.etree import ElementTree
-
-from reportlab.graphics import renderPDF
-from reportlab.graphics.shapes import Drawing
-from reportlab.graphics.svgpath import SvgPath
-from reportlab.lib.colors import HexColor
 
 from reportlab.lib.pagesizes import A4, landscape
 from reportlab.pdfbase import pdfmetrics
@@ -33,22 +27,15 @@ STYLES = {
     'outside': ('Hors période', '#F8F9FB', '#8392A3'),
 }
 ASSETS = Path(__file__).parent / 'assets'
+ACADEMY_LOGO = ASSETS.parent / 'static/academy-official-logo.png'
 REGULAR, BOLD = 'Alternance-Regular', 'Alternance-Bold'
 
 
 @lru_cache(maxsize=1)
-def _resources():
+def _register_fonts():
     for font in (REGULAR, BOLD):
         file = 'LiberationSans-' + font.split('-')[-1] + '.ttf'
         pdfmetrics.registerFont(TTFont(font, str(ASSETS / 'certificates/fonts' / file)))
-    # Use the Academy's vector mark on the navy header, with no background or mask.
-    svg = ElementTree.parse(ASSETS.parent / 'static/academy-bird.svg').getroot()
-    logo = Drawing(100, 96)
-    logo.translate(0, 96)
-    logo.scale(1, -1)
-    for path in svg.findall('{http://www.w3.org/2000/svg}path'):
-        logo.add(SvgPath(path.attrib['d'], fillColor=HexColor(svg.attrib['fill']), strokeColor=None))
-    return logo
 
 
 def _ranges(kinds):
@@ -105,16 +92,17 @@ class Sheet:
     def heading(self, calendar, page, row, placement):
         self.box(0, 0, WIDTH, 76, NAVY)
         self.box(0, 75, WIDTH, 2.4, '#FBC763')
-        self.pdf.saveState()
-        self.pdf.translate(LEFT, HEIGHT-59)
-        self.pdf.scale(.46, .46)
-        renderPDF.draw(_resources(), self.pdf, 0, 0)
-        self.pdf.restoreState()
+        # Same full, uncropped logo as the student portal and school reports.
+        self.pdf.drawImage(str(ACADEMY_LOGO), LEFT, HEIGHT-60.5, width=154, height=46,
+                           preserveAspectRatio=True, anchor='c', mask='auto')
+        self.box(198, 17, .6, 41, '#445F79')
+        title_x = 216
+        title_width = RIGHT - 140 - title_x
         title = program_name(calendar.code)
         if calendar.code in BTS_LABELS:
             title += '     /     ' + BTS_LABELS[calendar.code].removeprefix('BTS ').upper()
-        self.text(87, 24, title, 10, '#FFCC65', True, limit=580)
-        self.text(87, 54, 'Calendrier prévisionnel d’alternance', 24, '#FFFFFF', True, limit=555)
+        self.text(title_x, 24, title, 10, '#FFCC65', True, limit=title_width)
+        self.text(title_x, 54, 'Calendrier prévisionnel d’alternance', 24, '#FFFFFF', True, limit=title_width)
         suffix = 'ʳᵉ' if page.number == 1 else 'ᵉ'
         self.text(RIGHT, 27, f'{page.number}{suffix} ANNÉE', 10.4, '#D7E6F3', True, 'right')
         self.text(RIGHT, 54, page.label, 19.5, '#FFFFFF', True, 'right')
@@ -205,6 +193,7 @@ class Sheet:
 
 
 def calendar_pdf(calendar, row, placement):
+    _register_fonts()
     target = BytesIO()
     pdf = Canvas(target, pagesize=(WIDTH, HEIGHT), pageCompression=1)
     pdf.setAuthor('Intégrale Academy')

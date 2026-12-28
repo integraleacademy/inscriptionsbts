@@ -74,6 +74,18 @@ def test_document_and_week_links_open_current_online_dates_only(assigned):
     assert '15–18' in read(assigned.get(URL))[0]
 
 
+def test_calendar_embeds_the_full_portal_logo_without_circular_clipping(assigned):
+    from pathlib import Path
+    from PIL import Image
+    page, = PdfReader(BytesIO(assigned.get(URL).data)).pages
+    logo, = (obj.get_object() for obj in page['/Resources']['/XObject'].values()
+             if obj.get_object()['/Subtype'] == '/Image')
+    with Image.open(Path(__file__).resolve().parents[1] / 'static/academy-official-logo.png') as official:
+        assert (logo['/Width'], logo['/Height']) == official.size
+    assert '/SMask' in logo
+    assert not any(op in (b'W', b'W*') for _, op in page.get_contents().operations)
+
+
 def test_withheld_sheet_has_no_entry_point_even_for_august_start(assigned):
     with application.db() as conn:
         conn.execute("UPDATE promotions SET date_debut='2027-08-30' WHERE id='alice'")
