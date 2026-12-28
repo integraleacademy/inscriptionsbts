@@ -1,3 +1,4 @@
+{% from '_attendance_courses.html' import course_list, action %}
 {% macro figures(metrics, show_early=true) %}
 <div class="attendance-figures" role="group" aria-label="Indicateurs d’assiduité">
   {% for key,stat in metrics.items() %}
@@ -25,19 +26,27 @@ du {{ history.start[8:10] }}/{{ history.start[5:7] }}/{{ history.start[:4] }} au
   {% if show_totals %}{{ figures(history.metrics) }}{% endif %}
   <div class="ia-box">
     {% if history.events %}
-    <ul class="history-events">
+    <ul class="history-events{% if not employer %} sw-history-events{% endif %}">
       {% for event in history.events %}
       <li>
         <div><strong>{% if employer %}{{ event.student }} · {% endif %}{{ event.label }}</strong>
           <span>{{ event.day[8:10] }}/{{ event.day[5:7] }}/{{ event.day[:4] }} à {{ event.start }} – {% if event.day != event.end_day %}{{ event.end_day[8:10] }}/{{ event.end_day[5:7] }}/{{ event.end_day[:4] }} à {% endif %}{{ event.end }}</span>
+          {% if not employer %}{{ course_list(event) }}{% endif %}
         </div>
         <b>{{ event.duration }}</b>
-        <span class="history-state{% if event.justified %} justified{% endif %}">{{ 'Justifié' if event.justified else 'Non justifié' }}{{ 'e' if event.kind=='absence' }}</span>
+        {% if not employer and event.state %}
+        <div class="sw-history-actions">
+          <span class="sw-badge {{ event.state }}">{{ event.state_label }}</span>
+          {% if event.show_request %}{{ action(event) }}{% endif %}
+        </div>
+        {% else %}
+        <span class="history-state{% if event.justified %} justified{% endif %}">{% if event.justification=='pending' %}En attente{% else %}{{ 'Justifié' if event.justified else 'Non justifié' }}{{ 'e' if event.kind=='absence' }}{% endif %}</span>
+        {% endif %}
       </li>
       {% endfor %}
     </ul>
     <p>Les durées indiquées correspondent aux heures de cours manquées, y compris pour les absences sur plusieurs jours.</p>
-    {% if not employer %}<p>Pour faire corriger cet historique, contacte l’équipe pédagogique.</p>{% endif %}
+    {% if not employer %}<p>Pour signaler une erreur de date ou d’horaire, contacte l’équipe pédagogique.</p>{% endif %}
     {% else %}
     <p>Aucune absence, aucun retard ni départ anticipé enregistré sur cette période.</p>
     {% endif %}

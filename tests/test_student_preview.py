@@ -227,3 +227,34 @@ def test_candidate_button_shows_the_admissions_view_even_with_a_student_login(sc
     preview = page(school.get(url))
     preview_link = preview.select_one('.admission-student-link')['href']
     assert page(school.get(preview_link, follow_redirects=True)).select_one('.student-workspace')
+
+
+def test_student_account_uses_only_the_selected_dossier(school):
+    import time
+    url = '/espace/mon-compte'
+    with application.db() as conn:
+        ensure_account_schema(conn)
+        conn.execute("INSERT INTO student_accounts VALUES('alice','test',0,1,0,0)")
+        conn.execute("INSERT INTO student_account_members VALUES('alice','alice')")
+        conn.execute("""UPDATE candidats SET adresse='12 rue du Test',cp='06000',ville='Nice',
+                     tel='0612345678',num_secu='private-identifier' WHERE id='alice'""")
+        conn.execute("UPDATE candidats SET adresse='Autre adresse' WHERE id='bob'")
+    student = application.app.test_client()
+    assert student.get(url).location == '/espace/connexion'
+    with student.session_transaction() as state:
+        state['_student_auth'] = dict(account_id='alice',candidate_id='alice',version=1,expires_at=time.time()+3600)
+    response = student.get(url+'?cid=bob')
+    assert response.headers['Cache-Control']=='private, no-store'
+    profile = page(response)
+    assert profile.select_one('a[href="/espace/mot-de-passe"]')
+    assert profile.select_one('a.ia-profile')['href']==url
+    for value in ('12 rue du Test','06000 Nice','0612345678','alice@example.test','Alice DURAND','02/01/2005','BTS MCO'):
+        assert value in profile.get_text()
+    assert 'Autre adresse' not in response.text and 'private-identifier' not in response.text
+    auth(school)
+    preview = page(school.get('/consultation-etudiant/bob'+url))
+    assert 'Autre adresse' in preview.get_text() and '12 rue du Test' not in preview.get_text()
+    assert not preview.select_one('a[href*="mot-de-passe"]')
+    with application.db() as conn:
+        conn.execute("UPDATE student_accounts SET must_change=1 WHERE id='alice'")
+    assert student.get(url).location == '/espace/mot-de-passe'

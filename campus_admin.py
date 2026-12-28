@@ -74,7 +74,10 @@ def sheet_context(conn, cid):
     events = [dict(r) for r in conn.execute('SELECT * FROM student_attendance WHERE candidate_id=? AND deleted=0 AND date>=? ORDER BY date DESC,start_min DESC', (cid,campus_rules.TRACKING_START))]
     submissions = []
     if conn.execute("SELECT 1 FROM sqlite_master WHERE name='absence_requests'").fetchone():
-        submissions = [dict(r) for r in conn.execute('SELECT r.id,r.status,r.submitted_at FROM absence_requests r JOIN student_attendance a ON a.id=r.attendance_id AND a.candidate_id=r.candidate_id WHERE r.candidate_id=? AND a.date>=? AND a.deleted=0 ORDER BY r.submitted_at DESC', (cid,campus_rules.TRACKING_START))]
+        submissions = [dict(r) for r in conn.execute("""SELECT r.id,r.status,r.submitted_at
+            FROM absence_requests r LEFT JOIN student_attendance a ON a.id=r.attendance_id AND a.candidate_id=r.candidate_id
+            WHERE r.candidate_id=? AND ((a.date>=? AND a.deleted=0) OR r.attendance_id GLOB ?)
+            ORDER BY r.submitted_at DESC""", (cid,campus_rules.TRACKING_START,school_history.HISTORY_PREFIX+'*'))]
     grades = [dict(r) for r in conn.execute('''SELECT h.id,h.title,h.evaluation_date,h.due_date,h.scale,h.coefficient,h.published,
         g.score,g.status,g.comment,
         hg.subject_id,s.name AS subject_name,p.bts

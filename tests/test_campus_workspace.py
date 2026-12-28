@@ -250,6 +250,9 @@ def test_student_pages_never_expose_onsite_zoom(campus):
         for path in ['/espace/planning?date=2026-10-26','/espace/cours/course','/espace/pedagogie?month=2026-10']:
             page=student.get(path)
             assert page.status_code==200
+            if '/pedagogie' in path:
+                assert ('Cours en visioconférence ZOOM' in page.text) == (cid=='remote')
+                assert 'Zoom disponible dans le cours' not in page.text
             if cid=='onsite': assert 'school.zoom.us' not in page.text
             elif '/pedagogie' not in path: assert 'school.zoom.us' in page.text
             assert 'Appel non renseigné' not in page.text

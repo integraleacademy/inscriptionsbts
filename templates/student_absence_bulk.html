@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% block content %}
+{% from '_attendance_courses.html' import course_list, action %}
 {% from '_portal_heading.html' import portal_heading with context %}
 <div class="student-workspace"><a class="sw-link sw-back" href="{{ g.student_preview_prefix }}/espace/absences">← Toutes mes absences</a>
 <header class="ia-page-head">
@@ -14,7 +15,7 @@
 <div class="sw-filters sw-range"><label>Du<input type="date" data-period-start value="{{ request.form.get('period_start','') }}" name="period_start"></label><label>Au inclus<input type="date" data-period-end value="{{ request.form.get('period_end','') }}" name="period_end"></label><button type="button" class="sw-button" data-select-period hidden>Cocher cette période</button><button type="button" class="sw-link sw-clear" data-clear-period hidden>Tout décocher</button></div>
 <p class="sw-muted" data-period-feedback role="status">Seuls les événements sans demande et non justifiés sont proposés. Les demandes déjà envoyées restent accessibles dans leur suivi.</p>
 <div class="sw-select-list">{% for event in rows %}
-<label class="sw-select-event"><input type="checkbox" name="events" value="{{ event.id }}" data-event-date="{{ event.date }}"{% if event.id in selected %} checked{% endif %}><span><strong>{{ event.date_label }}</strong><small>{{ event.start }} – {{ event.end }} · {{ 'Absence' if event.kind=='absence' else 'Retard' }} · {{ event.minutes }} min</small></span><span class="sw-badge {{ event.state }}">{{ event.state_label }}</span></label>
+<label class="sw-select-event"><input type="checkbox" name="events" value="{{ event.id }}" data-event-date="{{ event.date }}"{% if event.id in selected %} checked{% endif %}><span><strong>{{ event.date_label }}</strong><small>{{ event.start }} – {{ event.end }} · {{ 'Absence' if event.kind=='absence' else 'Retard' }} · {{ event.minutes }} min</small>{{ course_list(event) }}</span><span class="sw-badge {{ event.state }}">{{ event.state_label }}</span></label>
 <input type="hidden" name="event_version_{{ event.id }}" value="{{ event.version }}">
 {% endfor %}</div></section>
 <section class="sw-card"><h2>2. Ajoute le justificatif commun</h2><p>Le document doit couvrir toutes les dates et tous les horaires cochés. Il sera déposé une seule fois.</p>

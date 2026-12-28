@@ -12,7 +12,7 @@
     <div data-notices aria-live="polite">Chargement…</div>
     {% if not g.student_preview %}<button type="button" class="ia-btn" data-push hidden>Activer les rappels de cours</button><small data-push-state role="status"></small>{% endif %}
     </div></details>
-    <a class="ia-profile" href="{{ g.student_preview_prefix }}/espace/mon-dossier#profil" aria-label="Mon dossier">{{ icon('person') }}</a>
+    <a class="ia-profile" href="{{ g.student_preview_prefix }}/espace/{{ 'mon-dossier#profil' if g.campus_test_time else 'mon-compte' }}" aria-label="{{ 'Mon dossier' if g.campus_test_time else 'Mon compte' }}">{{ icon('person') }}</a>
   </div>
   {% endif %}
   <div class="academy-header-actions">

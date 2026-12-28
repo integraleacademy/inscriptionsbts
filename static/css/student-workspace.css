@@ -29,3 +29,10 @@
 @media(max-width:900px){.student-workspace .sw-range{grid-template-columns:repeat(2,minmax(0,1fr))}.student-workspace .sw-range :is(label,button){width:100%}}
 @media(max-width:650px){.student-workspace .sw-range{grid-template-columns:minmax(0,1fr);gap:12px}}
 .sw-preview-fields { display: contents; }
+
+.student-workspace .sw-course-list{display:grid;gap:10px;min-width:0;margin:10px 0;overflow-wrap:anywhere;line-height:1.45}
+.student-workspace .sw-course{display:grid;gap:3px;padding-left:12px;border-left:3px solid #5b9987}
+.student-workspace .sw-course strong{color:#19314f;font-size:15px}
+.student-workspace .sw-course>span{font-size:14px;color:#465c72}
+.student-workspace .sw-period-list .sw-course-list{width:100%;margin:0}
+.student-workspace .sw-select-event .sw-course-list{margin-bottom:0}

@@ -32,7 +32,7 @@
 {% else %} · <a href="/admin/bulletins?etudiant={{ person.candidate_id|urlencode }}">Voir le relevé semestriel</a>{% endif %}</p>
 {% from '_attendance_metrics.html' import figures %}
 {{ figures(person.metrics) }}
-<p>Absences, retards et départs anticipés réunis · {{ duration(person.totals[3]) }} justifiées et {{ duration(person.totals[4]) }} non justifiées.</p>
+<p>Absences, retards et départs anticipés réunis · {{ duration(person.totals[3]) }} justifiées et {{ duration(person.totals[4]) }} non justifiées{% if person.pending_minutes %}, {{ duration(person.pending_minutes) }} en attente{% endif %}.</p>
 <h2>Résultats des évaluations</h2>
 {% if person.grades %}
 <div class="scroll"><table><thead><tr><th>Date</th><th>Matière</th><th>Évaluation</th><th>Coef.</th><th>Résultat</th></tr></thead><tbody>
@@ -42,7 +42,7 @@
 {% else %}<p>Aucune évaluation dans les données reprises.</p>{% endif %}
 <h2>Assiduité · {{ person.events|length }} événements</h2>
 {% if person.events %}<div class="scroll"><table><thead><tr><th>Événement</th><th>Du</th><th>Au</th><th>Durée retenue</th><th>Justification</th></tr></thead><tbody>
-{% for k,a,b,m,j in person.events %}<tr><td>{{ kinds[k] }}</td><td>{{ a[:10]|dmy }} · {{ a[11:] }}</td><td>{{ b[:10]|dmy }} · {{ b[11:] }}</td><td class="nb">{{ duration(m) }}</td><td>{{ 'Oui' if j else 'Non' }}</td></tr>{% endfor %}
+{% for k,a,b,m,j in person.events %}<tr><td>{{ kinds[k] }}</td><td>{{ a[:10]|dmy }} · {{ a[11:] }}</td><td>{{ b[:10]|dmy }} · {{ b[11:] }}</td><td class="nb">{{ duration(m) }}</td><td>{{ 'En attente' if j is none else 'Oui' if j else 'Non' }}</td></tr>{% endfor %}
 </tbody></table></div><p>Les durées proviennent de NetYParéo, y compris pour les événements sur plusieurs jours.</p>
 {% else %}<p>Aucun événement dans les données reprises.</p>{% endif %}
 {% elif cid %}

@@ -4,6 +4,12 @@ from datetime import date
 from functools import lru_cache
 from io import BytesIO
 from pathlib import Path
+from xml.etree import ElementTree
+
+from reportlab.graphics import renderPDF
+from reportlab.graphics.shapes import Drawing
+from reportlab.graphics.svgpath import SvgPath
+from reportlab.lib.colors import HexColor
 
 from reportlab.lib.pagesizes import A4, landscape
 from reportlab.pdfbase import pdfmetrics
@@ -32,14 +38,17 @@ REGULAR, BOLD = 'Alternance-Regular', 'Alternance-Bold'
 
 @lru_cache(maxsize=1)
 def _resources():
-    from PIL import Image
-    from reportlab.lib.utils import ImageReader
     for font in (REGULAR, BOLD):
         file = 'LiberationSans-' + font.split('-')[-1] + '.ttf'
         pdfmetrics.registerFont(TTFont(font, str(ASSETS / 'certificates/fonts' / file)))
-    with Image.open(ASSETS / 'student_cards/integrale_academy_official.png') as logo:
-        logo.thumbnail((250, 250))
-        return ImageReader(logo.copy())
+    # Use the Academy's vector mark on the navy header, with no background or mask.
+    svg = ElementTree.parse(ASSETS.parent / 'static/academy-bird.svg').getroot()
+    logo = Drawing(100, 96)
+    logo.translate(0, 96)
+    logo.scale(1, -1)
+    for path in svg.findall('{http://www.w3.org/2000/svg}path'):
+        logo.add(SvgPath(path.attrib['d'], fillColor=HexColor(svg.attrib['fill']), strokeColor=None))
+    return logo
 
 
 def _ranges(kinds):
@@ -97,10 +106,9 @@ class Sheet:
         self.box(0, 0, WIDTH, 76, NAVY)
         self.box(0, 75, WIDTH, 2.4, '#FBC763')
         self.pdf.saveState()
-        circle = self.pdf.beginPath()
-        circle.circle(49, HEIGHT-37, 23.2)
-        self.pdf.clipPath(circle, stroke=0)
-        self.pdf.drawImage(_resources(), 22, HEIGHT-64, 54, 54, mask='auto')
+        self.pdf.translate(LEFT, HEIGHT-59)
+        self.pdf.scale(.46, .46)
+        renderPDF.draw(_resources(), self.pdf, 0, 0)
         self.pdf.restoreState()
         title = program_name(calendar.code)
         if calendar.code in BTS_LABELS:

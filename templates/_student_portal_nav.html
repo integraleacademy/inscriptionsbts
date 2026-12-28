@@ -15,7 +15,7 @@
       {{ tab('devoirs-notes','Mes devoirs','book','grades') }}
       {{ tab('absences','Absences et retards','check','absences') }}
       {{ tab('entreprise','Mon entreprise','briefcase','company') }}
-      {% if not g.campus_test_time %}{{ tab('mot-de-passe','Mon compte','settings','account') }}{% endif %}
+      {% if not g.campus_test_time %}{{ tab('mon-compte','Mon compte','settings','account') }}{% endif %}
       {% if g.campus_test_time %}<a class="student-portal-tab" href="/admin/tests">Quitter le test</a>
       {% elif g.student_preview %}<a class="student-portal-tab" href="{{ url_for('admin_candidate_sheet',cid=g.student_preview.candidate_id) }}">{{ icon('arrow-left') }}Retour à la fiche</a>
       {% else %}

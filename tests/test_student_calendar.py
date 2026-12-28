@@ -61,23 +61,29 @@ def test_document_and_week_links_open_current_online_dates_only(assigned):
     response = assigned.get(URL)
     assert assigned.get(DOWNLOAD).headers['Content-Disposition'].startswith('inline;')
     assert response.headers['Content-Disposition'].startswith('inline;')
-    assert 'Calendrier_MOS_DUPONT_Alice_2026-2028.pdf' in response.headers['Content-Disposition']
-    first, second = read(response)
-    for page in (first, second):
-        assert 'Alice DUPONT' in page and 'BTS MOS' in page and 'Entreprise test' in page
-        assert 'À confirmer' not in page and 'En entreprise' in page and 'Calendrier prévisionnel' in page
-        for word in ('MARTIN','private note','Personne privée','example.test','Tutor','01/11/2026','secret'):
-            assert word not in page
+    assert 'Calendrier_MOS_DUPONT_Alice_2026-2027.pdf' in response.headers['Content-Disposition']
+    first, = read(response)
+    assert 'Alice DUPONT' in first and 'BTS MOS' in first and 'Entreprise test' in first
+    assert 'En entreprise' in first and 'Calendrier prévisionnel' in first and 'Fermeture' in first
+    for word in ('MARTIN','private note','Personne privée','example.test','Tutor','01/11/2026','secret','2027 – 2028'):
+        assert word not in first
     assert '2026 – 2027' in first and '14–18 / 22–24' in first
-    assert '2027 – 2028' in second and '20–30' in second and '06–17' not in second
-    assert 'Entreprise' in second and 'Fermeture' in first
-    assert assigned.get(URL).headers['Content-Disposition'].startswith('inline;')
+    assert '2027–2028' not in assigned.get('/espace/documents').text
     with application.db() as conn:
-        conn.execute("UPDATE planning_calendar_rules SET start_date='2027-09-21' WHERE id='r3'")
-    assert '21–30' in read(assigned.get(URL))[1]
+        conn.execute("UPDATE planning_calendar_rules SET start_date='2026-12-15' WHERE id='r1'")
+    assert '15–18' in read(assigned.get(URL))[0]
 
 
-def test_public_holidays_leap_days_and_shared_lessons_without_private_content(assigned):
+def test_withheld_sheet_has_no_entry_point_even_for_august_start(assigned):
+    with application.db() as conn:
+        conn.execute("UPDATE promotions SET date_debut='2027-08-30' WHERE id='alice'")
+        assert student_calendar(conn, 'alice') is None
+    assert assigned.get(DOWNLOAD).status_code == 409
+    for source in ('/espace/documents', '/espace/planning'):
+        assert URL not in assigned.get(source).text
+
+
+def test_public_holidays_leap_days_and_shared_lessons_without_private_content(assigned, monkeypatch):
     with application.db() as conn:
         for key, day, kind in [('own','2027-03-01','course'),('other','2027-03-02','course'),('event','2027-03-03','event')]:
             conn.execute("""INSERT INTO planning_courses
@@ -85,9 +91,12 @@ def test_public_holidays_leap_days_and_shared_lessons_without_private_content(as
                 VALUES(?,'bob','s','t',?,540,660,'secret',?,'now','now')""", (key,day,kind))
             if key != 'other':
                 conn.execute("INSERT INTO planning_course_groups VALUES(?,'alice','s')", (key,))
-        first, second = student_calendar(conn, 'alice').pages
+        first, = student_calendar(conn, 'alice').pages
         assert first.days[date(2027,3,1)] == 'school'
         assert first.days[date(2027,3,2)] == first.days[date(2027,3,3)] == 'company'
+        # Holding publication must not alter any of the underlying dates.
+        monkeypatch.setattr('student_calendar.WITHHELD_SCHOOL_YEARS', set())
+        _, second = student_calendar(conn, 'alice').pages
         assert second.days[date(2027,9,10)] == 'company'
         assert second.days[date(2027,9,25)] == 'weekend'
         assert second.days[date(2027,11,11)] == 'public_holiday'
@@ -114,7 +123,8 @@ def test_only_verified_contract_fields_reach_the_pdf(assigned):
         assert 'Maison Démo' not in read(assigned.get(URL))[0]
 
 
-def test_missing_or_unpublished_year_is_explained(assigned):
+def test_missing_or_unpublished_year_is_explained(assigned, monkeypatch):
+    monkeypatch.setattr('student_calendar.WITHHELD_SCHOOL_YEARS', set())
     with application.db() as conn:
         conn.execute("DELETE FROM planning_calendar_rules WHERE id IN ('r2','r3')")
         conn.execute("DELETE FROM planning_day_exceptions WHERE promotion_id='alice'")
@@ -128,7 +138,8 @@ def test_missing_or_unpublished_year_is_explained(assigned):
     assert DOWNLOAD not in assigned.get('/espace/documents').text
 
 
-def test_closed_year_is_distinct_from_missing_dates(assigned):
+def test_closed_year_is_distinct_from_missing_dates(assigned, monkeypatch):
+    monkeypatch.setattr('student_calendar.WITHHELD_SCHOOL_YEARS', set())
     with application.db() as conn:
         conn.execute("DELETE FROM planning_day_exceptions WHERE promotion_id='alice'")
         conn.execute("DELETE FROM planning_calendar_rules WHERE id IN ('r2','r3')")
@@ -145,6 +156,11 @@ def test_preview_preserves_the_admin_scope(assigned, monkeypatch):
     link = '/consultation-etudiant/bob'
     assert preview.get(link+URL).status_code == 403
     auth(preview)
+    assert preview.get(link+URL).status_code == 409
+    for source in ('/espace/documents','/espace/planning'):
+        assert link+URL not in preview.get(link+source).text
+    with application.db() as conn:
+        conn.execute("INSERT INTO planning_day_exceptions VALUES('bob','2026-10-12','school','')")
     for source in ('/espace/documents','/espace/planning'):
         assert link+URL in preview.get(link+source).text
     page, = read(preview.get(link+URL))

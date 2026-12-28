@@ -1,0 +1,21 @@
+{% macro course_list(event) -%}
+  <span class="sw-course-list">
+    {% for lesson in event.courses %}
+      <span class="sw-course">
+        <strong>{{ lesson.subject }}</strong>
+        <span>{{ lesson.trainer }} · {% if event.end_day and event.date != event.end_day %}{{ lesson.date[8:10] }}/{{ lesson.date[5:7] }} · {% endif %}{{ lesson.start }} – {{ lesson.end }}</span>
+      </span>
+    {% else %}
+      <span class="sw-muted">Aucun cours retrouvé dans le planning pour ce créneau.</span>
+    {% endfor %}
+  </span>
+{%- endmacro %}
+
+{% macro action(event) -%}
+  {% set new = event.state in ('missing','unjustified') %}
+  {% set complete = event.state in ('needs_info','rejected') %}
+  <a class="sw-button{% if new or complete %} primary{% endif %}"
+     href="{{ url_for('student_absence_detail',event_id=event.id) }}">
+    {{ 'Justifier' if new else 'Compléter' if complete else 'Voir le suivi' }} <span aria-hidden="true">→</span>
+  </a>
+{%- endmacro %}

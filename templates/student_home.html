@@ -142,6 +142,6 @@
   <details class="ia-box" id="profil" data-widget="profile" data-label="Mon profil" data-wide><summary><span class="ia-initials">{{ person_initials(row.nom,row.prenom) }}</span> Mon dossier {{ icon('disclosure') }}</summary>
     <p>{{ program_name(row.bts) }} · Rentrée {{ year }} · {{ labels.get(statut,'Dossier en cours') }}</p>
     <p>{{ row.numero_dossier or 'Numéro en cours d’attribution' }} · {{ row.email }}</p>
-    {% if not g.campus_test_time %}<a class="ia-link" href="{{ prefix }}/espace/mot-de-passe">Mon compte {{ icon('arrow') }}</a>{% endif %}
+    {% if not g.campus_test_time %}<a class="ia-link" href="{{ prefix }}/espace/mon-compte">Mon compte {{ icon('arrow') }}</a>{% endif %}
   </details>
 </div>

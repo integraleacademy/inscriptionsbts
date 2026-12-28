@@ -24,3 +24,13 @@ body.academy-ui.teaching-page{background:#f5f6fa!important;color:#19243b}
 
 .teaching-page .trainer-portal-nav{margin-bottom:22px}.teaching-page .trainer-portal-tab.is-active{background:#4f56cd!important;color:white!important}.teaching-page .trainer-portal-tab{font-size:13px}
 @media(max-width:760px){.teaching-page .teach-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible}.teaching-page .teach-tabs button{padding:10px 6px;font-size:12px}.academy-ui.teaching-page .trainer-portal-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible}.academy-ui.teaching-page .trainer-portal-nav .trainer-portal-tab{white-space:normal;font-size:11px;padding:9px 5px;min-width:0}}
+
+/* Keep the subject readable with a full videoconference label on phones. */
+.student-course-list .teach-course-description{min-width:0;overflow-wrap:anywhere}
+.student-course-list .teach-course-state{flex-wrap:wrap;justify-content:flex-end}
+.student-course-list .teach-course-state .study-badge{white-space:normal}
+@media(max-width:760px){
+  .student-course-list .teach-course-row{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start}
+  .student-course-list .teach-course-state{grid-column:2;flex-direction:row;align-items:center;justify-content:flex-start}
+  .student-course-list .teach-course-state>[aria-hidden]{margin-left:auto}
+}

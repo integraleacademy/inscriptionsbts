@@ -164,7 +164,7 @@ def test_private_results_and_transcript_before_bulletin(portal_history):
     assert not sent
 
 
-def test_attendance_is_read_only_scoped_and_survives_launch(portal_history,monkeypatch):
+def test_attendance_actions_are_scoped_and_survive_launch(portal_history,monkeypatch):
     from datetime import date
     import student_workspace
     admin,student,other,company,sent=portal_history
@@ -174,7 +174,10 @@ def test_attendance_is_read_only_scoped_and_survives_launch(portal_history,monke
         content=BeautifulSoup(reply.text,'html.parser').select_one('#historique')
         assert len(content.select('.history-events li'))==3
         assert all(t in content.text for t in ('02/11/2026','03/11/2026','10 h 00','0 h 10','0 h 30','Départ anticipé'))
-        assert not content.select('form,button,a') and 'À justifier' not in content.text
+        actions = content.select('a[href*="/espace/absences/history."]')
+        assert len(actions) == 1 and 'Justifier' in actions[0].text
+        assert 'Retard' in actions[0].find_parent('li').text
+        assert not content.select('form,button')
         assert 'Justifiée' in content.text and 'Non justifié' in content.text
     assert 'Aucune absence, aucun retard' in other.get('/espace/absences?student=onsite').text
     assert 'id="historique"' not in admin.get('/consultation-etudiant/arch/espace/absences').text
@@ -340,3 +343,116 @@ def test_current_year_totals_combine_import_and_live_without_extending_past_year
     assert company.get('/entreprise?tab=results&student=onsite&semestre=1').status_code==404
     assert company.get('/entreprise?tab=results&student=onsite&semestre=1&document=releve.pdf').status_code==404
     assert not sent
+
+
+def _historical_absence():
+    """A two-hour absence, with adjacent, shared and unrelated courses on that day."""
+    with application.db() as conn:
+        original = json.loads(conn.execute("SELECT data FROM school_history WHERE candidate_id='onsite'").fetchone()[0])
+        original['events'].append(['A','2026-11-27 10:30','2026-11-27 12:30',120,0])
+        original['totals'] = [720,10,30,600,160]
+        raw = json.dumps(original)
+        conn.execute("UPDATE school_history SET data=? WHERE candidate_id='onsite'",(raw,))
+        conn.execute("INSERT INTO planning_subjects VALUES('foreign','p2','Autre classe','t1','#123456',20)")
+        conn.execute("INSERT INTO planning_subjects VALUES('before','p1','Avant la pause','t1','#123456',20)")
+        for cid,pid,sid,start,end,kind in [
+            ('shared','p2','foreign',630,750,'course'),('other','p2','foreign',645,750,'course'),
+            ('previous','p1','before',540,630,'course'),('after','p1','before',750,800,'course'),
+            ('event','p1','before',660,700,'event')]:
+            conn.execute("""INSERT INTO planning_courses
+                (id,promotion_id,subject_id,trainer_id,date,start_min,end_min,title,kind,created_at,updated_at)
+                VALUES(?,?,?,'t1','2026-11-27',?,?,'Confidentiel',?,'now','now')""",(cid,pid,sid,start,end,kind))
+            conn.execute("INSERT INTO planning_course_groups VALUES(?,?,?)",(cid,pid,sid))
+        conn.execute("INSERT INTO planning_course_groups VALUES('shared','p1','s1')")
+    return raw
+
+
+def _form(client, url, selector):
+    soup = BeautifulSoup(client.get(url).text, 'html.parser')
+    return {i['name']:i['value'] for i in soup.select(selector+' input[type=hidden]')}
+
+
+def test_history_evidence_from_deposit_to_decision_and_revocation(portal_history):
+    from test_student_workspace import pdf
+    admin, student, other, company, sent = portal_history
+    raw = _historical_absence()
+    index, prefix = '/espace/absences', '/consultation-etudiant/onsite'
+    def history(browser, url=index):
+        response = browser.get(url)
+        assert response.status_code == 200
+        return BeautifulSoup(response.text, 'html.parser').select_one('#historique')
+    initial = history(student)
+    first = initial.select_one('.history-events li')
+    assert all(v in first.text for v in ('27/11/2026','10:30','12:30','Culture générale','Alex PROF','Justifier'))
+    assert all(v not in first.text for v in ('Autre classe','Avant la pause','Confidentiel','example.test'))
+    url = first.a['href']
+    assert history(admin,prefix+index).select_one('.history-events a')['href'] == prefix+url
+    assert 'lecture seule' in admin.get(prefix+url).text
+    assert admin.post(prefix+url).status_code == 405
+    assert other.get(url).status_code == 404
+    assert student.post(url,data={}).status_code == 400
+    assert 'Culture générale' in student.get(url).text and 'Alex PROF' in student.get(url).text
+    payload = _form(student,url,'form[data-absence-form]')
+    payload.update(reason='illness',message='Contenu confidentiel')
+    assert student.post(url,data=payload).status_code == 400
+    assert student.post(url,data=dict(payload,documents=(pdf(),'preuve.pdf'))).status_code == 303
+    assert student.post(url,data=payload).status_code == 409
+    assert '2 h 00' in history(student).select_one('.stat-pending').text
+    assert 'En cours de traitement' in history(student).text
+    assert '1 à traiter' in admin.get('/admin/assiduite').text
+    queue = '/admin/assiduite/justificatifs'
+    review = BeautifulSoup(admin.get(queue).text,'html.parser').select_one('.sw-event a')['href']
+    assert review in admin.get('/admin/candidat/onsite').text
+    assert 'Alex PROF' in admin.get(review).text
+    assert student.get(review).status_code==403
+    evidence = BeautifulSoup(student.get(url).text,'html.parser').select_one('a.sw-document')['href']
+    assert student.get(evidence).mimetype=='application/pdf'
+    assert other.get(evidence).status_code==404
+    assert admin.get(prefix+evidence).mimetype=='application/pdf'
+    company_view = '/entreprise?tab=attendance&student=onsite'
+    employer = history(company,company_view)
+    assert 'En attente' in employer.text
+    for private in ('preuve.pdf','Contenu confidentiel',url,'Alex PROF','Justifier','Culture générale'):
+        assert private not in str(employer)
+    def decide(value):
+        data = _form(admin,review,'form[data-review-form]')
+        data.update(decision=value,comment='Réponse confidentielle')
+        assert admin.post(review,data=data).status_code==303
+        assert admin.post(review,data=data).status_code==409
+    decide('needs_info')
+    assert 'Compléter' in history(student).text
+    extra = _form(student,url,'form[data-absence-form]')
+    assert student.post(url,data=dict(extra,reason='illness',message='Complément')).status_code==303
+    decide('accepted')
+    assert '12 h 00' in history(student).select_one('.stat-justified').text
+    assert '12 h 00' in history(company,company_view).select_one('.stat-justified').text
+    assert 'Voir le suivi' in history(student).text
+    assert 'data-absence-form' not in student.get(url).text
+    assert 'Réponse confidentielle' not in company.get(company_view).text
+    assert '1 à traiter' not in admin.get('/admin/assiduite').text
+    with application.db() as conn:
+        assert conn.execute("SELECT data FROM school_history WHERE candidate_id='onsite'").fetchone()[0]==raw
+        assert conn.execute('SELECT COUNT(*) FROM student_attendance').fetchone()[0]==0
+        assert conn.execute('SELECT COUNT(*) FROM absence_requests').fetchone()[0]==1
+        conn.execute("DELETE FROM student_promotions WHERE candidate_id='onsite'")
+    assert student.get(url).status_code==404
+    assert student.get(evidence).status_code==404
+    assert not sent
+
+
+def test_imported_multiday_period_keeps_its_duration_and_each_lesson(portal_history):
+    admin, student, *_ = portal_history
+    with application.db() as conn:
+        data = json.loads(conn.execute("SELECT data FROM school_history WHERE candidate_id='onsite'").fetchone()[0])
+        data['events'][0][-1] = 0
+        data['totals'] = [600,10,30,0,640]
+        conn.execute("UPDATE school_history SET data=? WHERE candidate_id='onsite'",(json.dumps(data),))
+        for day in ('2026-11-02','2026-11-03'):
+            conn.execute("""INSERT INTO planning_courses
+                (id,promotion_id,subject_id,trainer_id,date,start_min,end_min,title,created_at,updated_at)
+                VALUES(?,'p1','s1','t1',?,600,720,'Cours','now','now')""",(day,day))
+    first = BeautifulSoup(student.get('/espace/absences').text,'html.parser').select_one('.history-events li')
+    assert len(first.select('.sw-course'))==2 and '10 h 00' in first.text
+    page = student.get(first.a['href'])
+    assert '03/11/2026' in page.text and '10 h 00 de cours manqués' in page.text
+    assert 'Justifier une période en une seule fois' not in page.text

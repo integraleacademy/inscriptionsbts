@@ -16,7 +16,7 @@
     <tbody>{% for k,a,b,m,j in school_history.events %}
       <tr><td>{{ a[:10]|dmy }} · {{ a[11:] }}</td><td>{{ b[:10]|dmy }} · {{ b[11:] }}</td>
       <td>{{ {'A':'Absence', 'R':'Retard', 'D':'Départ anticipé'}[k] }}</td>
-      <td class="campus-nowrap">{{ m//60 }} h {{ '%02d'|format(m%60) }}</td><td>{{ 'Oui' if j else 'Non' }}</td></tr>
+      <td class="campus-nowrap">{{ m//60 }} h {{ '%02d'|format(m%60) }}</td><td>{{ 'En attente' if j is none else 'Oui' if j else 'Non' }}</td></tr>
     {% endfor %}</tbody>
   </table></div>
 </details>

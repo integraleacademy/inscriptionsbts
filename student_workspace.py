@@ -16,6 +16,8 @@ from PIL import Image, UnidentifiedImageError
 from pypdf import PdfReader
 from werkzeug.utils import secure_filename
 
+import school_history
+from attendance_courses import attach_courses
 from absence_reasons import GUIDE_URL, LAW_URL, REASON_MAP, REASON_GROUPS
 from candidate_access import get_authenticated_student
 from company_portal import ensure_company_schema, now_iso, today, month_bounds
@@ -61,7 +63,49 @@ def ensure_workspace_schema(conn):
         SELECT id,attendance_id,candidate_id FROM absence_requests''')
 
 
-def linked_events(conn, request_id):
+def private_history(conn, cid):
+    from gradebook import student_groups
+    if not school_history.exists(conn):
+        return None
+    record = school_history.student_record(conn, cid, student_groups(conn, cid))
+    return school_history.student_attendance(record, private=True)
+
+
+def history_event(history, event_id):
+    if history:
+        return next((e for e in history['events'] if e['id'] == event_id and e['kind'] in ('absence', 'late')), None)
+
+
+def historical_requests(conn):
+    """Supply the admin queue with imported periods, including multi-day end dates."""
+    rows = conn.execute("""SELECT r.id,r.attendance_id,r.status,r.reason,r.submitted_at,
+        r.candidate_id,c.nom,c.prenom,c.mode,c.bts FROM absence_requests r
+        JOIN candidats c ON c.id=r.candidate_id WHERE r.attendance_id GLOB ?
+        ORDER BY r.candidate_id""", (school_history.HISTORY_PREFIX+'*',))
+    previous, history = None, None
+    for row in rows:
+        if previous != row['candidate_id']:
+            previous = row['candidate_id']
+            history = school_history.student_attendance(school_history.history_for(conn, previous), private=True)
+        event = history_event(history, row['attendance_id'])
+        if event:
+            yield dict(row, date=event['date'], end_date=event['end_day'], event_count=1, kind=event['kind'])
+
+
+def linked_events(conn, request_id, identity=None):
+    imported = conn.execute('''SELECT candidate_id,attendance_id FROM absence_requests
+        WHERE id=? AND attendance_id GLOB ?''', (request_id,school_history.HISTORY_PREFIX+'*')).fetchone()
+    if imported:
+        cid, event_id = imported
+        if identity:
+            # Recheck the same active enrolment for every file and subsequent submission.
+            if identity['candidate_id'] != cid:
+                return []
+            history = private_history(conn, cid)
+        else:
+            history = school_history.student_attendance(school_history.history_for(conn, cid), private=True)
+        event = history_event(history, event_id)
+        return [event] if event else []
     return [dict(row) for row in conn.execute('''SELECT a.* FROM absence_request_events l
         JOIN student_attendance a ON a.id=l.attendance_id AND a.candidate_id=l.candidate_id
         WHERE l.request_id=? AND a.deleted=0 AND a.date>=? ORDER BY a.date,a.start_min,a.id''', (request_id,campus_rules.TRACKING_START))]
@@ -84,6 +128,14 @@ def display_date(value):
         return parsed.strftime('%d/%m/%Y')
     except (ValueError, TypeError):
         return value
+
+
+def period_label(event):
+    from planning import _clock
+    day = event['date']
+    other = event.get('end_day', day)
+    until = display_date(other) + ' ' if day != other else ''
+    return f"{display_date(day)} {_clock(event['start_min'])}–{until}{_clock(event['end_min'])}"
 
 
 def state_for(event, submission):
@@ -220,6 +272,7 @@ def register_student_workspace(app, db_connect, uploads_dir, require_admin):
     from training_programs import program_name
     app.jinja_env.globals.setdefault('program_name', program_name)
     app.jinja_env.filters['student_date'] = display_date
+    app.jinja_env.filters['attendance_period'] = period_label
 
     def connect():
         conn = db_connect()
@@ -264,7 +317,12 @@ def register_student_workspace(app, db_connect, uploads_dir, require_admin):
         if not row or row['version'] != identity['version'] or row['must_change'] or session.get('_student_auth', {}).get('expires_at', 0) <= time.time():
             abort(403, 'Reconnecte-toi à ton espace étudiant.')
 
-    def event_for(conn, event_id, identity=None):
+    def event_for(conn, event_id, identity):
+        if event_id.startswith(school_history.HISTORY_PREFIX):
+            event = history_event(private_history(conn, identity['candidate_id']), event_id)
+            if not event:
+                abort(404)
+            return event
         if not campus_rules.tracked(today().isoformat()):
             abort(404)
         event = conn.execute('SELECT * FROM student_attendance WHERE id=? AND deleted=0 AND date>=?', (event_id,campus_rules.TRACKING_START)).fetchone()
@@ -280,7 +338,7 @@ def register_student_workspace(app, db_connect, uploads_dir, require_admin):
         return event_submission(conn, event)
 
     def submission_events(conn, submission, identity=None):
-        events = linked_events(conn, submission['id'])
+        events = linked_events(conn, submission['id'], identity)
         if not events:
             abort(404)
         # Check every linked dossier, including removed events: a shared file must
@@ -347,8 +405,9 @@ def register_student_workspace(app, db_connect, uploads_dir, require_admin):
             conn.execute('INSERT INTO absence_files VALUES(?,?,?,?,?,?,?)',
                          (item['id'],request_id,item['filename'],item['storage_name'],item['size'],item['mime'],stamp))
         for event in events:
-            conn.execute("UPDATE student_attendance SET justification='pending',version=version+1,updated_at=? WHERE id=?", (stamp,event['id']))
-        periods = ' · '.join(f"{display_date(e['date'])} {e['start_min']//60:02}:{e['start_min']%60:02}–{e['end_min']//60:02}:{e['end_min']%60:02}" for e in events)
+            if not event.get('historical'):
+                conn.execute("UPDATE student_attendance SET justification='pending',version=version+1,updated_at=? WHERE id=?", (stamp,event['id']))
+        periods = ' · '.join(period_label(e) for e in events)
         conn.execute('INSERT INTO absence_history(request_id,action,actor,message,created_at) VALUES(?,?,?,?,?)',
                      (request_id,'Complément envoyé' if submission else 'Justificatif envoyé','Étudiant',
                       REASON_MAP[reason]['label']+' — '+message+'\nPériode(s) concernée(s) : '+periods,stamp))
@@ -363,6 +422,7 @@ def register_student_workspace(app, db_connect, uploads_dir, require_admin):
         history = [dict(r) for r in conn.execute('SELECT action,actor,message,created_at FROM absence_history WHERE request_id=? ORDER BY id DESC', (submission['id'],))] if submission else []
         state, state_label = state_for(event, submission)
         events = submission_events(conn,submission,identity) if submission else [event]
+        attach_courses(conn, events)
         return dict(event=event, events=events, group_versions={e['id']:e['version'] for e in events},
                     submission=submission, files=files, history=history, state=state, state_label=state_label)
 
@@ -379,16 +439,17 @@ def register_student_workspace(app, db_connect, uploads_dir, require_admin):
     @app.get('/espace/absences')
     @student_required
     def student_absences(identity):
-        import school_history
         from attendance_metrics import totals as attendance_totals
-        from gradebook import student_groups
         with closing(connect()) as conn:
             rows = student_events(conn, identity)
-            history = None
-            if school_history.exists(conn):
-                cid = identity['candidate_id']
-                record = school_history.student_record(conn, cid, student_groups(conn, cid))
-                history = school_history.student_attendance(record)
+            history = private_history(conn, identity['candidate_id'])
+            past = history['events'] if history else []
+            attach_courses(conn, rows + past)
+            for event in past:
+                if event['kind'] in ('absence', 'late'):
+                    submission = event_submission(conn, event)
+                    event['state'], event['state_label'] = state_for(event, submission)
+                    event['show_request'] = bool(submission) or not event['justified']
         month, state = request.args.get('month', ''), request.args.get('status', '')
         if month:
             try:
@@ -423,6 +484,9 @@ def register_student_workspace(app, db_connect, uploads_dir, require_admin):
                     current_identity(conn,identity)
                     events = []
                     for event_id in selected:
+                        # An imported period can already span several days. It has one review.
+                        if event_id.startswith(school_history.HISTORY_PREFIX):
+                            abort(400)
                         event = event_for(conn,event_id,identity)
                         version_check(request.form.get('event_version_'+event_id),event['version'])
                         if event['justification']=='justified' or submission_for(conn,event):
@@ -440,6 +504,7 @@ def register_student_workspace(app, db_connect, uploads_dir, require_admin):
                         raise
                     error = str(exc)
             rows = [r for r in student_events(conn,identity) if r['can_group']]
+            attach_courses(conn, rows)
         return page('student_absence_bulk.html',title='Justifier une période · Espace étudiant',rows=rows,
                     selected=selected,csrf_token=csrf(),error=error),400 if error else 200
 
@@ -478,6 +543,22 @@ def register_student_workspace(app, db_connect, uploads_dir, require_admin):
         return page('student_absence_detail.html', title='Justifier mon absence · Espace étudiant',
                     csrf_token=csrf(), error=error, **context), 400 if error else 200
 
+    @app.get('/espace/mon-compte')
+    @student_required
+    def student_account(identity):
+        # Only the current enrolment. Never pass the complete candidate file to the template.
+        with closing(db_connect()) as conn:
+            profile = conn.execute('''SELECT nom,prenom,date_naissance,ville_naissance,
+                adresse,cp,ville,email,tel,numero_dossier,bts,mode,rentree_annee
+                FROM candidats WHERE id=?''', (identity['candidate_id'],)).fetchone()
+            if not profile:
+                abort(404)
+            from gradebook import student_groups
+            from planning import _has_table
+            groups = student_groups(conn, identity['candidate_id']) if _has_table(conn, 'student_promotions') else []
+        return page('student_account.html', title='Mon compte · Espace étudiant',
+                    profile=dict(profile), promotion=groups[0]['nom'] if len(groups) == 1 else '')
+
     @app.get('/espace/entreprise')
     @student_required
     def student_company(identity):
@@ -499,6 +580,8 @@ def register_student_workspace(app, db_connect, uploads_dir, require_admin):
                 JOIN absence_request_events l ON l.request_id=r.id
                 JOIN student_attendance a ON a.id=l.attendance_id AND a.candidate_id=l.candidate_id AND a.deleted=0
                 JOIN candidats c ON c.id=r.candidate_id WHERE a.date>=? GROUP BY r.id ORDER BY r.submitted_at DESC''',(campus_rules.TRACKING_START,))]
+            rows.extend(historical_requests(conn))
+            rows.sort(key=lambda r:r['submitted_at'], reverse=True)
         counts = {key:sum(r['status']==key for r in rows) for key in STATES}
         return page('admin_absence_requests.html', title='Justificatifs étudiants · Administration',
                     rows=[r for r in rows if status=='all' or r['status']==status], counts=counts, selected_status=status)
@@ -531,8 +614,9 @@ def register_student_workspace(app, db_connect, uploads_dir, require_admin):
                     stamp=now_iso()
                     conn.execute('UPDATE absence_requests SET status=?,version=version+1,reviewed_at=?,reviewer_comment=? WHERE id=?', (decision,stamp,comment,request_id))
                     for covered in events:
-                        conn.execute('UPDATE student_attendance SET justification=?,version=version+1,updated_at=? WHERE id=?',
-                                     ({'accepted':'justified','rejected':'unjustified','needs_info':'pending'}[decision],stamp,covered['id']))
+                        if not covered.get('historical'):
+                            conn.execute('UPDATE student_attendance SET justification=?,version=version+1,updated_at=? WHERE id=?',
+                                         ({'accepted':'justified','rejected':'unjustified','needs_info':'pending'}[decision],stamp,covered['id']))
                         conn.execute('INSERT INTO company_audit(action,target_id,actor,created_at) VALUES(?,?,?,?)', ('absence_review_'+decision,covered['id'],'admin',stamp))
                     conn.execute('INSERT INTO absence_history(request_id,action,actor,message,created_at) VALUES(?,?,?,?,?)',
                                  (request_id,STATES[decision],'Équipe pédagogique',comment,stamp))

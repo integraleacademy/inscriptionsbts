@@ -283,3 +283,30 @@ def test_old_absences_stay_private_and_unchanged_after_launch(env,monkeypatch):
     assert c.get('/espace/absences/a1').status_code==404
     with env[1]() as conn:
         assert conn.execute("SELECT deleted FROM student_attendance WHERE id='archived'").fetchone()[0]==0
+
+
+def test_current_classes_match_manual_period_and_prioritize_roll_call(env):
+    from bs4 import BeautifulSoup
+    from teaching import schema
+    with env[1]() as conn:
+        schema(conn)
+        conn.execute("UPDATE student_attendance SET date='2027-04-19',kind='late',end_min=525 WHERE id='a1'")
+        conn.execute("INSERT INTO planning_subjects VALUES('second','p1','Deuxième cours','t1','#543210',20)")
+        conn.execute("""INSERT INTO planning_courses
+                     (id,promotion_id,subject_id,trainer_id,date,start_min,end_min,title,created_at,updated_at)
+                     VALUES('second','p1','second','t1','2027-04-19',510,540,'secret','now','now')""")
+        conn.execute("INSERT INTO planning_course_groups VALUES('second','p1','second')")
+    client=student(env)
+    path='/espace/absences'
+    cards=BeautifulSoup(client.get(path).text,'html.parser')
+    assert len(cards.select('.sw-course'))==2
+    with env[1]() as conn:
+        conn.execute("INSERT INTO teaching_attendance VALUES('course1','s1','late',15,'a1',1)")
+    for url in (path,path+'/a1',path+'/justifier'):
+        response=client.get(url)
+        assert response.status_code==200
+        assert 'Matière 1' in response.text and 'Alex PROF' in response.text and '08:30 – 12:30' in response.text
+        assert 'Matière 2' not in response.text and 'Deuxième cours' not in response.text
+    assert send(client).status_code==303
+    admin_view=admin(env).get('/admin/assiduite/justificatifs/'+request_record(env)['id'])
+    assert 'Alex PROF' in admin_view.text and 'Matière 1' in admin_view.text

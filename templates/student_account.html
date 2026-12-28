@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+{% from 'person_names.html' import person_name %}
+{% from '_portal_heading.html' import portal_heading with context %}
+{% block content %}
+<div class="student-workspace">
+  <header class="ia-page-head">
+    {{ portal_heading('Mon', 'compte', 'Voici les informations enregistrées dans ton dossier d’inscription.') }}
+    {% if not g.student_preview and not g.campus_test_time %}
+      <a class="sw-button" href="{{ url_for('student_change_password') }}">{{ icon('settings') }} Changer mon mot de passe</a>
+    {% endif %}
+  </header>
+  <div class="sw-columns">
+    <section class="sw-card">
+      <h2>Mes coordonnées</h2>
+      <dl class="sw-details">
+        <div>
+          <dt>Adresse postale</dt>
+          <dd>
+            {% if profile.adresse %}{{ profile.adresse }}{% endif %}
+            {% if profile.cp or profile.ville %}
+              {% if profile.adresse %}<br>{% endif %}{{ profile.cp or '' }} {{ profile.ville or '' }}
+            {% elif not profile.adresse %}Non renseignée{% endif %}
+          </dd>
+        </div>
+        <div><dt>Téléphone</dt><dd>{{ profile.tel or 'Non renseigné' }}</dd></div>
+        <div><dt>Adresse e-mail</dt><dd>{{ profile.email or 'Non renseignée' }}</dd></div>
+      </dl>
+    </section>
+    <section class="sw-card">
+      <h2>Mon identité et ma formation</h2>
+      <dl class="sw-details">
+        <div><dt>Prénom et nom</dt><dd>{{ person_name(profile.nom, profile.prenom) }}</dd></div>
+        <div><dt>Date de naissance</dt><dd>{{ profile.date_naissance|student_date }}</dd></div>
+        {% if profile.ville_naissance %}<div><dt>Lieu de naissance</dt><dd>{{ profile.ville_naissance }}</dd></div>{% endif %}
+        <div><dt>Numéro de dossier</dt><dd>{{ profile.numero_dossier or 'En cours d’attribution' }}</dd></div>
+        <div><dt>Formation</dt><dd>{{ promotion or program_name(profile.bts) or 'Non renseignée' }}
+          {% if not promotion and profile.rentree_annee %} · Rentrée {{ profile.rentree_annee }}{% endif %}</dd></div>
+        <div><dt>Modalité</dt><dd>{{ study_mode(profile.mode) }}</dd></div>
+      </dl>
+    </section>
+  </div>
+  <aside class="sw-help"><h2>Une information à corriger ?</h2>
+    <p>Pour signaler un changement d’adresse, de téléphone ou d’e-mail, contacte l’équipe pédagogique.</p>
+  </aside>
+</div>
+{% endblock %}

@@ -850,10 +850,12 @@ def register_company_portal(app, db_connect, send_mail, require_admin, upload_di
                 from student_workspace import ensure_workspace_schema
                 ensure_workspace_schema(conn)
                 conn.commit()
+                from school_history import HISTORY_PREFIX
                 pending_evidence = conn.execute("""SELECT COUNT(DISTINCT r.id) FROM absence_requests r
                     JOIN absence_request_events l ON l.request_id=r.id
-                    JOIN student_attendance a ON a.id=l.attendance_id AND a.candidate_id=l.candidate_id
-                    WHERE a.deleted=0 AND a.date>=? AND r.status='pending'""",(campus_rules.TRACKING_START,)).fetchone()[0]
+                    LEFT JOIN student_attendance a ON a.id=l.attendance_id AND a.candidate_id=l.candidate_id
+                    WHERE r.status='pending' AND ((a.deleted=0 AND a.date>=?) OR r.attendance_id GLOB ?)""",
+                    (campus_rules.TRACKING_START, HISTORY_PREFIX+'*')).fetchone()[0]
             from school_history import attendance_summary
             history = attendance_summary(conn, selected)
         return page('company_attendance.html', history=history, title='Absences et retards · Administration', students=students, rows=rows, month=month, selected=selected,

@@ -205,6 +205,40 @@ def import_batch(conn, payload):
               f"Évaluation {i+1} · effectif ou moyenne de la source non retrouvé")
 
 
+# Imported periods have no student_attendance row. Link a single request to a
+# stable, dossier-specific period without creating a second roll call.
+HISTORY_PREFIX = 'history.'
+
+
+def period_id(cid, event):
+    key = json.dumps([cid, *event[:4]], separators=(',', ':'))
+    return HISTORY_PREFIX + sha256(key.encode()).hexdigest()[:32]
+
+
+def _decisions(conn, cid):
+    if not conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='absence_requests'").fetchone():
+        return {}
+    rows = conn.execute("""SELECT attendance_id,status FROM absence_requests
+        WHERE attendance_id GLOB ? AND (?='' OR candidate_id=?)""", (HISTORY_PREFIX+'*', cid, cid))
+    return dict(rows)
+
+
+def _reviewed(record, cid, decisions):
+    """Overlay decisions on freshly decoded JSON only. Never rewrite the import."""
+    record['candidate_id'] = cid
+    if not decisions:
+        return record
+    totals = [0, 0, 0]
+    for event in record['events']:
+        status = decisions.get(period_id(cid, event))
+        if not event[4] and status:
+            event[4] = {'accepted':1, 'rejected':0, 'pending':None, 'needs_info':None}[status]
+        totals[{1:0, 0:1, None:2}[event[4]]] += event[3]
+    record['totals'][3:5] = totals[:2]
+    record['pending_minutes'] = totals[2]
+    return record
+
+
 def history_for(conn, cid):
     if not exists(conn):
         return None
@@ -214,7 +248,7 @@ def history_for(conn, cid):
     record = dict(h,**json.loads(h['data']))
     for grade in record['grades']:
         grade['trainer'] = trainer_label(grade['trainer'])
-    return record
+    return _reviewed(record, cid, _decisions(conn, cid))
 
 
 def summary(conn):
@@ -244,12 +278,14 @@ def attendance_summary(conn, selected):
         return None
     events = []
     asof = None
-    for row in conn.execute("""SELECT h.data,h.asof FROM school_history h
+    decisions = _decisions(conn, selected)
+    for row in conn.execute("""SELECT h.candidate_id,h.data,h.asof FROM school_history h
             JOIN candidats c ON c.id=h.candidate_id WHERE h.action<>'archive'
             AND c.statut IN ('confirmee','reconfirmee','rentree')
             AND (?='' OR h.candidate_id=?)""",(selected,selected)):
         asof = row['asof']
-        events.extend(_events(dict(json.loads(row['data']),asof=asof)))
+        record = _reviewed(dict(json.loads(row['data']),asof=asof), row['candidate_id'], decisions)
+        events.extend(_events(record))
     if asof:
         return dict(asof=asof, metrics=attendance_totals(events))
 
@@ -270,24 +306,33 @@ def student_record(conn, cid, groups):
     """Groups must come from gradebook.student_groups for the authenticated student."""
     if not cid or len(groups) != 1:
         return None
-    return next((data for _, data in _records(conn, groups[0]['id'], cid)), None)
+    record = next((data for _, data in _records(conn, groups[0]['id'], cid)), None)
+    return _reviewed(record, cid, _decisions(conn, cid)) if record else None
 
 
-def _events(record, first=START, last=TRACKING_START):
+def _events(record, first=START, last=TRACKING_START, *, private=False):
     """Never infer a partial duration for an event spanning the visible window."""
     kinds = {'A':'absence','R':'late','D':'early'}
-    for kind, start, end, length, justified in record['events']:
+    for event in record['events']:
+        kind, start, end, length, justified = event
         if (START <= start[:10] <= end[:10] <= record['asof'] < TRACKING_START
                 and first <= start[:10] and end[:10] <= last):
-            yield dict(label=KINDS[kind], kind=kinds[kind], day=start[:10], end_day=end[:10],
+            state = 'pending' if justified is None else 'justified' if justified else 'unjustified'
+            item = dict(label=KINDS[kind], kind=kinds[kind], day=start[:10], end_day=end[:10],
                        start=start[11:], end=end[11:], duration=duration(length), minutes=length,
-                       justified=bool(justified), justification='justified' if justified else 'unjustified')
+                       justified=bool(justified), justification=state)
+            if private:
+                cid = record['candidate_id']
+                item.update(id=period_id(cid, event), candidate_id=cid, date=start[:10], historical=True,
+                            version=1, start_min=int(start[11:13])*60+int(start[14:]),
+                            end_min=int(end[11:13])*60+int(end[14:]))
+            yield item
 
 
-def student_attendance(record):
+def student_attendance(record, *, private=False):
     if not record:
         return None
-    events = sorted(_events(record), key=lambda e:(e['day'],e['start']), reverse=True)
+    events = sorted(_events(record, private=private), key=lambda e:(e['day'],e['start']), reverse=True)
     metrics = attendance_totals(events)
     figures = [dict(metrics[k], label=label) for k,label in
                [('absence','Absences'),('late','Retards'),('early','Départs anticipés')]]

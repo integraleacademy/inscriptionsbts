@@ -11,6 +11,10 @@ from planning_years import periods
 from subject_catalog import study_year
 
 
+# Publication hold only. The underlying timetable and contract dates remain intact.
+WITHHELD_SCHOOL_YEARS = {(2027, 2028)}
+
+
 @dataclass(frozen=True)
 class Year:
     number: int
@@ -121,6 +125,9 @@ def student_calendar(conn, candidate_id):
         finish = begin.replace(year=begin.year+1) - timedelta(days=1)
         if last > finish:
             finish = last.replace(day=monthrange(last.year, last.month)[1])
+        # Match the displayed sheet even when a group starts before September.
+        if (begin.year, finish.year) in WITHHELD_SCHOOL_YEARS:
+            continue
         days = {}
         for offset in range((finish-begin).days+1):
             day = begin + timedelta(days=offset)
