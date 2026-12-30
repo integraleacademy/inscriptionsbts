@@ -75,31 +75,39 @@
 <div data-condition="aps-yes" hidden>
   {% if sessions %}
   <fieldset class="mos-aps-picker">
-    <legend>Quelle session APS souhaites-tu suivre ?</legend>
-    <p>Prévois de venir à <strong>Puget-sur-Argens dès le premier jour</strong> pour la réunion de démarrage, même si tu as choisi le BTS en ligne.</p>
+    <legend>Quelle session préfères-tu ?</legend>
+    <p class="mos-aps-start" id="aps-start">La réunion du premier jour a lieu à <strong>Puget-sur-Argens</strong>, même si tu suis ton BTS en ligne.</p>
     <div class="mos-aps-options">
     {% for s in sessions %}
       <div class="mos-aps-option">
         <label>
-          <input type="radio" name="aps_session" value="{{ s.key }}" required aria-labelledby="aps-period-{{ loop.index }}" aria-describedby="aps-program-{{ loop.index }}">
+          <input type="radio" name="aps_session" value="{{ s.key }}" required aria-labelledby="aps-period-{{ loop.index }}" aria-describedby="aps-exam-{{ loop.index }} aps-start{% if s.late %} aps-late{% endif %}">
           <span>
             <b id="aps-period-{{ loop.index }}">{{ s.period }}</b>
-            <span class="mos-aps-program" id="aps-program-{{ loop.index }}">
-              <span>Réunion au centre de formation<strong>Le {{ s.kickoff }}</strong></span>
-              <span>À distance<strong>{{ s.remote }}</strong></span>
-              <span>Au centre de formation<strong>{{ s.onsite }}</strong></span>
-              <span>Examen APS<strong>Le {{ s.exam }}</strong></span>
-            </span>
+            <span id="aps-exam-{{ loop.index }}">Examen le {{ s.exam }}</span>
           </span>
         </label>
-        <a href="{{ s.pdf_url }}" target="_blank" rel="noopener" aria-label="Calendrier APS du {{ s.kickoff }} (PDF, nouvel onglet)">Voir le calendrier (PDF) ↗</a>
+        <details>
+          <summary aria-label="Planning de la session du {{ s.kickoff }}">
+            Planning
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3.5 6 4.5 4.5L12.5 6"/></svg>
+          </summary>
+          <div class="mos-aps-program">
+            <dl>
+              <div><dt>Réunion à Puget-sur-Argens</dt><dd>Le {{ s.kickoff }}</dd></div>
+              <div><dt>À distance</dt><dd>{{ s.remote }}</dd></div>
+              <div><dt>Au centre de formation</dt><dd>{{ s.onsite }}</dd></div>
+            </dl>
+            <a href="{{ s.pdf_url }}" target="_blank" rel="noopener" aria-label="Calendrier APS du {{ s.kickoff }} (PDF, nouvel onglet)">Voir le calendrier complet (PDF) <span aria-hidden="true">↗</span></a>
+          </div>
+        </details>
       </div>
     {% endfor %}
     </div>
     {% if sessions|selectattr('late')|list %}
-    <p class="mos-aps-late"><strong>Tu envisages la session de septembre ?</strong> L’examen a lieu après la rentrée du BTS. <a href="tel:{{ adviser.phone_link }}">Contacte Aurélie au {{ adviser.phone }}</a> pour vérifier quand tu pourras rejoindre ta promotion.</p>
+    <p id="aps-late">Pour la session de septembre, l’examen a lieu après la rentrée. Vérifie ta date d’entrée en BTS avec <a href="tel:{{ adviser.phone_link }}">Aurélie au {{ adviser.phone }}</a>.</p>
     {% endif %}
-    <p>Ce choix indique ta préférence. L’école vérifiera ton dossier et te confirmera ta place séparément.</p>
+    <p>L’école te confirmera ta place après étude de ton dossier.</p>
   </fieldset>
   {% else %}
   <p class="information-note">Les sessions annoncées ont déjà commencé. <a href="tel:{{ adviser.phone_link }}">Appelle Aurélie au {{ adviser.phone }}</a> pour étudier les possibilités avec elle.</p>

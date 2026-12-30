@@ -379,7 +379,16 @@ def test_application_retains_training_guidance_and_next_steps(client, monkeypatc
         assert phrase in html
     assert '8 juillet' not in html and '12 août 2026' not in html
     assert '15 décembre 2026' not in html and '950 €' in html
-    assert 'Quelle session APS souhaites-tu suivre' in html
+    picker = fromstring(html).xpath('//fieldset[.//input[@name="aps_session"]]')[0]
+    assert picker.findtext('legend') == 'Quelle session préfères-tu ?'
+    assert len(picker.xpath('.//label[.//input[@name="aps_session"] and contains(., "Examen le")]')) == 2
+    for session in application.mos_aps.SESSIONS:
+        option = picker.xpath('.//input[@value=$key]/ancestor::label[1]', key=session.key)[0]
+        assert session.period in option.text_content() and session.exam in option.text_content()
+        details = option.getparent().find('details')
+        assert details is not None and 'open' not in details.attrib
+        assert details.find('summary') is not None and details.find('.//a').get('href') == session.pdf_url
+        assert all(text in details.text_content() for text in (session.kickoff, session.remote, session.onsite))
     assert 'Du 5 juillet au 10 août 2027' in html and 'Du 20 septembre au 25 octobre 2027' in html
     auth(client)
     assert 'data-training-info="GPME"' in client.get('/candidature?preview=1').text

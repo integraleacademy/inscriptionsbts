@@ -14,7 +14,7 @@
   {% set submit_url = request.path if is_title else url_for('submit') %}
 {% endif %}
 {% block body_class %}application-page{% endblock %}
-{% block page_styles %}<link rel="stylesheet" href="{{ url_for('static',filename='css/application-receipt.css') }}"><link rel="stylesheet" href="{{ url_for('static',filename='css/admission-catalog.css') }}"><link rel="stylesheet" href="{{ url_for('static',filename='css/application-journey.css') }}?v=11">{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="{{ url_for('static',filename='css/application-receipt.css') }}"><link rel="stylesheet" href="{{ url_for('static',filename='css/admission-catalog.css') }}"><link rel="stylesheet" href="{{ url_for('static',filename='css/application-journey.css') }}?v=12">{% endblock %}
 {% block content %}
 {% if preview %}<div class="preview-notice"><b>Aperçu administrateur</b><span>Parcourez le guide et toutes les questions sans saisir de données.</span><label><input type="checkbox" id="preview-validation"> Tester les contrôles de saisie</label><label>Aller à <select id="preview-step"><option value="guide">Guide de préparation</option>{% if is_bts %}<option value="choice">Choix de formation</option>{% endif %}</select></label><button type="button" id="preview-success">Voir la confirmation</button></div>{% endif %}
 {% include 'application_preparation.html' %}
@@ -82,15 +82,19 @@
         {{ information.mos_guidance() }}
         {{ choices('mos_parcours',[('bac_pro_ms','J’ai déjà un bac pro Métiers de la sécurité'),('bac_pro_ms_en_cours','Je prépare mon bac pro Métiers de la sécurité en 2027'),('carte_cnaps','J’ai une carte professionnelle CNAPS valide'),('autre','Je suis dans une autre situation')]) }}
       {% endcall %}
-      {% call screen('aps','La formation complémentaire APS',0,'Ta formation <em>APS</em>', 'La formation Agent de prévention et de sécurité prépare à l’examen du TFP APS. Une fois le titre obtenu, tu peux demander ta carte professionnelle au CNAPS.','aps') %}
+      {% call screen('aps','La formation complémentaire APS',0,'Ta formation <em>APS</em>', 'Le titre d’agent de prévention et de sécurité (TFP APS) te permet de demander ta carte professionnelle au CNAPS. L’école t’aide à obtenir l’autorisation préalable si nécessaire.','aps') %}
         <div data-condition="aps" hidden>
-          <div class="information-note mos-aps-intro">
-            <strong>Tarif spécial BTS MOS · {{ aps_price }}</strong>
-            <p>La formation APS est à ta charge. Ton BTS en apprentissage reste gratuit pour toi. Tu n’as rien à payer aujourd’hui.</p>
-            <p>Avant de commencer l’APS, l’école vérifie avec toi si tu dois obtenir une autorisation préalable du CNAPS et t’accompagne dans la démarche.</p>
-          </div>
-          <h3>Souhaites-tu suivre l’APS avec Intégrale Academy ?</h3>
-          {{ choices('aps_souhaitee',[('oui','Oui, je souhaite suivre la formation APS chez Intégrale Academy'),('non','Non, je prévois une autre solution')]) }}
+          <p class="mos-aps-price">
+            <strong>{{ aps_price }}</strong>
+            <span><b>Tarif APS spécial BTS MOS</b>L’APS est à ta charge. Rien à payer aujourd’hui. Ton BTS en apprentissage reste gratuit.</span>
+          </p>
+          <fieldset class="mos-aps-intent">
+            <legend>Veux-tu suivre l’APS avec nous ?</legend>
+            <div>
+              <label><input type="radio" name="aps_souhaitee" value="oui" required><span>Oui</span></label>
+              <label><input type="radio" name="aps_souhaitee" value="non" required><span>Non, j’ai une autre solution</span></label>
+            </div>
+          </fieldset>
           {{ information.aps_choices(aps_sessions, bts_contact) }}
           <div data-condition="aps-no" hidden><label class="field"><span>Quelle solution envisages-tu ? *</span><textarea name="raison_aps" rows="3" required></textarea></label></div>
         </div>
