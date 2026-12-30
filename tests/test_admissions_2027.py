@@ -275,15 +275,80 @@ def test_certificates_follow_each_candidates_cohort(client):
             response.close()
 
 
-def test_aps_2027_does_not_promise_unconfirmed_dates_or_prices(client):
+def test_aps_2027_without_selected_session_does_not_attribute_one(client):
     with application.app.test_request_context():
         html=mail_html('demande_aps',rentree_annee=2027,prenom='Camille')
         assert 'rentrée 2027' in html and 'confirmer le calendrier' in html
         assert '950' not in html and 'QONTO' not in html
 
 
+@pytest.mark.parametrize('key,period,exam', [
+    ('2027-07-05', 'Du 5 juillet au 10 août 2027', '11 août 2027'),
+    ('2027-09-20', 'Du 20 septembre au 25 octobre 2027', '26 octobre 2027'),
+])
+def test_aps_choice_saved_and_visible_to_candidate(client, monkeypatch, key, period, exam):
+    monkeypatch.setattr(application, 'campaign_is_open', lambda: True)
+    monkeypatch.setattr(application, 'paris_today', lambda: date(2026, 12, 30))
+    receipts = []
+    monkeypatch.setattr(application, 'send_dossier_mail', lambda row, subject, html, kind: receipts.append(html) or True)
+    fields = payload()
+    fields.update(bts='MOS', mos_parcours='autre', aps_souhaitee='oui', aps_session=key, raison_aps='ancienne réponse')
+    response = client.post('/submit', data=fields, headers={'Accept': 'application/json'})
+    assert response.status_code == 200, response.text
+    with application.db() as conn:
+        row = dict(conn.execute('SELECT * FROM candidats').fetchone())
+    assert row['aps_souhaitee'] == row['label_aps'] == 1
+    assert row['aps_session'] == period + ' à Puget-sur-Argens' and not row['raison_aps']
+    with application.app.test_request_context():
+        followup = mail_html('demande_aps', program_code='MOS', rentree_annee=2027, prenom='Camille', aps_session=row['aps_session'])
+    for html in (receipts[0], followup):
+        assert row['aps_session'] in html and exam in html and '950 €' in html
+        assert 'ne réserve pas de place' in html and '/api/calendriers/' in html
+    portal = client.get('/espace/' + row['slug_public'])
+    assert row['aps_session'] in portal.text and exam in portal.text
+
+
+@pytest.mark.parametrize('choice', [None, '2026-07-08', '2027-07-05', 'inconnu', ['2027-09-20', '2027-09-20']])
+def test_aps_requires_one_available_session(client, monkeypatch, choice):
+    monkeypatch.setattr(application, 'campaign_is_open', lambda: True)
+    monkeypatch.setattr(application, 'paris_today', lambda: date(2027, 7, 6))
+    fields = payload()
+    fields.update(bts='MOS', mos_parcours='autre', aps_souhaitee='oui')
+    if choice is not None:
+        fields['aps_session'] = choice
+    response = client.post('/submit', data=fields, headers={'Accept': 'application/json'})
+    assert response.status_code == 400 and 'session APS' in str(response.json)
+    with application.db() as conn:
+        assert conn.execute('SELECT COUNT(*) FROM candidats').fetchone()[0] == 0
+
+
+@pytest.mark.parametrize('bts,profile,answer,reason', [
+    ('MOS', 'autre', 'non', 'Autre organisme'), ('MOS', 'carte_cnaps', 'oui', ''),
+    ('MOS', 'bac_pro_ms', 'oui', ''), ('MCO', 'autre', 'oui', ''),
+])
+def test_aps_discards_hidden_choices(bts, profile, answer, reason):
+    from werkzeug.datastructures import MultiDict
+    fields = payload()
+    fields.update(bts=bts, mos_parcours=profile, aps_souhaitee=answer, aps_session='2027-07-05', raison_aps='Autre organisme')
+    saved = application.guided_application_fields(MultiDict(fields))
+    assert not saved['aps_session'] and not saved['aps_souhaitee'] and not saved['label_aps']
+    assert saved['raison_aps'] == reason
+
+
+def test_aps_draft_resumes_with_selected_session(client, monkeypatch):
+    from lxml.html import fromstring
+    monkeypatch.setattr(application, 'campaign_is_open', lambda: True)
+    monkeypatch.setattr(application, 'paris_today', lambda: date(2026, 12, 30))
+    form = dict(bts='MOS', email='camille@example.test', mos_parcours='autre', aps_souhaitee='oui', aps_session='2027-09-20')
+    draft = client.post('/save_draft', json={'full_form': form})
+    resumed = fromstring(client.get(draft.json['link']).text)
+    assert json.loads(resumed.get_element_by_id('saved-application').text)['aps_session'] == '2027-09-20'
+    assert resumed.xpath('//input[@name="aps_session"]/@value') == ['2027-07-05', '2027-09-20']
+
+
 def test_application_retains_training_guidance_and_next_steps(client, monkeypatch):
     monkeypatch.setattr(application, 'campaign_is_open', lambda: True)
+    monkeypatch.setattr(application, 'paris_today', lambda: date(2026, 12, 30))
     response = client.get('/candidature')
     assert response.status_code == 200
     html = response.text
@@ -296,9 +361,9 @@ def test_application_retains_training_guidance_and_next_steps(client, monkeypatc
         'CG': ('39159', 'la gestion comptable, du contrôle et de la finance'),
         'GPME': ('38363', 'la gestion du personnel et des risques'),
     }
-    from bs4 import BeautifulSoup
-    choices = BeautifulSoup(html, 'html.parser').select('.training-choices input[name=bts]')
-    assert [choice['value'] for choice in choices] == list(expected)
+    from lxml.html import fromstring
+    choices = fromstring(html).xpath('//*[contains(@class, "training-choices")]//input[@name="bts"]/@value')
+    assert choices == list(expected)
     for code, (rncp, description) in expected.items():
         panel = html.split(f'data-training-info="{code}"', 1)[1].split('</article>', 1)[0]
         assert description in panel
@@ -313,8 +378,9 @@ def test_application_retains_training_guidance_and_next_steps(client, monkeypatc
                    'numéro de dossier', 'Confirmer mon inscription'):
         assert phrase in html
     assert '8 juillet' not in html and '12 août 2026' not in html
-    assert '15 décembre 2026' not in html and '950' not in html
-    assert 'Sessions et tarif apprenti 2027' in html
+    assert '15 décembre 2026' not in html and '950 €' in html
+    assert 'Quelle session APS souhaites-tu suivre' in html
+    assert 'Du 5 juillet au 10 août 2027' in html and 'Du 20 septembre au 25 octobre 2027' in html
     auth(client)
     assert 'data-training-info="GPME"' in client.get('/candidature?preview=1').text
 

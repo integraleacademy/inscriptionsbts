@@ -161,14 +161,14 @@ function setup({preview = true, saved = null, repeat = false, failDialog = false
     dom.window.close();
   }
   {
-    const saved = {bts:'MOS', mode:'distanciel', mos_parcours:'autre', aps_souhaitee:'oui', nom:'TEST', prenom:'Camille', email:'camille@example.test', 'qualites[]':['curieux','serieux']};
+    const saved = {bts:'MOS', mode:'distanciel', mos_parcours:'autre', aps_souhaitee:'oui', aps_session:'2027-09-20', nom:'TEST', prenom:'Camille', email:'camille@example.test', 'qualites[]':['curieux','serieux']};
     const {dom,d,form,click,current,calls} = setup({preview:false,saved});
     check(d.getElementById('application-guide').hidden && current()==='formation', 'Draft resumes directly in form');
     check(form.querySelectorAll('[name="qualites[]"]:checked').length===2, 'Draft retains multiple profile answers');
     click('save-application'); await new Promise(resolve=>setImmediate(resolve));
     check(calls.length===1 && calls[0].url==='/save_draft', 'Draft save continues to use existing endpoint');
     const sent = JSON.parse(calls[0].options.body).full_form;
-    check(sent.bts==='MOS' && sent.aps_souhaitee==='oui' && sent['qualites[]'].length===2, 'Draft payload preserves conditional and multiple answers');
+    check(sent.bts==='MOS' && sent.aps_souhaitee==='oui' && sent.aps_session==='2027-09-20' && sent['qualites[]'].length===2, 'Draft payload preserves conditional and multiple answers');
     check(d.getElementById('application-notice').textContent.includes('lien de reprise'), 'Draft result tells applicant how to resume');
     dom.window.close();
   }

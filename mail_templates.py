@@ -3,6 +3,7 @@
 # =====================================================
 
 from person_names import first_name, last_name
+from mos_aps import PRICE as MOS_APS_PRICE, find_session
 from html import escape
 from campaign import ADMISSION_YEAR, candidate_year
 import unicodedata
@@ -19,6 +20,17 @@ def _normalize_mode_text(value: str) -> str:
         c for c in unicodedata.normalize("NFD", raw)
         if unicodedata.category(c) != "Mn"
     )
+
+
+def _mos_aps_session(year, values):
+    """Only a session selected for the MOS 2027 intake is a dated request."""
+    if int(year) != 2027:
+        return None
+    course = values.get("program_code") or values.get("bts_label")
+    if course and course not in ("MOS", "BTS MOS", BTS_LABELS["MOS"], PROGRAM_LABELS["MOS"]):
+        return None
+    return find_session(values.get("aps_session") or "")
+
 
 def admission_templates(**kwargs):
     """The source for both BTS deliveries and the administration catalogue."""
@@ -456,6 +468,28 @@ def admission_templates(**kwargs):
             <p>À très bientôt,</p>
         """
 
+    aps = _mos_aps_session(rentree, kwargs)
+    if aps:
+        templates["accuse_reception"]["aps"] = aps
+        late = ("<p>L’examen APS a lieu après la rentrée de septembre. Contactez Aurélie pour "
+                "vérifier quand vous pourrez rejoindre le BTS après l’obtention de votre carte professionnelle.</p>"
+                if aps.late else "")
+        templates["demande_aps"]["content"] = f"""
+            <p>Bonjour {prenom},</p>
+            <p>Dans votre candidature au <strong>BTS MOS pour la rentrée {rentree}</strong>,
+            vous avez demandé à suivre la formation d’agent de prévention et de sécurité (APS).</p>
+            <p><strong>Session APS souhaitée</strong><br>{escape(aps.label)}<br>
+            Examen le {escape(aps.exam)} · <a href="{escape(aps.pdf_url)}">Voir le calendrier (PDF)</a></p>
+            <p>Ce choix ne réserve pas de place. Notre équipe vérifiera les disponibilités et votre dossier avant toute confirmation.
+            La formation APS est distincte du BTS en apprentissage. Son tarif de <strong>{escape(MOS_APS_PRICE)}</strong>
+            est à la charge de l’apprenti.</p>
+            <p>La réunion de démarrage a lieu au centre de formation le <strong>{escape(aps.kickoff)}</strong>, même si vous
+            suivez votre BTS à distance. Nous vous accompagnons dans votre demande d’autorisation
+            préalable auprès du CNAPS avant le début de la formation APS.</p>
+            {late}
+            <p>Pour toute question ou pour modifier votre choix, répondez à ce message.</p>
+        """
+
     return templates
 
 
@@ -502,6 +536,8 @@ def mail_html(template_name, *, details_html='', archived_receipt=False, **kwarg
         return _archived_receipt(tpl['title'], kwargs)
     if 'template' in tpl:
         data = _admission_details(kwargs)
+        if tpl.get('aps'):
+            data.update(aps=tpl['aps'], aps_price=MOS_APS_PRICE)
         return render_bts_email(tpl['title'], details_html, template=tpl['template'],
                                 stage=template_name, accent_title=data['course'], closing='Je vous souhaite une excellente journée,', **data)
     content = tpl['content'] + details_html

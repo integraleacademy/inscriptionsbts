@@ -1,7 +1,7 @@
 {# Content restored from the pre-redesign application (c7de1078).
    RNCP references checked against France compétences on 24 October 2026.
-   Do not reuse the expired 2026 APS sessions or an unconfirmed 2027 price. #}
-{% macro training_details() %}
+   Les dates APS de la campagne MOS proviennent de mos_aps.py. #}
+{% macro training_details(aps_sessions, aps_price) %}
 {% set programmes = [
   ('MOS', 'Management opérationnel de la sécurité', '41000', 'Ce BTS forme les futurs responsables d’équipes de sécurité privée : surveillance, prévention, sûreté et incendie. Il peut aussi préparer un projet professionnel dans la gendarmerie, la police, chez les pompiers ou dans les armées, selon leurs conditions de recrutement.'),
   ('MCO', 'Management commercial opérationnel', '38362', 'Ce BTS prépare aux métiers du commerce, de la gestion et du management d’équipe dans tous les secteurs d’activité.'),
@@ -24,6 +24,14 @@
       <div><dt>Certification</dt><dd><a href="https://www.francecompetences.fr/recherche/rncp/{{ rncp }}/" target="_blank" rel="noopener">RNCP n°{{ rncp }}</a></dd></div>
     </dl>
     <p class="training-exam">Examen officiel organisé par l’Éducation nationale, en fin de deuxième année.</p>
+    {% if code == 'MOS' and aps_sessions %}
+      <div class="mos-aps-dates">
+        <h4>Tu as besoin de la formation APS ?</h4>
+        <p>Pour préparer ta carte professionnelle, tu peux suivre la formation Agent de prévention et de sécurité (APS) à Puget-sur-Argens. Tarif spécial BTS MOS <strong>{{ aps_price }}</strong>, à ta charge.</p>
+        <ul>{% for s in aps_sessions %}<li>{{ s.period }} · Examen le {{ s.exam }}</li>{% endfor %}</ul>
+        <p>Tu pourras choisir ta session après avoir précisé ta situation.</p>
+      </div>
+    {% endif %}
     {% if code == 'PI' %}<p class="field-hint">La fiche RNCP actuellement publiée arrive à échéance le 31 décembre 2026. La référence applicable à la rentrée 2027 sera confirmée par l’école.</p>{% endif %}
   </article>
   {% endfor %}
@@ -57,17 +65,53 @@
 <div class="mos-guidance">
   <h4>La carte professionnelle CNAPS</h4>
   <p>Pour exercer en sécurité privée pendant ton alternance, une <strong>carte professionnelle « agent de sécurité privée » délivrée par le CNAPS</strong> est nécessaire. Ton entreprise d’accueil te la demandera.</p>
-  <p>Le bac pro Métiers de la sécurité permet d’en demander la délivrance. Si tu prépares ce bac, la démarche s’effectue après son obtention. Si tu possèdes déjà une carte professionnelle valide, notre équipe vérifiera ta situation avec toi.</p>
+  <p>Avec un bac pro Métiers de la sécurité, tu peux demander ta carte dès l’obtention du diplôme. Si tu as déjà ta carte, l’équipe vérifiera sa validité avec toi.</p>
+  <p>Tu n’as ni ce bac pro ni cette carte ? Choisis <strong>« Je suis dans une autre situation »</strong>. À l’étape suivante, tu pourras choisir une session APS ou nous expliquer la solution que tu envisages.</p>
   <a class="text-link" href="https://www.canva.com/design/DAFyt9PCLzk/crHFPARJiocR1wDYdodMJw/view" target="_blank" rel="noopener">Consulter les informations sur le CNAPS</a>
 </div>
 {% endmacro %}
 
-{% macro aps_guidance() %}
+{% macro aps_choices(sessions, adviser) %}
+<div data-condition="aps-yes" hidden>
+  {% if sessions %}
+  <fieldset class="mos-aps-picker">
+    <legend>Quelle session APS souhaites-tu suivre ?</legend>
+    <p>Prévois de venir à <strong>Puget-sur-Argens dès le premier jour</strong> pour la réunion de démarrage, même si tu as choisi le BTS en ligne.</p>
+    <div class="mos-aps-options">
+    {% for s in sessions %}
+      <div class="mos-aps-option">
+        <label>
+          <input type="radio" name="aps_session" value="{{ s.key }}" required aria-labelledby="aps-period-{{ loop.index }}" aria-describedby="aps-program-{{ loop.index }}">
+          <span>
+            <b id="aps-period-{{ loop.index }}">{{ s.period }}</b>
+            <span class="mos-aps-program" id="aps-program-{{ loop.index }}">
+              <span>Réunion au centre de formation<strong>Le {{ s.kickoff }}</strong></span>
+              <span>À distance<strong>{{ s.remote }}</strong></span>
+              <span>Au centre de formation<strong>{{ s.onsite }}</strong></span>
+              <span>Examen APS<strong>Le {{ s.exam }}</strong></span>
+            </span>
+          </span>
+        </label>
+        <a href="{{ s.pdf_url }}" target="_blank" rel="noopener" aria-label="Calendrier APS du {{ s.kickoff }} (PDF, nouvel onglet)">Voir le calendrier (PDF) ↗</a>
+      </div>
+    {% endfor %}
+    </div>
+    {% if sessions|selectattr('late')|list %}
+    <p class="mos-aps-late"><strong>Tu envisages la session de septembre ?</strong> L’examen a lieu après la rentrée du BTS. <a href="tel:{{ adviser.phone_link }}">Contacte Aurélie au {{ adviser.phone }}</a> pour vérifier quand tu pourras rejoindre ta promotion.</p>
+    {% endif %}
+    <p>Ce choix indique ta préférence. L’école vérifiera ton dossier et te confirmera ta place séparément.</p>
+  </fieldset>
+  {% else %}
+  <p class="information-note">Les sessions annoncées ont déjà commencé. <a href="tel:{{ adviser.phone_link }}">Appelle Aurélie au {{ adviser.phone }}</a> pour étudier les possibilités avec elle.</p>
+  {% endif %}
+</div>
+{% endmacro %}
+
+{% macro aps_recap(price) %}
 <div class="application-information-card" data-condition="aps-yes" hidden>
-  <h4>Ta formation complémentaire APS</h4>
-  <p>Tu souhaites suivre la formation <strong>Agent de prévention et de sécurité (APS)</strong>. Un e-mail t’expliquera la procédure de demande d’autorisation préalable d’entrée en formation auprès du CNAPS.</p>
-  <p><strong>Sessions et tarif apprenti 2027 :</strong> l’équipe te confirmera le calendrier, le tarif et les modalités de paiement avant de commencer la formation APS. Le mandat de prélèvement sera ensuite adressé par e-mail, selon les conditions confirmées avec toi.</p>
-  <p>La formation APS est distincte du BTS financé dans le cadre de ton contrat d’apprentissage.</p>
+  <h4>Ta demande de formation APS</h4>
+  <p>Le tarif spécial BTS MOS de <strong>{{ price }}</strong> reste à ta charge. L’envoi de ta candidature ne réserve pas de place et aucun paiement ne t’est demandé ici.</p>
+  <p>L’équipe vérifiera ta situation et t’accompagnera dans tes démarches auprès du CNAPS avant l’entrée en formation.</p>
 </div>
 {% endmacro %}
 

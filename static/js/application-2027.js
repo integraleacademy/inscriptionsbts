@@ -102,6 +102,14 @@
       showMessage(value('dms_niveau') ? 'Tu dois remplir l’une des deux conditions pour candidater au Bachelor DMS.' : 'Sélectionne ta situation avant de continuer.');
       return false;
     }
+    if (steps[step].dataset.stepId === 'aps') {
+      const first = steps[step].querySelector('[name="aps_session"]:enabled');
+      if (first && !steps[step].querySelector('[name="aps_session"]:checked')) {
+        showMessage('Choisis la session APS que tu souhaites suivre à Puget-sur-Argens.');
+        if (!steps[step].hidden) first.focus();
+        return false;
+      }
+    }
     const fields = [...steps[step].querySelectorAll('input,select,textarea')].filter(x => !x.disabled);
     for (const field of fields) {
       field.setCustomValidity('');
@@ -145,7 +153,7 @@
   function recap() {
     const container = document.getElementById('application-recap'); container.replaceChildren();
     const chapters = new Map();
-    const radioLabels = {bts:'Formation', dms_niveau:'Prérequis du Bachelor DMS', mode:'Format des cours', mos_parcours:'Situation', aps_souhaitee:'Formation APS', permis_b:'Permis B', entreprise_trouvee:'Entreprise', recherches_commencees:'Recherche', cherche_idf:'Zone de recherche'};
+    const radioLabels = {bts:'Formation', dms_niveau:'Prérequis du Bachelor DMS', mode:'Format des cours', mos_parcours:'Situation', aps_souhaitee:'Formation APS', aps_session:'Session APS souhaitée à Puget-sur-Argens', permis_b:'Permis B', entreprise_trouvee:'Entreprise', recherches_commencees:'Recherche', cherche_idf:'Zone de recherche'};
     function addAnswer(list, label, answer, missing = 'À compléter') {
       const dt = document.createElement('dt'), dd = document.createElement('dd');
       dt.textContent = label.replace(/\s*\*$/, ''); dd.textContent = answer || missing;
@@ -298,7 +306,7 @@
   form.addEventListener('change', event=>{if (sessionChoice && (event.target.name === 'bts' || event.target === sessionChoice)) syncTitleSession(); conditional();if(event.target.name==='mode' && distanceInfo)distanceInfo.open=value('mode')==='distanciel';if(['num_secu','date_naissance','sexe'].includes(event.target.name))nirFeedback();});
   form.addEventListener('input', event => {
     const input = event.target; input.setCustomValidity?.(''); input.classList.remove('invalid'); input.removeAttribute('aria-invalid');
-    if (input.closest('[data-step-id^="dms-"]')) error.hidden = true;
+    if (input.name === 'aps_session' || input.name === 'aps_souhaitee' || input.closest('[data-step-id^="dms-"]')) error.hidden = true;
     if (input.type === 'tel') input.value = input.value.replace(/\D/g,'');
     if (input.name === 'num_secu') input.value = input.value.toUpperCase().replace(/[^0-9AB]/g,'').slice(0,15);
     if(['num_secu','date_naissance','sexe'].includes(input.name))nirFeedback();

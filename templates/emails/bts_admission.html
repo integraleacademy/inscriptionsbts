@@ -35,6 +35,17 @@
     {{ button('Ouvrir mon espace candidat', portal_url) }}
   {% endcall %}
 
+  {% if aps %}
+    {% call section('Session APS', 'souhaitée') %}
+      <p style="margin:0 0 12px"><strong>{{ aps.label }}</strong><br>Examen le {{ aps.exam }}.</p>
+      <p style="margin:0 0 12px">Ce choix ne réserve pas de place. L’équipe vérifiera les disponibilités et votre dossier avant toute confirmation.</p>
+      <p style="margin:0 0 12px">La formation APS est distincte du BTS en apprentissage. Son tarif de <strong>{{ aps_price }}</strong> est à la charge de l’apprenti.</p>
+      <p style="margin:0 0 12px">La réunion de démarrage de l’APS se tient au centre de formation le <strong>{{ aps.kickoff }}</strong>, même si vous avez choisi un BTS à distance.</p>
+      {% if aps.late %}<p style="margin:0 0 12px">L’examen APS a lieu après la rentrée de septembre. Contactez Aurélie pour vérifier quand vous pourrez rejoindre le BTS après l’obtention de votre carte professionnelle.</p>{% endif %}
+      {{ button('Voir le calendrier APS (PDF)', aps.pdf_url, secondary=true) }}
+    {% endcall %}
+  {% endif %}
+
   {{ dossier('Vous pouvez consulter le dossier complet de présentation de votre BTS en alternance.', 'https://www.integraleacademy.com/dossiersbts') }}
 
   {% if distance %}
@@ -46,11 +57,11 @@
 
   {% call section('Questions', 'fréquentes') %}
     <p style="margin:0 0 12px"><strong>Dois-je signer un contrat d’apprentissage avant septembre {{ year }} ?</strong><br>
-      Vous aurez jusqu’au mois de <strong>décembre {{ year }}</strong> pour trouver une entreprise d’accueil et signer un contrat d’apprentissage. Pas d’inquiétude, la plupart des contrats d’apprentissage se concrétisent après la rentrée entre septembre et novembre. Vous pourrez donc commencer les cours au mois de septembre, même si vous n’avez pas encore signé de contrat d’apprentissage.</p>
+      Vous aurez jusqu’au mois de <strong>décembre {{ year }}</strong> pour trouver une entreprise d’accueil et signer un contrat d’apprentissage. Pas d’inquiétude, la plupart des contrats d’apprentissage se concrétisent après la rentrée entre septembre et novembre. {% if aps %}L’équipe vérifiera avec vous la date d’entrée en BTS selon votre situation et l’obtention de votre carte professionnelle.{% else %}Vous pourrez donc commencer les cours au mois de septembre, même si vous n’avez pas encore signé de contrat d’apprentissage.{% endif %}</p>
     <p style="margin:0 0 12px"><strong>Avez-vous un réseau d’entreprises partenaires ?</strong><br>
       Oui. Une fois votre inscription confirmée, nous vous aidons à cibler les employeurs qui proposent des missions liées à votre BTS. Si une entreprise partenaire recherche un profil comme le vôtre dans votre secteur, nous pouvons vous mettre en relation.</p>
-    <p style="margin:0 0 12px"><strong>La formation est-elle payante ?</strong><br>
-      La formation est totalement gratuite pour les apprentis. Elle est prise en charge par l’État lors de la signature du contrat d’apprentissage avec l’entreprise.</p>
+    <p style="margin:0 0 12px"><strong>{% if aps %}Le BTS en apprentissage est-il payant ?{% else %}La formation est-elle payante ?{% endif %}</strong><br>
+      {% if aps %}Le BTS est pris en charge dans le cadre du contrat d’apprentissage. Cette prise en charge ne couvre pas la formation APS.{% else %}La formation est totalement gratuite pour les apprentis. Elle est prise en charge par l’État lors de la signature du contrat d’apprentissage avec l’entreprise.{% endif %}</p>
     <p style="margin:0 0 12px"><strong>Quels sont les prérequis ?</strong><br>
       Vous devez être titulaire du baccalauréat ou d’un autre diplôme de niveau 4.</p>
     <p style="margin:0 0 12px"><strong>Quels sont vos agréments officiels ?</strong><br>

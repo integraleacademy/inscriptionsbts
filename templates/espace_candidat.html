@@ -69,6 +69,9 @@
           <div><dt>Statut</dt><dd><span class="admission-status">{{ labels.get(statut, 'Dossier en cours') }}</span></dd></div>
           <div><dt>Numéro de dossier</dt><dd>{{ row.numero_dossier or 'En cours d’attribution' }}</dd></div>
           <div><dt>Format</dt><dd>{% if row.mode == 'presentiel' %}En présentiel · Puget-sur-Argens{% elif row.mode and 'dist' in row.mode|lower %}En ligne - 100% à distance en visioconférence{% else %}{{ row.mode or 'À préciser' }}{% endif %}</dd></div>
+          {% if aps_choice %}
+          <div><dt>Session APS souhaitée</dt><dd>{{ aps_choice.label }}<br>Examen le {{ aps_choice.exam }}<br><a href="{{ aps_choice.pdf_url }}" target="_blank" rel="noopener">Voir le calendrier APS (PDF)</a></dd></div>
+          {% endif %}
           <div><dt>Ton e-mail</dt><dd>{{ row.email or 'À renseigner' }}</dd></div>
         </dl>
       </section>

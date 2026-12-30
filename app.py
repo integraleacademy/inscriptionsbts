@@ -8,6 +8,7 @@ from datetime import datetime, timedelta, timezone
 from training_programs import BACHELOR_DMS, BTS_LABELS as BTS_PROGRAMS, SECURITY, catalog, is_professional_title, program_name
 from admission_options import DISCOVERY_SOURCES, PROFILE_GROUPS, discovery_source, profile_fields
 from security_intake import age_on, dossier_fields as security_identity_fields, today as paris_today
+import mos_aps
 from place_search import register_place_search
 from candidate_access import (
     ensure_student_login_activity, get_authenticated_student, register_candidate_access, student_access_status,
@@ -1151,6 +1152,7 @@ def candidature():
         return redirect(url_for("index"))
     return render_template("index.html", title="Choisir ma formation · Intégrale Academy",
                            bts_programs=BTS_PROGRAMS, selected_bts=request.args.get("bts", "").upper(),
+                           aps_sessions=mos_aps.available_sessions(ADMISSION_YEAR, paris_today()), aps_price=mos_aps.PRICE,
                            bts_contact=BTS_ADVISER, saved_data=None, preview=preview)
 
 
@@ -1344,6 +1346,7 @@ def reprendre_formulaire(token):
         return redirect(url_for("candidature"))
 
     return render_template("index.html", bts_programs=BTS_PROGRAMS, bts_contact=BTS_ADVISER,
+                           aps_sessions=mos_aps.available_sessions(ADMISSION_YEAR, paris_today()), aps_price=mos_aps.PRICE,
                            saved_data=saved_full_form, preview=False)
 
 
@@ -1397,6 +1400,12 @@ def validate_application(form, files, *, program_code=None):
             return "Précisez votre situation pour le BTS MOS."
         if form.get("mos_parcours") == "autre" and form.get("aps_souhaitee") not in {"oui", "non"}:
             return "Précisez votre souhait concernant la formation APS."
+        if form.get("mos_parcours") == "autre" and form.get("aps_souhaitee") == "oui":
+            sessions = mos_aps.available_sessions(ADMISSION_YEAR, paris_today())
+            keys = form.getlist("aps_session") if hasattr(form, "getlist") else [form.get("aps_session", "")]
+            allowed = {s.key for s in sessions} or {""}
+            if len(keys) > 1 or form.get("aps_session", "") not in allowed:
+                return "Choisis une session APS proposée pour le BTS MOS. Si les dates ont changé, actualise la page."
     if not dms_level and form.get("bac_type") == "Autre" and not form.get("bac_autre", "").strip():
         return "Précisez votre type de baccalauréat."
     search_fields = ("entreprise_trouvee", "recherches_commencees")
@@ -1466,12 +1475,14 @@ def guided_application_fields(form):
     birth = date.fromisoformat(fields["date_naissance"])
     today = date.today()
     age = today.year - birth.year - ((today.month, today.day) < (birth.month, birth.day))
-    aps = int(form.get("bts") == "MOS" and form.get("aps_souhaitee") == "oui")
+    asks_aps = form.get("bts") == "MOS" and form.get("mos_parcours") == "autre"
+    aps = int(asks_aps and form.get("aps_souhaitee") == "oui")
+    selected_aps = next((s for s in mos_aps.SESSIONS if s.key == form.get("aps_session")), None) if aps else None
     fields.update(mode=form["mode"], est_mineur=int(age < 18), permis_b=int(form.get("permis_b") == "Oui"),
                   consent=int(form.get("consent") == "1"), bac_status=fields["baccalaureat"],
                   mos_parcours=form.get("mos_parcours", "") if form.get("bts") == "MOS" else "",
-                  aps_souhaitee=aps, label_aps=aps, raison_aps=form.get("raison_aps", "") if form.get("bts") == "MOS" else "",
-                  aps_session="Calendrier 2027 à confirmer avec l’équipe" if aps else "", souhaite_accompagnement="")
+                  aps_souhaitee=aps, label_aps=aps, raison_aps=form.get("raison_aps", "").strip() if asks_aps and not aps else "",
+                  aps_session=selected_aps.label if selected_aps else "", souhaite_accompagnement="")
     fields["discovery_source"] = discovery_source(form)
     if form.get("bts") == BACHELOR_DMS:
         level = form["dms_niveau"]
@@ -1554,6 +1565,7 @@ def send_application_receipts(row):
     try:
         html = mail_html(
             "accuse_reception", rentree_annee=ADMISSION_YEAR, prenom=row["prenom"],
+            aps_session=row["aps_session"] if row["bts"] == "MOS" and row["aps_souhaitee"] else "",
             bts_label=label, lien_espace=link, numero_dossier=row["numero_dossier"],
             form_nom=row["nom"], form_prenom=row["prenom"], form_email=row["email"],
             form_tel=row["tel"], form_mode_label=mode,
@@ -3120,6 +3132,7 @@ def render_candidate_portal(conn, row, slug=None, admissions_preview=False):
         portal_label=portal_label, is_student_space=is_student_space, adviser=BTS_ADVISER,
         student_session=identity if is_student_space else None, admissions_preview=admissions_preview,
         journey=journey, student_url=student_url,
+        aps_choice=mos_aps.find_session(row.get("aps_session")) if code == "MOS" and row.get("aps_souhaitee") else None,
         row=row,
         portal_today=portal_today,
         student_overview=student_overview,

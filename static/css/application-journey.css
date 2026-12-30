@@ -340,3 +340,32 @@ body.academy-ui.application-page {
   .route-art { aspect-ratio:2.4; }
   .application-page .title-options { padding:15px; }
 }
+
+/* Le calendrier APS ne concerne que les candidats au BTS MOS. */
+.application-page .mos-aps-dates { border-top: 1px solid #d5e0ee; padding-top: 12px; margin-top: 16px; }
+.application-page .mos-aps-dates h4 { margin: 0 0 6px; color: #173a68; font-size: 16px; }
+.application-page .mos-aps-dates ul { margin: 10px 0; padding-left: 18px; font-weight: 650; }
+.application-page .mos-aps-intro p { margin: 8px 0 0; }
+.application-page .mos-aps-intro > strong { color: #143f81; font-size: 16px; }
+.application-page .mos-aps-picker {
+  min-width: 0; padding: 0; margin: 26px 0 0; border: 0;
+  color: #405774; font-size: 14px; line-height: 1.6;
+}
+.application-page .mos-aps-picker legend { padding: 0; font-size: 18px; font-weight: 750; color: #172f50; }
+.application-page .mos-aps-picker p { margin: 10px 0 16px; }
+.application-page .mos-aps-options { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,255px),1fr)); gap: 14px; }
+.application-page .mos-aps-option {
+  display: flex; flex-direction: column; min-width: 0; border-radius: 14px;
+  background: #fff; border: 1px solid #c7d7eb; overflow: hidden;
+}
+.application-page .mos-aps-option:hover { border-color: #7097d1; }
+.application-page .mos-aps-option:has(input:checked) { background: #f0f6ff; border-color: #245dc0; box-shadow: inset 0 0 0 1px #245dc0; }
+.application-page .mos-aps-option:has(input:focus-visible) { outline: 3px solid #245dc0; outline-offset: 3px; }
+.application-page .mos-aps-option label { flex: 1; position: relative; display: block; cursor: pointer; padding: 17px; }
+.application-page .mos-aps-option label input[type="radio"] { position: absolute; top: 20px; left: 16px; width: 18px; height: 18px; margin: 0; accent-color: #245dc0; }
+.application-page .mos-aps-option b { display: block; color: #143f81; font-size: 16px; line-height: 1.45; padding-left: 28px; text-wrap: balance; }
+.application-page .mos-aps-program { display: grid; gap: 10px; margin-top: 16px; font-size: 13px; line-height: 1.5; }
+.application-page .mos-aps-program strong { display: block; font-size: 14px; color: #172f50; }
+.application-page .mos-aps-picker a { color: #174e9e; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.application-page .mos-aps-option > a { display: block; padding: 12px 17px; border-top: 1px solid #d5e0ee; }
+.application-page .mos-aps-picker .mos-aps-late { margin-top: 18px; background: #fff7e6; border-left: 3px solid #dea32b; padding: 14px 16px; border-radius: 4px 12px 12px 4px; color: #503e22; }
