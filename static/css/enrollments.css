@@ -24,27 +24,53 @@ body.academy-ui.workspace-page.enrollments-page{--academy-workspace-gutter:20px}
 [data-enrollments] .campus-person-details>b{display:block;line-height:1.4}
 [data-enrollments] .campus-person-meta{display:flex;flex-wrap:wrap;gap:2px 10px}
 [data-enrollments] .campus-person-meta small{margin-top:2px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-[data-enrollments] .campus-contract-summary{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px}
-[data-enrollments] .campus-contract-summary>a{font-size:11px;white-space:nowrap}
+[data-enrollments] .campus-contract-summary{display:flex;align-items:baseline;gap:8px;margin-top:3px}
+[data-enrollments] .campus-contract-summary>a{font-size:11px;white-space:nowrap;color:#405666}
+[data-enrollments] .campus-contract-detail{margin:0;color:#586965;min-width:0}
+.enrollment-indicator{display:flex;align-items:baseline;gap:7px;line-height:1.4;font-weight:650;font-size:12px;overflow-wrap:anywhere}
+.enrollment-indicator::before{content:'';flex:none;width:8px;height:8px;border-radius:50%;background:currentColor}
+.enrollment-indicator.is-positive{color:#12684c}
+.enrollment-indicator.is-positive::before{background:#159663}
+.enrollment-indicator.is-negative{color:#a92e3c}
+.enrollment-indicator.is-negative::before{background:#d23848}
+.enrollment-indicator.is-upcoming{color:#305f95}
+.enrollment-indicator.is-unknown{color:#596965;font-weight:500}
+.enrollment-indicator.is-unknown::before{background:#a1ada9}
+[data-enrollments] .enrollment-login-col small{margin:3px 0 0 15px;color:#586965;line-height:1.4}
+.enrollment-mobile-label{display:none}
 [data-enrollments] .campus-archived-promotion{margin:0 0 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(min-width:761px){
-  [data-enrollments] .campus-table{table-layout:fixed;min-width:1000px}
-  [data-enrollments] .campus-table th{padding:11px 12px;line-height:1.4}
-  [data-enrollments] .campus-table td{padding:8px 12px;line-height:1.4}
+  [data-enrollments] .campus-table-wrap{container-type:inline-size}
+  [data-enrollments] .campus-table{table-layout:fixed;min-width:990px}
+  [data-enrollments] .campus-table th{padding:11px 8px;line-height:1.4;box-sizing:border-box;white-space:normal}
+  [data-enrollments] .campus-table td{padding:9px 8px;line-height:1.4;overflow-wrap:anywhere}
   [data-enrollments] .campus-table th:first-child{width:36px;box-sizing:border-box}
   [data-enrollments] .campus-table :is(th,td):first-child{padding-inline:8px;text-align:center}
-  [data-enrollments] .campus-table th:nth-child(2){width:25%}
-  [data-enrollments] .campus-table th:nth-child(3){width:15%}
-  [data-enrollments] .campus-table th:nth-child(4){width:26%}
-  [data-enrollments] .campus-table th:last-child{width:100px;box-sizing:border-box}
+  [data-enrollments] .campus-table th:nth-child(2){width:20%}
+  [data-enrollments] .campus-table th:nth-child(3){width:12.5%}
+  [data-enrollments] .campus-table th:nth-child(4){width:20%}
+  [data-enrollments] .campus-table th.enrollment-login-col{width:152px}
+  [data-enrollments] .campus-table th:last-child{width:78px}
   [data-enrollments] .campus-table .study-badge{padding:4px 7px;margin:2px 0;font-size:10px}
-  [data-enrollments] .campus-contract-detail{max-width:100%;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.4}
+  [data-enrollments] .campus-contract-detail{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.4}
   [data-enrollments] .campus-inline-assign{min-width:0;margin-top:0;gap:6px}
   [data-enrollments] .campus-inline-assign select{flex:1;width:0;min-width:0;max-width:none;height:32px;padding:5px 8px;font-size:11px}
   [data-enrollments] .campus-inline-assign select.campus-unassigned{color:#a86e1e;font-weight:700}
   [data-enrollments] .campus-table .btn{flex-shrink:0;padding:6px 10px;min-height:32px;box-sizing:border-box;line-height:18px;font-size:11px;white-space:nowrap}
+  @container (max-width:1230px){
+    [data-enrollments] .campus-inline-assign{flex-direction:column;align-items:stretch;gap:3px}
+    [data-enrollments] .campus-inline-assign select{flex:none;width:100%}
+    [data-enrollments] .campus-inline-assign .btn{min-height:26px;padding:3px 8px}
+  }
 }
-@media(max-width:760px){body.academy-ui.workspace-page.enrollments-page{--academy-workspace-gutter:14px}[data-enrollments] .campus-contract-detail{max-width:none}}
+@media(max-width:760px){
+  body.academy-ui.workspace-page.enrollments-page{--academy-workspace-gutter:14px}
+  [data-enrollments] .campus-contract-detail{max-width:none}
+  .enrollment-mobile-label{display:block;color:#586965;font-size:11px;font-weight:600;margin-bottom:3px}
+  [data-enrollments] .campus-table td.enrollment-cyclades-col{display:flex;align-items:center;width:auto}
+  .enrollment-cyclades-col .enrollment-mobile-label{margin:0}
+  [data-enrollments] .campus-table .campus-empty{grid-column:1/-1}
+}
 @media(max-width:1250px){.campus-stats.enrollment-stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:640px){.campus-stats.enrollment-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.campus-contract-sync{align-items:flex-start;flex-direction:column}}
 

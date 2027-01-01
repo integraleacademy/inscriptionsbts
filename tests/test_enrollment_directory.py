@@ -8,6 +8,7 @@ import re
 import time
 from urllib.parse import parse_qs, urlencode, urlsplit
 
+from bs4 import BeautifulSoup
 from flask import url_for
 from PIL import Image
 import pytest
@@ -115,6 +116,67 @@ def test_a_link_appears_immediately_and_multiple_contracts_count_one_student(dir
     assert 'data-enrollment-id="unknown"' in data['rows_html']
     assert 'En instruction' in data['rows_html'] and 'Rompu' in data['rows_html']
     assert not data['discovery']
+
+
+def test_current_employer_is_separate_from_contract_status_and_refreshes(directory):
+    with application.db() as conn:
+        conn.execute("UPDATE companies SET active=0, name=? WHERE id='co'", ('Ateliers <Nord> & Cie',))
+        conn.execute("INSERT INTO company_students VALUES('onsite','co','2020-01-01',NULL,'','now')")
+        conn.execute("INSERT INTO company_students VALUES('remote','co','2020-01-01','2021-01-01','','now')")
+        contract(conn, 'remote', 'duplicate', employer_name='ENTREPRISE EXEMPLE')
+        contract(conn, 'remote', 'ended', state='broken', employer_name='Ancien employeur')
+        contract(conn, 'unknown', 'future', contract_start='2098-09-01', contract_end='2099-08-31')
+    page = BeautifulSoup(directory.get('/admin/inscriptions').text, 'html.parser')
+    assert len(page.select('.campus-table thead th')) == 8
+    assert page.select_one('th.enrollment-login-col').text == 'Espace étudiant'
+    for doc in (page, BeautifulSoup(directory.get('/admin/inscriptions/donnees').json['rows_html'], 'html.parser')):
+        cells = {r['data-enrollment-id']: r.select_one('.enrollment-apprenticeship')
+                 for r in doc.select('tr[data-enrollment-id]')}
+        assert 'Ateliers <Nord> & Cie' in cells['onsite'].select_one('.is-positive').text
+        assert not cells['onsite'].find('nord')
+        assert cells['remote'].select_one('.is-positive').text.casefold().count('entreprise exemple') == 1
+        assert 'Ancien employeur' not in cells['remote'].text
+        assert 'Rompu' in cells['pending-contract'].text
+        assert cells['pending-contract'].select_one('.is-unknown')
+        assert 'À venir · Entreprise Exemple' in cells['unknown'].select_one('.is-upcoming').text
+        assert not cells['unknown'].select_one('.is-positive')
+    with application.db() as conn:
+        conn.execute("UPDATE company_students SET end_date=NULL WHERE candidate_id='remote'")
+    refreshed = directory.get('/admin/inscriptions/donnees?q=remote').json['rows_html']
+    assert 'Ateliers &lt;Nord&gt; &amp; Cie' in refreshed and 'Entreprise Exemple' not in refreshed
+    assert 'colspan="8"' in directory.get('/admin/inscriptions?q=absent-test').text
+
+
+def test_directory_tracks_only_successful_student_logins(directory, monkeypatch):
+    monkeypatch.setattr(application.app, 'secret_key', 'directory-login-tests-only')
+    auth(directory)
+    student = application.app.test_client()
+
+    def login(password):
+        form = BeautifulSoup(student.get('/espace/connexion').text, 'html.parser')
+        return student.post('/espace/connexion', data=dict(nom='onsite@example.test', password=password,
+            csrf_token=form.select_one('[name=csrf_token]')['value']))
+
+    def cell(cid, refresh=False):
+        html = (directory.get('/admin/inscriptions/donnees').json['rows_html'] if refresh
+                else directory.get('/admin/inscriptions').text)
+        return BeautifulSoup(html, 'html.parser').select_one(f'[data-enrollment-id="{cid}"] .enrollment-login-col')
+
+    assert cell('onsite').select_one('.is-negative')
+    assert login('incorrect').status_code == 200
+    assert cell('onsite', True).select_one('.is-negative')
+    with application.db() as conn:
+        conn.execute('DELETE FROM student_login_activity')
+        conn.execute('UPDATE student_accounts SET must_change=0')
+    assert 'Depuis le début du suivi' in cell('onsite').text
+    assert login('01012000').status_code == 302
+    with application.db() as conn:
+        stamp = conn.execute('SELECT last_login_at FROM student_login_activity').fetchone()[0]
+    for refresh in (True, False):
+        status = cell('onsite', refresh)
+        assert status.select_one('.is-positive').text == 'Déjà connecté'
+        assert application.paris_stamp(stamp) in status.text
+        assert cell('remote', refresh).select_one('.is-negative')
 
 
 def test_uploaded_photo_uses_existing_private_cropped_portrait(directory):

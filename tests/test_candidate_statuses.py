@@ -19,7 +19,7 @@ def db():
     conn.execute('CREATE TABLE candidats(id TEXT,nom TEXT,prenom TEXT,date_naissance TEXT)')
     conn.execute("INSERT INTO candidats VALUES('student','TEST','Camille','2000-01-01')")
     account(conn)
-    conn.execute('CREATE TABLE companies(id TEXT PRIMARY KEY,active INTEGER)')
+    conn.execute('CREATE TABLE companies(id TEXT PRIMARY KEY,active INTEGER,name TEXT)')
     conn.execute('CREATE TABLE company_students(candidate_id TEXT,company_id TEXT,start_date TEXT,end_date TEXT)')
     yield conn
     conn.close()
@@ -64,7 +64,7 @@ def test_admission_alerts_and_unreviewed_applications_keep_their_status(db, stat
 
 
 def test_real_company_assignment_works_without_wedof_or_portal_access(db):
-    db.execute("INSERT INTO companies VALUES('company',0)")
+    db.execute("INSERT INTO companies VALUES('company',0,'Entreprise exemple')")
     db.execute("INSERT INTO company_students VALUES('student','company','2026-10-01','2026-10-26')")
     row = person('reconfirmee')
     annotate_candidate_statuses(db, [row], TODAY)

@@ -1,7 +1,7 @@
 {% from 'person_names.html' import person_name, first_name, last_name, person_initials %}
 {% extends 'base.html' %}
 {% block body_class %}enrollments-page{% endblock %}
-{% block page_styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/enrollments.css') }}?v=6">{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/enrollments.css') }}?v=7">{% endblock %}
 {% block content %}
 <div class="campus-page" data-enrollments data-csrf="{{ campus_csrf() }}">
 <header class="campus-heading"><div><p class="eyebrow">LA VIE DE L’ÉCOLE</p><h1>Les inscriptions</h1><p>Tous les étudiants confirmés et re-confirmés, toutes rentrées confondues.</p></div><a class="btn" href="/admin">Voir les candidatures →</a></header>
@@ -37,7 +37,12 @@
   <span><i class="cyclades-dot cyclades-dot-green" aria-hidden="true"></i>Dossier conforme</span>
   <span><i class="cyclades-dot cyclades-dot-red" aria-hidden="true"></i>À vérifier</span>
 </div>
-<div class="campus-table-wrap"><table class="campus-table"><thead><tr><th><input type="checkbox" data-select-all aria-label="Sélectionner tous les étudiants affichés" title="Sélectionner tous les étudiants affichés"></th><th>Étudiant</th><th>Formation & modalité</th><th>Apprentissage</th><th class="enrollment-cyclades-col">Cyclades</th><th>Promotion</th><th></th></tr></thead><tbody data-enrollment-rows>{% include '_enrollment_rows.html' %}</tbody></table></div>
+<div class="campus-table-wrap"><table class="campus-table"><thead><tr>
+  <th><input type="checkbox" data-select-all aria-label="Sélectionner tous les étudiants affichés" title="Sélectionner tous les étudiants affichés"></th>
+  <th>Étudiant</th><th>Formation & modalité</th><th>Apprentissage</th>
+  <th class="enrollment-login-col" scope="col">Espace étudiant</th>
+  <th class="enrollment-cyclades-col">Cyclades</th><th>Promotion</th><th></th>
+</tr></thead><tbody data-enrollment-rows>{% include '_enrollment_rows.html' %}</tbody></table></div>
 <p class="campus-muted">« Avec contrat » compte les étudiants ayant un contrat OPCO rattaché, quel que soit son état. « Sans contrat identifié » correspond à une recherche terminée sans résultat. Les recherches incomplètes ou indisponibles restent « À vérifier ».</p>
 <script type="application/json" data-contract-discovery>{{ discovery|tojson }}</script>
 </div><script src="{{ url_for('static',filename='js/campus.js') }}?v=6" defer></script>

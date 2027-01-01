@@ -15,9 +15,10 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 from flask import abort, current_app, flash, jsonify, redirect, render_template, request, session, url_for
 from cyclades_data import directory_indicators
 from candidate_messages import _equal, _recipient
+from candidate_statuses import employers_by_student
 from promotions import assign_candidate_promotion, list_promotions
 from teaching import schema as teaching_schema
-from opco_contracts import directory_contracts
+from opco_contracts import directory_contracts, tables
 
 ENROLLED = ('confirmee', 'reconfirmee')
 ENROLLMENT_FILTERS = ('q', 'bts', 'mode', 'promotion', 'contract', 'rentree', 'carte_etudiante_manquante')
@@ -48,11 +49,20 @@ def csrf():
 
 
 def enrolled_rows(conn):
-    rows = [dict(r) for r in conn.execute('''SELECT c.id,c.nom,c.prenom,c.bts,c.mode,c.email,c.tel,c.statut,
+    # Account tables are created on demand. A legacy account may predate login tracking.
+    login_columns = 'NULL AS last_login_at, 0 AS history_incomplete'
+    login_joins = ''
+    if {'student_accounts', 'student_account_members', 'student_login_activity'} <= tables(conn):
+        login_columns = 'l.last_login_at, a.id IS NOT NULL AND l.account_id IS NULL AS history_incomplete'
+        login_joins = '''LEFT JOIN student_account_members m ON m.candidate_id=c.id
+                         LEFT JOIN student_accounts a ON a.id=m.account_id
+                         LEFT JOIN student_login_activity l ON l.account_id=a.id'''
+    rows = [dict(r) for r in conn.execute(f'''SELECT c.id,c.nom,c.prenom,c.bts,c.mode,c.email,c.tel,c.statut,
         c.rentree_annee,c.numero_dossier,c.label_carte_etudiante,c.fichiers_photo,c.date_naissance,
-        p.id AS promotion_id,p.nom AS promotion_name,p.active AS promotion_active
+        p.id AS promotion_id,p.nom AS promotion_name,p.active AS promotion_active,{login_columns}
         FROM candidats c LEFT JOIN student_promotions s ON s.candidate_id=c.id
-        LEFT JOIN promotions p ON p.id=s.promotion_id WHERE c.statut IN (?,?) ORDER BY c.nom,c.prenom''', ENROLLED)]
+        LEFT JOIN promotions p ON p.id=s.promotion_id {login_joins}
+        WHERE c.statut IN (?,?) ORDER BY c.nom,c.prenom''', ENROLLED)]
     for row in rows:
         try:
             row['copy_email'] = _recipient(row, 'email')
@@ -63,8 +73,6 @@ def enrolled_rows(conn):
         except (TypeError, ValueError):
             photos = []
         row['photo_url'] = url_for('admin_candidate_photo', cid=row['id']) if isinstance(photos, list) and any(isinstance(p, str) and p for p in photos) else ''
-    from candidate_statuses import annotate_candidate_statuses
-    annotate_candidate_statuses(conn,rows)
     return rows
 
 
@@ -167,7 +175,11 @@ def register_campus_admin(app, db_connect, require_admin):
                 if not data_request:
                     return redirect(url_for('admin_enrollments', **{k: v for k, v in filters.items() if v}))
             rows = enrolled_rows(conn)
-            configured = directory_contracts(current_app, conn, rows)
+            configured = directory_contracts(current_app, conn, rows, include_linked_contracts=True)
+            contracts = {r['id']: r.pop('linked_contracts') for r in rows}
+            employers = employers_by_student(conn, contracts)
+            for row in rows:
+                row['employer'] = employers.get(row['id'])
             exam_year = directory_indicators(conn, rows)
         for name, value in filters.items():
             if not value or name == 'contract': continue

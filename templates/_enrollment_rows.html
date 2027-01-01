@@ -7,15 +7,37 @@
   <td>
     <a class="campus-person" href="{{ candidate_url }}">
       <span class="campus-avatar" aria-hidden="true"><span>{{ person_initials(r.nom,r.prenom) }}</span>{% if r.photo_url %}<img src="{{ r.photo_url }}" alt="" width="40" height="50" loading="lazy" decoding="async" data-student-photo>{% endif %}</span>
-      <span class="campus-person-details"><b>{{ person_name(r.nom,r.prenom) }}</b><span class="campus-person-meta"><small title="{{ r.email }}">{{ r.email }}</small><small>{{ r.display_status_label or ('Re-confirmée' if r.statut=='reconfirmee' else 'Inscription confirmée') }}</small></span></span>
+      <span class="campus-person-details"><b>{{ person_name(r.nom,r.prenom) }}</b><span class="campus-person-meta"><small title="{{ r.email }}">{{ r.email }}</small><small>{{ 'Inscription reconfirmée' if r.statut=='reconfirmee' else 'Inscription confirmée' }}</small></span></span>
     </a>
   </td>
   <td><b>{{ program_name(r.bts) }} · {{ r.rentree_annee or 2026 }}</b><div>{{ study_mode(r.mode) }}</div></td>
-  <td>
-    <div class="campus-contract-summary"><span class="study-badge contract-{{ r.contract }}">{{ r.contract_label }}</span><a href="{{ candidate_url }}#contrat-apprentissage" aria-label="Voir le contrat de {{ person_name(r.nom,r.prenom) }}">Voir →</a></div>
-    <small class="campus-contract-detail" title="{{ r.contract_detail }}">{{ r.contract_detail }}</small>
+  <td class="enrollment-apprenticeship">
+    <span class="enrollment-mobile-label">Apprentissage</span>
+    {% if r.employer and r.employer.active %}
+      <span class="enrollment-indicator is-positive" title="En entreprise">
+        <span><span class="sr-only">En entreprise · </span>{{ r.employer.name or 'Entreprise identifiée · nom manquant' }}</span>
+      </span>
+    {% elif r.employer %}
+      <span class="enrollment-indicator is-upcoming">À venir · {{ r.employer.name or 'Nom à préciser' }}</span>
+    {% else %}
+      <span class="enrollment-indicator is-unknown">Aucune entreprise identifiée</span>
+    {% endif %}
+    <div class="campus-contract-summary">
+      <a href="{{ candidate_url }}#contrat-apprentissage" aria-label="Voir le contrat de {{ person_name(r.nom,r.prenom) }}">Contrat →</a>
+      <small class="campus-contract-detail" title="{{ r.contract_detail }}">{{ r.contract_detail if r.contract == 'yes' and r.contract_detail else r.contract_label }}</small>
+    </div>
   </td>
-  <td class="enrollment-cyclades-col">{% if r.cyclades_indicator %}
+  <td class="enrollment-login-col">
+    <span class="enrollment-mobile-label">Espace étudiant</span>
+    {% if r.last_login_at %}
+      <span class="enrollment-indicator is-positive">Déjà connecté</span>
+      <small><span class="sr-only">Dernière connexion le </span>{{ r.last_login_at|paris_stamp }}</small>
+    {% else %}
+      <span class="enrollment-indicator is-negative">Aucune connexion</span>
+      {% if r.history_incomplete %}<small>Depuis le début du suivi</small>{% endif %}
+    {% endif %}
+  </td>
+  <td class="enrollment-cyclades-col"><span class="enrollment-mobile-label">Cyclades</span>{% if r.cyclades_indicator %}
     {% set tone, label = r.cyclades_indicator %}
     <a class="enrollment-cyclades" href="{{ candidate_url }}#cyclades" title="{{ label }}" aria-label="Cyclades · session {{ exam_year }} · {{ person_name(r.nom,r.prenom) }} · {{ label }}"><span class="cyclades-dot cyclades-dot-{{ tone }}" aria-hidden="true"></span><span class="sr-only">{{ label }}</span></a>
     {% else %}<span title="Formation hors BTS" aria-label="Formation hors BTS">—</span>{% endif %}
@@ -33,5 +55,5 @@
   <td><a class="btn" href="{{ candidate_url }}">Fiche ↗</a></td>
 </tr>
 {% else %}
-<tr><td colspan="7" class="campus-empty">Aucune inscription pour ces filtres.</td></tr>
+<tr><td colspan="8" class="campus-empty">Aucune inscription pour ces filtres.</td></tr>
 {% endfor %}
