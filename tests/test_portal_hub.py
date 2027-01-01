@@ -1,6 +1,7 @@
 """The three dashboards use only the authenticated person's grants and evidence."""
 from datetime import datetime, timedelta, date
 from io import BytesIO
+import json
 from types import SimpleNamespace
 
 from bs4 import BeautifulSoup
@@ -10,6 +11,7 @@ import pytest
 import candidate_calendly
 import planning_portal as pp
 import portal_roles
+import student_hub
 import student_pwa
 import teaching
 import company_portal
@@ -169,25 +171,42 @@ def test_overview_excludes_drafts_and_unverified_hours(hub):
     assert '1Absences à justifier' in summary.select_one('.sw-attendance-stats').get_text(strip=True)
 
 
-def test_read_marks_and_schedule_changes_are_private(hub):
+def test_read_marks_stay_private_and_schedule_changes_stay_silent(hub):
     assert hub.post(NEWS,json={}).status_code==403
     assert hub.get(NEWS+'?candidate_id=bob').status_code==403
     first = post(hub,NEWS).json
     assert not any(a['title']=='Planning modifié' for a in first['alerts'])
-    assert all(a['unread'] for a in first['alerts'])
-    post(hub,NEWS,read=[a['id'] for a in first['alerts']])
-    assert not any(a['unread'] for a in hub.get(NEWS).json['alerts'])
+    assert first['alerts'] and all(a['unread'] for a in first['alerts'])
+    read = post(hub,NEWS,read=[a['id'] for a in first['alerts']]).json
+    assert not any(a['unread'] for a in read['alerts'])
     with application.db() as conn:
-        conn.execute("UPDATE planning_courses SET start_min=545 WHERE id='later'")
-    updated = post(hub,NEWS).json
-    assert [a['title'] for a in updated['alerts'] if a['unread']]==['Planning modifié']
-    change = next(a for a in updated['alerts'] if a['unread'])
-    assert change['href']=='/espace/planning?date=2027-01-17'
-    post(hub,NEWS,read=[change['id']])
-    assert not any(a['unread'] for a in post(hub,NEWS).json['alerts'])
+        conn.execute("INSERT INTO planning_rooms(id,name) VALUES('room-c','Salle de test 3C')")
+        conn.execute("UPDATE planning_courses SET room_id='room-c',start_min=545 WHERE id='later'")
+    assert hub.get(NEWS).json == post(hub,NEWS).json == read
+    assert '09:05' in hub.get('/espace/planning?date=2027-01-17').text
+    page = BeautifulSoup(hub.get(HOME,follow_redirects=True).text,'html.parser')
+    assert page.select_one('.ia-bell [data-count][hidden]')
     with application.db() as conn:
+        assert not conn.execute("SELECT name FROM sqlite_master WHERE name='student_schedule_watch'").fetchone()
         conn.execute("UPDATE student_accounts SET version=2 WHERE id='alice'")
     assert hub.get(NEWS).status_code==403
+
+
+def test_legacy_schedule_alerts_are_ignored_in_student_and_preview_bells(hub):
+    baseline = hub.get(NEWS).json
+    unread = sum(a['unread'] for a in baseline['alerts'])
+    changes = [dict(day=f'2027-01-{day}', at=NOW.isoformat(), version=str(day)) for day in range(17,32)]
+    with application.db() as conn:
+        conn.execute("CREATE TABLE student_schedule_watch(cid TEXT PRIMARY KEY,scope TEXT,snapshot TEXT,changes TEXT)")
+        conn.execute("INSERT INTO student_schedule_watch VALUES('alice',?,'{}',?)",
+                     (student_hub.key(['alice']), json.dumps(changes)))
+    assert post(hub,NEWS).json == baseline
+    auth(hub)
+    prefix = '/consultation-etudiant/alice'
+    assert hub.get(prefix+NEWS).json == baseline
+    for path in (HOME, prefix+HOME):
+        page = BeautifulSoup(hub.get(path,follow_redirects=True).text,'html.parser')
+        assert page.select_one('.ia-bell [data-count]').get_text(strip=True) == str(unread)
 
 
 def test_preview_is_read_only_without_device_controls(hub):
@@ -301,7 +320,6 @@ def test_school_news_and_documents_do_not_cross_accounts(hub):
 
 def test_push_signature_is_scoped_and_body_empty(monkeypatch):
     from base64 import urlsafe_b64decode
-    import json
     from cryptography.hazmat.primitives import hashes
     from cryptography.hazmat.primitives.asymmetric import ec,utils
     key=student_pwa.signing_key(SimpleNamespace(secret_key='testing-only'))
@@ -319,7 +337,6 @@ def test_push_signature_is_scoped_and_body_empty(monkeypatch):
     signature=utils.encode_dss_signature(int.from_bytes(raw[:32],'big'),int.from_bytes(raw[32:],'big'))
     key.public_key().verify(signature,(meta+'.'+payload).encode(),ec.ECDSA(hashes.SHA256()))
 def test_personal_zoom_room_photo_and_current_year(hub,monkeypatch):
-    import json
     from student_course_details import promotion_room
     key = 'BTS_STUDENT_ZOOM_ROOMS'
     first = 'https://campus.zoom.us/j/101?pwd=example'

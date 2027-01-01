@@ -27,7 +27,6 @@ PARIS = portal.PARIS
 CALENDLY = 'https://calendly.com/aurelie-integraleacademy/bts'
 OFFERS = 'https://labonnealternance.apprentissage.beta.gouv.fr/recherche'
 HOMEWORK = '/espace/devoirs-notes'
-PLANNING = '/espace/planning'
 ACTIONS = {'missing', 'unjustified', 'needs_info', 'rejected'}
 
 
@@ -64,7 +63,7 @@ def _range(group, today):
     return max(0, min(100, round(100 * (today-start).days / (end-start).days)))
 
 
-def _lessons(conn, groups, cid, first_day):
+def _lessons(conn, groups, cid):
     if not groups:
         return []
     tables = all(_has_table(conn, name) for name in ('teaching_attendance', 'teaching_rollcalls'))
@@ -72,12 +71,10 @@ def _lessons(conn, groups, cid, first_day):
     joins = '''LEFT JOIN teaching_attendance a ON a.course_id=c.id AND a.candidate_id=?
                LEFT JOIN teaching_rollcalls r ON r.course_id=c.id''' if tables else ''
     ids = [g['id'] for g in groups]
-    return conn.execute(f'''SELECT DISTINCT c.id,c.kind,c.date,c.start_min,c.end_min,c.title,
-        c.room_id,rm.name AS room,c.updated_at,{attendance}
-        FROM planning_courses c JOIN planning_course_groups cg ON cg.course_id=c.id
-        LEFT JOIN planning_rooms rm ON rm.id=c.room_id {joins}
-        WHERE cg.promotion_id IN ({','.join('?'*len(ids))}) AND c.date>=? ORDER BY c.date,c.start_min,c.id''',
-        ([cid] if tables else []) + ids + [first_day]).fetchall()
+    return conn.execute(f'''SELECT DISTINCT c.id,c.kind,c.date,c.start_min,c.end_min,c.title,{attendance}
+        FROM planning_courses c JOIN planning_course_groups cg ON cg.course_id=c.id {joins}
+        WHERE cg.promotion_id IN ({','.join('?'*len(ids))}) ORDER BY c.date,c.start_min,c.id''',
+        ([cid] if tables else []) + ids).fetchall()
 
 
 def _progress(lessons, events, now):
@@ -138,39 +135,12 @@ def _messages(conn, cid):
         AND r.candidate_id=? AND r.status='sent' ORDER BY r.updated_at DESC LIMIT 10""", (cid,)).fetchall()
 
 
-def _schedule_updates(conn, cid, groups, lessons, now, persist):
-    """Remember dates and fingerprints only. Reset on a group change, ignore elapsed days."""
-    today = now.date().isoformat()
-    scope = key(sorted(g['id'] for g in groups))
-    current = {l['id']:[l['date'],key(l['date'],l['start_min'],l['end_min'],l['room_id'],l['room'])]
-               for l in lessons if l['date']>=today}
-    old, changes = None, []
-    if _has_table(conn,'student_schedule_watch'):
-        row = conn.execute('SELECT scope,snapshot,changes FROM student_schedule_watch WHERE cid=?',(cid,)).fetchone()
-        if row and row['scope']==scope:
-            old = json.loads(row['snapshot'])
-            changes = [c for c in json.loads(row['changes']) if c['day']>=today]
-    if old is not None and current != old:
-        affected = {k for k in old.keys()|current.keys()
-                    if current.get(k)!=old.get(k) and (k in current or old[k][0]>=today)}
-        for day in sorted({(current.get(k) or old[k])[0] for k in affected}):
-            changes = [c for c in changes if c['day']!=day]
-            changes.append(dict(day=day, at=now.isoformat(), version=key(day,now.isoformat())))
-    if persist and old!=current:
-        conn.execute('''CREATE TABLE IF NOT EXISTS student_schedule_watch(
-            cid TEXT PRIMARY KEY,scope TEXT NOT NULL,snapshot TEXT NOT NULL,changes TEXT NOT NULL)''')
-        conn.execute('INSERT OR REPLACE INTO student_schedule_watch VALUES(?,?,?,?)',
-                     (cid,scope,json.dumps(current),json.dumps(changes[-15:])))
-    return changes[-15:]
-
-
-def overview(conn, row, events, now=None, *, sync=False, details=False):
+def overview(conn, row, events, now=None, *, details=False):
     now = now or portal._now_paris()
     cid = row['id']
     today = now.date().isoformat()
     since = (now.date()-timedelta(days=30)).isoformat()
     groups = portal.student_planning_promotions(conn,cid)
-    lessons = _lessons(conn,groups,cid,'' if details else today)
     alerts, tasks, exams = [], [], []
     def notice(kind, ref, when, title, detail, href):
         if not when or when>=since:
@@ -227,9 +197,6 @@ def overview(conn, row, events, now=None, *, sync=False, details=False):
                '/espace/mon-dossier#messages')
     if row.get('commentaires'):
         notice('comment',row['commentaires'],None,'Message de l’équipe','Lire le message','/espace/mon-dossier#messages')
-    for c in _schedule_updates(conn,cid,groups,lessons,now,sync):
-        notice('planning',c['version'],stamp(c['at']),'Planning modifié',
-               'Vérifie la journée du '+date_fr(c['day']),PLANNING+'?date='+c['day'])
     alerts.sort(key=lambda i:i['when'],reverse=True)
     alerts = alerts[:40]
     seen = set()
@@ -250,6 +217,7 @@ def overview(conn, row, events, now=None, *, sync=False, details=False):
             marks = [n for n in record['grades'] if term.start <= n['day'] <= term.end]
             current_marks.extend(marks)
             graded += sum(grade_averages.counted(n) for n in marks)
+    lessons = _lessons(conn,groups,cid)
     for l in lessons:
         if (l['date']>=today and re.search(r'\b(?:examens?|épreuves?|ccf)\b',l['title'] or '',re.I)
                 and not re.search(r'\b(?:préparation|révision[s]?|annul[ée])',l['title'],re.I)):
@@ -316,18 +284,17 @@ def register_student_hub(app, db):
     def student_news():
         who = authenticated(app,db)
         cid = who['candidate_id']
-        sync = request.method=='POST'
-        data = request.get_json(silent=True) if sync else {}
+        data = request.get_json(silent=True) if request.method=='POST' else {}
         if not isinstance(data,dict) or set(data)-{'read'} or not isinstance(data.get('read',[]),list):
             abort(400)
         with closing(db()) as conn:
-            if sync:
+            if data.get('read'):
                 conn.execute('BEGIN IMMEDIATE')
             row = conn.execute('SELECT id,commentaires FROM candidats WHERE id=?',(cid,)).fetchone()
             if not row:
                 abort(403)
             events = student_events(conn,who) if _has_table(conn,'absence_request_events') else []
-            info = overview(conn,dict(row),events,portal._now_paris(),sync=sync)
+            info = overview(conn,dict(row),events)
             alerts = info['alerts']
             if data.get('read'):
                 conn.execute('''CREATE TABLE IF NOT EXISTS student_alert_reads(
