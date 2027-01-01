@@ -57,16 +57,20 @@ def closed_for(conn, room_id, first, last=None):
 
 
 def default_mos_room(conn, day, groups, room_id):
-    # New lessons and weeks copied from Vernèdes start in 1B. An explicit choice
-    # of another available room is still editable through the usual controls.
+    """Use building C for new MOS lessons and copies from a retired room."""
     if day < JANUARY or (room_id and not retired_on(conn, room_id, day)):
         return room_id
-    config = conn.execute('SELECT value FROM planning_room_meta WHERE key=?', (MIGRATION,)).fetchone()
-    if config and any(conn.execute("SELECT 1 FROM promotions WHERE id=? AND upper(trim(bts))='MOS'",
-                                   (g['promotion_id'],)).fetchone() for g in groups):
-        target = json.loads(config[0])['target']
-        if conn.execute('SELECT 1 FROM planning_rooms WHERE id=? AND active=1', (target,)).fetchone():
-            return target
+    if not any(conn.execute("SELECT 1 FROM promotions WHERE id=? AND upper(trim(bts))='MOS'",
+                            (g['promotion_id'],)).fetchone() for g in groups):
+        return room_id
+
+    # The January migration target is historical. Keep existing bookings intact.
+    target = conn.execute("""SELECT r.id FROM planning_rooms r
+        JOIN planning_room_openings o ON o.room_id=r.id
+        WHERE r.name='Salle 3C' COLLATE NOCASE AND r.active=1
+          AND o.building='C' AND o.opens_on<=?""", (day,)).fetchone()
+    if target and not retired_on(conn, target[0], day):
+        return target[0]
     return room_id
 
 

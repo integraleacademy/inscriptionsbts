@@ -79,7 +79,9 @@ def test_closure_applies_to_new_bookings_and_mos_defaults_and_shared_availabilit
         legacy(conn)
     setup_school(client)
     res=call(client,'/courses',course(room_id=None,date='2027-01-07'))
-    assert res.status_code==200 and res.json['course']['room_id']=='r2'
+    rooms = calendar(client, '2027-01-07', '2027-01-07')['rooms']
+    room = next(r for r in rooms if r['name'] == 'Salle 3C' and r.get('building') == 'C')
+    assert res.status_code == 200 and res.json['course']['room_id'] == room['id']
     res=call(client,'/rooms/reservations',dict(room_id='r1',date='2027-01-01',start='09:00',end='10:00',title='Réunion'))
     assert res.status_code==409
     res=call(client,'/rooms/reservations',dict(room_id='r1',date='2026-12-30',start='09:00',end='10:00',title='Réunion'))
@@ -91,6 +93,23 @@ def test_closure_applies_to_new_bookings_and_mos_defaults_and_shared_availabilit
     assert call(client,'/rooms/calendar-move',dict(slots=[local],room_id='r1')).status_code==409
     mixed=client.get(BASE+'/rooms/disponibilites?from=2026-12-31&to=2027-01-01').json['rooms']
     assert next(r for r in mixed if r['id']=='r1')['days']['2027-01-01']['free']==[]
+
+
+def test_mos_room_default_respects_dates_groups_and_explicit_rooms(db):
+    from planning_room_changes import default_mos_room
+    with db() as conn:
+        legacy(conn)
+        ensure_planning_schema(conn)
+        room = conn.execute("SELECT id FROM planning_rooms WHERE name='Salle 3C'").fetchone()[0]
+        mos, other = {'promotion_id': 'p1'}, {'promotion_id': 'p2'}
+        day = '2027-01-01'
+        assert default_mos_room(conn, '2026-12-31', [mos], None) is None
+        assert default_mos_room(conn, day, [mos], None) == room
+        assert default_mos_room(conn, day, [other, mos], 'r1') == room
+        assert default_mos_room(conn, day, [mos], 'r2') == 'r2'
+        assert default_mos_room(conn, day, [other], None) is None
+        conn.execute("UPDATE planning_rooms SET active=0 WHERE id=?", (room,))
+        assert default_mos_room(conn, day, [mos], None) is None
 
 
 def test_waits_for_source_confirmation_and_preserves_closures(db,client):
