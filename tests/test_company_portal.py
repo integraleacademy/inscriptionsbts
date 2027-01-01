@@ -172,6 +172,32 @@ def test_planning_reuses_live_promotions_and_clips_contract_dates(env):
     assert 'Matière 1' not in response.text and 'Matière 2' in response.text
 
 
+def test_imported_second_year_home_week_preview_and_pdf_follow_the_same_placement(env):
+    from io import BytesIO
+    from pypdf import PdfReader
+
+    name = 'BTS MOS 2ème année 2025-2027'
+    with env[1]() as conn:
+        conn.execute("UPDATE promotions SET nom=?,niveau=2 WHERE id='p1'", (name,))
+        conn.execute("UPDATE candidats SET rentree_annee=2025,mode='distanciel' WHERE id='s1'")
+        conn.execute("UPDATE planning_courses SET zoom_url='https://zoom.us/j/98765' WHERE id='course1'")
+    params = '?student=s1&date=2027-04-19'
+    for client, home in [(logged(env), '/entreprise'), (admin(env), '/entreprise/consultation/e1')]:
+        assert name in client.get(home).text
+        week = client.get(home + params + '&tab=planning')
+        assert name in week.text and 'Matière 1' in week.text
+        assert 'promotion active' not in week.text and 'Matière 2' not in week.text
+        assert 'zoom.us' not in week.text
+        pdf = client.get(home + '/planning.pdf' + params)
+        content = ' '.join(p.extract_text() for p in PdfReader(BytesIO(pdf.data)).pages)
+        assert 'Matière 1' in content and 'Matière 2' not in content and 'zoom.us' not in content
+    with env[1]() as conn:
+        conn.execute("UPDATE candidats SET rentree_annee=2026 WHERE id='s1'")
+    assert name not in client.get(home).text
+    denied = client.get(home + params + '&tab=planning')
+    assert 'Matière 1' not in denied.text and name not in denied.text
+
+
 def test_pdf_and_csv_are_scoped_and_csv_neutralizes_formulas(env):
     client=logged(env)
     response=client.get('/entreprise/planning.pdf?student=s1&date=2027-04-19')

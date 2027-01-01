@@ -17,6 +17,7 @@ from candidate_access import get_authenticated_student
 from trainer_access import get_authenticated_trainer
 from planning import ensure_planning_schema, _calendar, _day, _load_courses
 from planning_holidays import public_holiday_name
+from promotions import placement_year
 
 PARIS = ZoneInfo('Europe/Paris')
 STUDENT_STATUSES = ('confirmee', 'reconfirmee', 'rentree')
@@ -53,14 +54,14 @@ def _requested_day(value=None):
 
 
 def student_planning_promotions(conn, identity_id):
-    """Use the same current placement for the private timetable and calendar."""
-    rows = conn.execute('''SELECT p.* FROM candidats c
+    """Validate the assigned cohort for timetables, calendars and grades."""
+    rows = conn.execute('''SELECT p.*,COALESCE(c.rentree_annee,2026) AS intake FROM candidats c
         JOIN student_promotions s ON s.candidate_id=c.id
         JOIN promotions p ON p.id=s.promotion_id
         WHERE c.id=? AND p.active=1 AND upper(trim(c.bts))=p.bts
-          AND COALESCE(c.rentree_annee,2026)=p.rentree_annee
-          AND lower(trim(c.statut)) IN (?,?,?)''', (identity_id, *STUDENT_STATUSES)).fetchall()
-    return [dict(row) for row in rows]
+          AND lower(trim(c.statut)) IN (?,?,?)''', (identity_id, *STUDENT_STATUSES))
+    # Imported classes can store the start of year two instead of the original intake.
+    return [dict(row) for row in rows if row['intake'] == placement_year(row)]
 
 
 def _identity_scope(conn, role, identity_id, *, initialize=True):

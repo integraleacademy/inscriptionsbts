@@ -130,11 +130,8 @@ def ensure_company_schema(conn):
 def linked_students(conn, company_id):
     # A cancelled student is never exposed, even if a stale link remains.
     return [dict(row) for row in conn.execute('''SELECT c.id,c.nom,c.prenom,c.mode,c.bts,c.rentree_annee,
-        s.start_date,s.end_date,s.tutor,p.nom AS promotion_name
+        s.start_date,s.end_date,s.tutor
         FROM company_students s JOIN candidats c ON c.id=s.candidate_id
-        LEFT JOIN student_promotions sp ON sp.candidate_id=c.id
-        LEFT JOIN promotions p ON p.id=sp.promotion_id AND p.active=1
-            AND p.bts=upper(trim(c.bts)) AND p.rentree_annee=COALESCE(c.rentree_annee,2026)
         WHERE s.company_id=? AND lower(trim(c.statut)) IN (?,?,?)
         AND (s.end_date IS NULL OR s.end_date>=?) ORDER BY c.nom,c.prenom''',
         (company_id, *STATUSES, today().isoformat()))]

@@ -152,6 +152,24 @@ def test_rentree_status_and_reassignment_rebuild_scope_from_database(portal_db):
     assert ids(week(portal_db)) == {'foreign', 'shared'}
 
 
+def test_imported_second_year_only_grants_the_original_bts_intake(portal_db):
+    with portal_db() as conn:
+        conn.execute("""UPDATE promotions SET nom='BTS MCO 2ème année 2025-2027',
+            niveau=2 WHERE id='p1'""")
+        conn.execute("UPDATE candidats SET rentree_annee=2025 WHERE id='c1'")
+        conn.commit()
+        conn.execute('PRAGMA query_only=ON')
+        # The private app also reads this scope on a read-only connection.
+        result = planning_portal.get_portal_week(conn, 'student', 'c1', '2027-01-04', initialize=False)
+        assert ids(result) == {'own', 'colleague', 'shared'}
+        assert result['promotion_label'] == 'BTS MCO 2ème année 2025-2027'
+        # c5 has an explicit link, but entered in 2026, the stored second-year date.
+        assert not planning_portal.student_planning_promotions(conn, 'c5')
+    with portal_db() as conn:
+        conn.execute("UPDATE promotions SET active=0 WHERE id='p1'")
+    assert not week(portal_db)['promotions']
+
+
 def test_schedule_dto_never_exposes_roster_contact_bearer_or_budget_data(portal_db):
     for role, identity in [('student', 'c1'), ('student', 'c2'), ('trainer', 't1')]:
         result = week(portal_db, role, identity)

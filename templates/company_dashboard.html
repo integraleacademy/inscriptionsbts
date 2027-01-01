@@ -2,7 +2,7 @@
 {% extends 'base.html' %}
 {% from 'ui_icons.html' import icon %}
 {% block body_class %}company-page ia-employer{% endblock %}
-{% block page_styles %}{% if active_tab=='results' %}<link rel="stylesheet" href="{{ url_for('static',filename='css/school-results.css') }}?v=2">{% endif %}{% endblock %}
+{% block page_styles %}{% if active_tab=='results' %}<link rel="stylesheet" href="{{ url_for('static',filename='css/school-results.css') }}?v=3">{% endif %}{% endblock %}
 {% block content %}
 {% from '_attendance_metrics.html' import figures, history_section %}
 {% from '_portal_heading.html' import portal_heading with context %}
@@ -38,7 +38,7 @@
 {% include '_school_results.html' %}
 {% elif active_tab == 'planning' %}
 <section class="co-panel ia-company-week">
-  <div class="ia-company-tools"><strong>{{ person_name(selected_student.nom,selected_student.prenom) }}</strong>
+  <div class="ia-company-tools"><strong>{{ person_name(selected_student.nom,selected_student.prenom) }}{% if week.promotion_label %}<br><small class="co-muted">{{ week.promotion_label }}</small>{% endif %}</strong>
     <a class="co-button small" target="_blank" rel="noopener" href="{{ planning_pdf_url }}?student={{ selected }}&amp;date={{ week.date_input }}">{{ icon('file') }} Semaine en PDF</a>
     <button class="co-button small" type="button" data-company-expand aria-pressed="false" hidden>Agrandir</button>
   </div>

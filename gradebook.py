@@ -10,7 +10,7 @@ from datetime import date
 from flask import render_template, request
 
 from planning import PlanningError
-from planning_portal import _identity_scope
+from planning_portal import _identity_scope, student_planning_promotions
 import subject_catalog
 import grade_averages
 import trainer_tools
@@ -85,15 +85,7 @@ def check_subjects(conn, trainer_id, groups, day, *, course=False, rights=None):
 
 
 def student_groups(conn, candidate_id):
-    """Match the intake used for grading, including imported second-year classes."""
-    from planning_portal import STUDENT_STATUSES
-    from promotions import placement_year
-    rows = conn.execute("""SELECT p.*,COALESCE(c.rentree_annee,2026) AS intake FROM candidats c
-        JOIN student_promotions sp ON sp.candidate_id=c.id
-        JOIN promotions p ON p.id=sp.promotion_id
-        WHERE c.id=? AND p.active=1 AND upper(trim(c.bts))=p.bts
-          AND lower(trim(c.statut)) IN (?,?,?)""", (candidate_id, *STUDENT_STATUSES))
-    return [dict(row) for row in rows if row['intake'] == placement_year(row)]
+    return student_planning_promotions(conn, candidate_id)
 
 
 def groups_for(conn, homework_id, role, identity_id):

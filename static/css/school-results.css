@@ -1,4 +1,7 @@
 .sr-results,.sr-choose{max-width:1100px;margin:0 auto 30px;color:#192f4b;font:14px/1.5 "DM Sans",sans-serif;font-variant-numeric:tabular-nums}
+/* Let the employer grid stretch both rows even when no PDF is available. */
+.co-shell > :is(.sr-results,.sr-choose){min-width:0;margin-inline:0}
+.co-shell .sr-overview + .sr-section{margin-top:24px}
 .sr-results *{box-sizing:border-box;min-width:0}
 .sr-results :is(h1,h2,h3,p){margin:0;padding:0;overflow-wrap:anywhere;line-height:1.4;text-align:left}
 .sr-results :is(h1,h2){font-size:clamp(24px,3vw,34px);letter-spacing:-.03em}

@@ -51,11 +51,13 @@ def employer_overview(conn, students, events, day):
         k['pending']+=int(e['justification']=='pending')
     iso = day.isoformat()
     for person in students:
-        person.update(counts=counts.get(person['id'],dict(absent=0,late=0,early=0,pending=0)),day_type='Planning à confirmer')
+        groups = student_planning_promotions(conn,person['id'])
+        person.update(counts=counts.get(person['id'],dict(absent=0,late=0,early=0,pending=0)),
+                      promotion_name=groups[0]['nom'] if len(groups)==1 else None,
+                      day_type='Planning à confirmer')
         if iso < person['start_date'] or (person['end_date'] and iso>person['end_date']):
             person['day_type']='Hors période d’alternance'
             continue
-        groups = student_planning_promotions(conn,person['id'])
         if len(groups)!=1:
             continue
         group = groups[0]
